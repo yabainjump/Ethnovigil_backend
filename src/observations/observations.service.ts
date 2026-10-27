@@ -1,0 +1,34 @@
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import type { AuthenticatedUser } from '../auth/auth.types.js';
+import { LocationEntity, ObservationEntity, SourceEntity, UseEntity } from '../database/entities.js';
+import { SurveysService } from '../surveys/surveys.service.js';
+import type { CreateObservationDto } from './observation.dto.js';
+import { ObservationsRepository } from './observations.repository.js';
+
+@Injectable()
+export class ObservationsService {
+  constructor(private readonly observations: ObservationsRepository, private readonly surveys: SurveysService) {}
+  async list(surveyId: string, user: AuthenticatedUser) {
+    await this.surveys.get(surveyId, user);
+    return this.observations.list(surveyId);
+  }
+  async get(surveyId: string, id: string, user: AuthenticatedUser) {
+    await this.surveys.get(surveyId, user);
+    const observation = await this.observations.findById(id);
+    if (!observation || observation.surveyId !== surveyId) throw new NotFoundException('Observation not found');
+    return observation;
+  }
+  async create(surveyId: string, input: CreateObservationDto, user: AuthenticatedUser) {
+    const survey = await this.surveys.get(surveyId, user);
+    if (user.role === 'reviewer' || (user.role === 'collector' && survey.ownerId !== user.id)) throw new ForbiddenException('Survey is read-only');
+    const entity = Object.assign(new ObservationEntity(), {
+      ...input, surveyId, revision: 1, legacyId: input.legacyId ?? null,
+      clientCreatedAt: new Date(input.createdAt), clientUpdatedAt: new Date(input.updatedAt), deletedAt: null,
+      uses: input.uses.map((item) => Object.assign(new UseEntity(), { ...item, observationId: input.id })),
+      sources: input.sources.map((item) => Object.assign(new SourceEntity(), { ...item, observationId: input.id, collectedAt: new Date(item.collectedAt) })),
+      location: input.location ? Object.assign(new LocationEntity(), { ...input.location, observationId: input.id, capturedAt: new Date(input.location.capturedAt), accuracy: input.location.accuracy ?? null, altitude: input.location.altitude ?? null }) : null,
+      photos: [],
+    });
+    return this.observations.create(entity, user.id);
+  }
+}
