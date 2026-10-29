@@ -14,7 +14,8 @@ export class SyncService {
   async push(batch: PushBatchDto, user: AuthenticatedUser): Promise<{ results: OperationResponse[] }> {
     const results: OperationResponse[] = [];
     for (const operation of batch.operations) {
-      results.push(await this.repository.processOperation(operation.operationId, user.id, (manager) => this.apply(manager, operation, user)));
+      results.push(await this.repository.processOperation(operation.operationId, user.id, operation.entityType, operation.entityId,
+        (manager) => this.apply(manager, operation, user)));
     }
     return { results };
   }

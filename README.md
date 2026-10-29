@@ -13,7 +13,7 @@ npm run start:dev
 ```
 
 - `npm run db:revert` annule la dernière migration; cette commande est destructive et ne doit être utilisée qu’après sauvegarde et validation de la cible.
-- `npm run test:e2e` exige la base locale migrée sur le port configuré.
+- `npm run test:e2e` utilise PostgreSQL natif via `DATABASE_URL` et crée uniquement le schéma isolé `ethnovigil_e2e`. Le test refuse d'exécuter son nettoyage hors de ce schéma. `E2E_DATABASE_URL` peut cibler une autre instance si nécessaire.
 - `.env` est ignoré par Git. Ne jamais committer de secret ou de mot de passe de compte.
 
 La documentation des routes et de l’exploitation est dans `../docs/backend-api.md`. Le transfert physique des photos reste hors du jalon 3.2.

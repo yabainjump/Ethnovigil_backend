@@ -6,7 +6,36 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { configureApplication } from '../src/app.setup.js';
 import { UserEntity } from '../src/database/entities.js';
+import { databaseOptions } from '../src/database/database.options.js';
 import { hashPassword } from '../src/users/password.js';
+
+const E2E_SCHEMA = 'ethnovigil_e2e';
+
+async function prepareIsolatedDatabase(): Promise<string> {
+  try { process.loadEnvFile(); } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+  const baseUrl = process.env['E2E_DATABASE_URL'] ?? process.env['DATABASE_URL'];
+  if (!baseUrl) throw new Error('DATABASE_URL or E2E_DATABASE_URL is required for E2E tests');
+  const base = new URL(baseUrl);
+  const bootstrap = new DataSource(databaseOptions(base.toString(), false));
+  await bootstrap.initialize();
+  try {
+    await bootstrap.query(`CREATE SCHEMA IF NOT EXISTS ${E2E_SCHEMA} AUTHORIZATION CURRENT_USER`);
+  } finally {
+    await bootstrap.destroy();
+  }
+  base.searchParams.set('options', `-c search_path=${E2E_SCHEMA}`);
+  const isolatedUrl = base.toString();
+  const migrator = new DataSource(databaseOptions(isolatedUrl, false));
+  await migrator.initialize();
+  try {
+    await migrator.runMigrations();
+  } finally {
+    await migrator.destroy();
+  }
+  return isolatedUrl;
+}
 
 describe('EthnoVigil API (e2e)', () => {
   let app: NestFastifyApplication;
@@ -20,8 +49,9 @@ describe('EthnoVigil API (e2e)', () => {
   const now = '2026-10-27T10:00:00.000Z';
 
   beforeAll(async () => {
+    const isolatedDatabaseUrl = await prepareIsolatedDatabase();
     Object.assign(process.env, {
-      NODE_ENV: 'test', DATABASE_URL: 'postgresql://ethnovigil:local-j3-test-only@127.0.0.1:5433/ethnovigil',
+      NODE_ENV: 'test', DATABASE_URL: isolatedDatabaseUrl,
       DATABASE_SSL: 'false', JWT_SECRET: 'e2e-jwt-secret-that-is-at-least-32-characters', JWT_EXPIRES_IN_SECONDS: '900',
       CORS_ORIGINS: 'http://localhost:8100',
     });
@@ -34,6 +64,10 @@ describe('EthnoVigil API (e2e)', () => {
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
     dataSource = app.get(DataSource);
+    const [{ current_schema: currentSchema }] = await dataSource.query('SELECT current_schema()');
+    if (currentSchema !== E2E_SCHEMA) {
+      throw new Error(`Refusing destructive E2E setup outside the ${E2E_SCHEMA} schema`);
+    }
     await dataSource.query('TRUNCATE sync_conflicts, sync_changes, sync_operations, audit_events, botanical_photos, observation_locations, information_sources, ethnobotanical_uses, observations, surveys, users CASCADE');
     await dataSource.getRepository(UserEntity).insert({
       id: userId, email: 'collector@example.test', displayName: 'Collector Test', role: 'collector', active: true,
@@ -166,5 +200,35 @@ describe('EthnoVigil API (e2e)', () => {
       .send({ operations: [deletion] }).expect(201).expect(({ body }) => expect(body.results[0]).toMatchObject({ status: 'accepted', serverRevision: 3 }));
     const afterDelete = await request(app.getHttpServer()).get(`/api/v1/sync/pull?cursor=${pull.body.nextCursor}&limit=100`).set('Authorization', `Bearer ${token}`).expect(200);
     expect(afterDelete.body.changes.some((item: { entityId: string; action: string }) => item.entityId === target.entityId && item.action === 'delete')).toBe(true);
+  });
+
+  it('revalidates a rejected Android-shaped operation without duplicating it', async () => {
+    const operationId = randomUUID();
+    const entityId = randomUUID();
+    const sourceId = randomUUID();
+    const payload = {
+      id: entityId, surveyId, revision: 1, createdAt: now, updatedAt: now, localName: 'Forme Android',
+      localNameLanguage: '', presumedScientificName: '', botanicalFamily: '', otherLocalNames: [],
+      identificationCertainty: 'unknown', identificationStatus: 'unknown', identificationNotes: '', lifeForm: 'unknown',
+      generalDescription: '', leavesDescription: '', flowersDescription: '', fruitsDescription: '', barkOrStemDescription: '',
+      rootsDescription: '', observedHabitat: '', plantCondition: '', additionalNotes: '', uses: [],
+      sources: [{ id: sourceId, type: 'direct-observation', respondentAlias: '', collectedAt: now,
+        consent: 'not-applicable', provenanceNotes: '', observationId: entityId }],
+    };
+    const operation = { operationId, entityType: 'observation', entityId, action: 'upsert', baseRevision: 0, payload };
+    await request(app.getHttpServer()).post('/api/v1/sync/push').set('Authorization', `Bearer ${token}`)
+      .send({ operations: [operation] }).expect(201)
+      .expect(({ body }) => expect(body.results[0]).toMatchObject({ status: 'rejected', code: 'invalid_payload' }));
+    const wireSource = Object.fromEntries(Object.entries(payload.sources[0]).filter(([key]) => key !== 'observationId'));
+    const corrected = { ...operation, payload: { ...payload, sources: [wireSource] } };
+    await request(app.getHttpServer()).post('/api/v1/sync/push').set('Authorization', `Bearer ${token}`)
+      .send({ operations: [corrected] }).expect(201)
+      .expect(({ body }) => expect(body.results[0]).toMatchObject({ status: 'accepted', serverRevision: 1 }));
+    await request(app.getHttpServer()).post('/api/v1/sync/push').set('Authorization', `Bearer ${token}`)
+      .send({ operations: [corrected] }).expect(201)
+      .expect(({ body }) => expect(body.results[0]).toMatchObject({ status: 'accepted', serverRevision: 1 }));
+    expect(await dataSource.getRepository(UserEntity).count()).toBe(2);
+    const [{ count }] = await dataSource.query('SELECT COUNT(*)::int AS count FROM observations WHERE id = $1', [entityId]);
+    expect(count).toBe(1);
   });
 });

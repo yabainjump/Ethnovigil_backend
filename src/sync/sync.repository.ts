@@ -13,13 +13,23 @@ export type OperationResponse = {
 export class SyncRepository {
   constructor(private readonly dataSource: DataSource) {}
 
-  processOperation(operationId: string, userId: string, work: (manager: EntityManager) => Promise<OperationResponse>): Promise<OperationResponse> {
+  processOperation(operationId: string, userId: string, entityType: OperationResponse['entityType'], entityId: string,
+    work: (manager: EntityManager) => Promise<OperationResponse>): Promise<OperationResponse> {
     return this.dataSource.transaction(async (manager) => {
       await manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [operationId]);
       const previous = await manager.findOneBy(SyncOperationEntity, { operationId });
       if (previous) {
-        if (previous.userId !== userId) throw new Error('Operation identifier collision');
-        return previous.response as OperationResponse;
+        if (previous.userId !== userId || previous.entityType !== entityType || previous.entityId !== entityId) {
+          throw new Error('Operation identifier collision');
+        }
+        const previousResponse = previous.response as OperationResponse;
+        if (previousResponse.status !== 'rejected') return previousResponse;
+        const retriedResponse = await work(manager);
+        previous.entityType = retriedResponse.entityType;
+        previous.entityId = retriedResponse.entityId;
+        previous.response = retriedResponse as unknown as Record<string, unknown>;
+        await manager.save(SyncOperationEntity, previous);
+        return retriedResponse;
       }
       const response = await work(manager);
       await manager.save(SyncOperationEntity, Object.assign(new SyncOperationEntity(), {
