@@ -68,6 +68,13 @@ export class BotanicalSpeciesEntity {
   @Index() @Column({ length: 120 }) genus: string;
   @Index() @Column({ length: 160 }) family: string;
   @Column({ name: 'taxonomic_author', length: 200, default: '' }) taxonomicAuthor: string;
+  @Column({ name: 'specific_epithet', length: 120, default: '' }) specificEpithet: string;
+  @Column({ name: 'infraspecific_rank', type: 'varchar', length: 40, nullable: true }) infraspecificRank: string | null;
+  @Column({ name: 'infraspecific_epithet', type: 'varchar', length: 120, nullable: true }) infraspecificEpithet: string | null;
+  @Column({ name: 'taxon_rank', length: 40, default: 'species' }) taxonRank: string;
+  @Column({ name: 'taxonomic_status', length: 40, default: 'unchecked' }) taxonomicStatus: string;
+  @Column('jsonb', { name: 'external_identifiers', default: () => "'{}'::jsonb" }) externalIdentifiers: Record<string,string>;
+  @Column({ name: 'last_verified_at', type: 'timestamptz', nullable: true }) lastVerifiedAt: Date | null;
   @Column('jsonb', { default: () => "'[]'::jsonb" }) synonyms: string[];
   @Column('jsonb', { name: 'local_names', default: () => "'[]'::jsonb" }) localNames: Array<{ language: string; name: string }>;
   @Column('text', { default: '' }) description: string;
@@ -148,6 +155,7 @@ export class ObservationEntity {
   @Column({ name: 'local_name', length: 160 }) localName: string;
   @Column({ name: 'local_name_language', length: 80, default: '' }) localNameLanguage: string;
   @Column({ name: 'presumed_scientific_name', length: 200, default: '' }) presumedScientificName: string;
+  @Column('uuid', { name: 'confirmed_species_id', nullable: true }) confirmedSpeciesId: string | null;
   @Column({ name: 'botanical_family', length: 160, default: '' }) botanicalFamily: string;
   @Column('jsonb', { name: 'other_local_names', default: () => "'[]'::jsonb" }) otherLocalNames: string[];
   @Column({ name: 'identification_certainty', length: 16, default: 'unknown' }) identificationCertainty: string;

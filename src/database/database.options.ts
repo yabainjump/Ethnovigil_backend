@@ -5,11 +5,12 @@ import { OfflineSync1761543600000 } from './migrations/1761543600000-offline-syn
 import { IdentityProfiles1761811200000 } from './migrations/1761811200000-identity-profiles.js';
 import { Jalon4Science1761814800000 } from './migrations/1761814800000-jalon4-science.js';
 import { Jalon4SpeciesConstraints1761818400000 } from './migrations/1761818400000-jalon4-species-constraints.js';
+import { ScientificCatalog1761825600000 } from './migrations/1761825600000-scientific-catalog.js';
 
 export function databaseOptions(url: string, ssl: boolean): DataSourceOptions {
   return {
     type: 'postgres', url, ssl: ssl ? { rejectUnauthorized: true } : false,
-    entities: DATABASE_ENTITIES, migrations: [InitialSchema1761540000000, OfflineSync1761543600000, IdentityProfiles1761811200000, Jalon4Science1761814800000, Jalon4SpeciesConstraints1761818400000],
+    entities: DATABASE_ENTITIES, migrations: [InitialSchema1761540000000, OfflineSync1761543600000, IdentityProfiles1761811200000, Jalon4Science1761814800000, Jalon4SpeciesConstraints1761818400000, ScientificCatalog1761825600000],
     synchronize: false, migrationsRun: false, logging: false,
   };
 }

@@ -1,7 +1,113 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common'; import { CurrentUser, Roles } from '../auth/auth.decorators.js'; import { AuthGuard } from '../auth/auth.guard.js'; import { RolesGuard } from '../auth/roles.guard.js'; import type { AuthenticatedUser } from '../auth/auth.types.js'; import { SpeciesDto, SpeciesImportDto } from './species.dto.js'; import { SpeciesService } from './species.service.js';
-@Controller('v1/species') @UseGuards(AuthGuard,RolesGuard) export class SpeciesController {constructor(private readonly service:SpeciesService){}
-@Get() list(@CurrentUser() user:AuthenticatedUser,@Query('search') search?:string,@Query('family') family?:string){return this.service.list(user,search,family);}
-@Get(':id') get(@Param('id',ParseUUIDPipe)id:string,@CurrentUser()user:AuthenticatedUser){return this.service.get(id,user);}
-@Post() @Roles('admin') create(@Body()input:SpeciesDto,@CurrentUser()user:AuthenticatedUser){return this.service.create(input,user);}
-@Patch(':id') @Roles('admin') update(@Param('id',ParseUUIDPipe)id:string,@Body()input:SpeciesDto,@CurrentUser()user:AuthenticatedUser){return this.service.update(id,input,user);}
-@Post('import/batch') @Roles('admin') import(@Body()input:SpeciesImportDto,@CurrentUser()user:AuthenticatedUser){return this.service.import(input.items,user);}}
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { CurrentUser, Roles } from '../auth/auth.decorators.js';
+import { AuthGuard } from '../auth/auth.guard.js';
+import { RolesGuard } from '../auth/roles.guard.js';
+import type { AuthenticatedUser } from '../auth/auth.types.js';
+import {
+  CreateAssertionDto,
+  ReviewCatalogItemDto,
+  SpeciesDto,
+  SpeciesImportDto,
+} from './species.dto.js';
+import { SpeciesService } from './species.service.js';
+@Controller('v1/species')
+@UseGuards(AuthGuard, RolesGuard)
+export class SpeciesController {
+  constructor(private readonly service: SpeciesService) {}
+  @Get() list(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('search') search?: string,
+    @Query('family') family?: string,
+    @Query('genus') genus?: string,
+    @Query('localName') localName?: string,
+    @Query('region') region?: string,
+    @Query('hasPhoto') hasPhoto?: string,
+    @Query('documented') documented?: string,
+  ) {
+    return this.service.list(user, {
+      search,
+      family,
+      genus,
+      localName,
+      region,
+      hasPhoto: hasPhoto === 'true',
+      documented: documented === 'true',
+    });
+  }
+  @Get('coverage/report') @Roles('reviewer', 'admin') coverage() {
+    return this.service.coverage();
+  }
+  @Get(':id/comparison') comparison(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.comparison(id, user);
+  }
+  @Get(':id') get(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.get(id, user);
+  }
+  @Post() @Roles('admin') create(
+    @Body() input: SpeciesDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.create(input, user);
+  }
+  @Patch(':id') @Roles('admin') update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: SpeciesDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.update(id, input, user);
+  }
+  @Post(':id/assertions') @Roles('reviewer', 'admin') assertion(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: CreateAssertionDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.createAssertion(id, input, user);
+  }
+  @Patch(':id/images/:imageId') @Roles('reviewer', 'admin') imageReview(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('imageId', ParseUUIDPipe) imageId: string,
+    @Body() input: ReviewCatalogItemDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.reviewImage(id, imageId, input, user);
+  }
+  @Patch(':id/assertions/:assertionId')
+  @Roles('reviewer', 'admin')
+  assertionReview(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('assertionId', ParseUUIDPipe) assertionId: string,
+    @Body() input: ReviewCatalogItemDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.reviewAssertion(id, assertionId, input, user);
+  }
+  @Patch('sources/:sourceId/review') @Roles('reviewer', 'admin') sourceReview(
+    @Param('sourceId', ParseUUIDPipe) sourceId: string,
+    @Body() input: ReviewCatalogItemDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.reviewSource(sourceId, input, user);
+  }
+  @Post('import/batch') @Roles('admin') import(
+    @Body() input: SpeciesImportDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.import(input.items, user);
+  }
+}

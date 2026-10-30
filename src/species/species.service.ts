@@ -1,11 +1,360 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common'; import { DataSource } from 'typeorm'; import type { AuthenticatedUser } from '../auth/auth.types.js'; import { AuditEventEntity, BotanicalSpeciesEntity } from '../database/entities.js'; import type { SpeciesDto } from './species.dto.js';
-@Injectable() export class SpeciesService {
-  constructor(private readonly db:DataSource){}
-  async list(user:AuthenticatedUser,search='',family=''){const qb=this.db.getRepository(BotanicalSpeciesEntity).createQueryBuilder('s').orderBy('s.scientificName','ASC').take(200);if(user.role==='collector')qb.andWhere('s.validationStatus = :validated',{validated:'validated'});if(search.trim())qb.andWhere('(lower(s.scientificName) LIKE :q OR lower(s.genus) LIKE :q OR lower(s.family) LIKE :q)',{q:`%${search.trim().toLowerCase()}%`});if(family.trim())qb.andWhere('lower(s.family)=:family',{family:family.trim().toLowerCase()});return qb.getMany();}
-  async get(id:string,user:AuthenticatedUser){const item=await this.db.getRepository(BotanicalSpeciesEntity).findOneBy({id});if(!item||(user.role==='collector'&&item.validationStatus!=='validated'))throw new NotFoundException();return item;}
-  async create(input:SpeciesDto,user:AuthenticatedUser){try{return await this.db.transaction(async manager=>{const entity=await manager.getRepository(BotanicalSpeciesEntity).save(manager.getRepository(BotanicalSpeciesEntity).create({...clean(input),createdBy:user.id,validatedBy:input.validationStatus==='validated'?user.id:null,version:1}));await manager.getRepository(AuditEventEntity).insert({actorId:user.id,entityType:'species',entityId:entity.id,action:'created',revision:1});return entity;});}catch(error){duplicateSpecies(error);}}
-  async update(id:string,input:SpeciesDto,user:AuthenticatedUser){const repo=this.db.getRepository(BotanicalSpeciesEntity);const entity=await repo.findOneBy({id});if(!entity)throw new NotFoundException();Object.assign(entity,clean(input),{version:entity.version+1,validatedBy:input.validationStatus==='validated'?user.id:entity.validatedBy});try{await repo.save(entity);}catch(error){duplicateSpecies(error);}await this.db.getRepository(AuditEventEntity).insert({actorId:user.id,entityType:'species',entityId:id,action:'updated',revision:entity.version});return entity;}
-  async import(items:SpeciesDto[],user:AuthenticatedUser){if(!items.length||items.length>200)throw new BadRequestException('Import must contain 1 to 200 species');const created=[];for(const item of items)created.push(await this.create(item,user));return {created:created.length,ids:created.map(x=>x.id)};}
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import type { AuthenticatedUser } from '../auth/auth.types.js';
+import {
+  AuditEventEntity,
+  BotanicalSpeciesEntity,
+} from '../database/entities.js';
+import type {
+  CreateAssertionDto,
+  ReviewCatalogItemDto,
+  SpeciesDto,
+} from './species.dto.js';
+@Injectable()
+export class SpeciesService {
+  constructor(private readonly db: DataSource) {}
+  async createAssertion(
+    speciesId: string,
+    input: CreateAssertionDto,
+    user: AuthenticatedUser,
+  ) {
+    if (!input.sourceIds.length)
+      throw new BadRequestException('At least one precise source is required');
+    return this.db.transaction(async (m) => {
+      const species = await m
+        .getRepository(BotanicalSpeciesEntity)
+        .findOneBy({ id: speciesId });
+      if (!species) throw new NotFoundException();
+      const sources = await m.query<Array<{ id: string }>>(
+        "SELECT id FROM scientific_sources WHERE id=ANY($1::uuid[]) AND review_status='accepted'",
+        [input.sourceIds],
+      );
+      if (sources.length !== new Set(input.sourceIds).size)
+        throw new BadRequestException(
+          'Every source must exist and be accepted',
+        );
+      const rows = await m.query<Array<{ id: string }>>(
+        `INSERT INTO documentary_assertions(species_id,category,evidence_nature,statement,plant_part,preparation,administration_route,reported_dose,reported_duration,population,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+        [
+          speciesId,
+          input.category,
+          input.evidenceNature,
+          input.statement.trim(),
+          input.plantPart ?? '',
+          input.preparation ?? '',
+          input.administrationRoute ?? '',
+          input.reportedDose ?? '',
+          input.reportedDuration ?? '',
+          input.population ?? '',
+          user.id,
+        ],
+      );
+      for (const sourceId of input.sourceIds)
+        await m.query(
+          'INSERT INTO assertion_sources(assertion_id,source_id) VALUES($1,$2)',
+          [rows[0].id, sourceId],
+        );
+      return { id: rows[0].id, status: 'pending' };
+    });
+  }
+  async reviewImage(
+    speciesId: string,
+    imageId: string,
+    input: ReviewCatalogItemDto,
+    user: AuthenticatedUser,
+  ) {
+    const result = await this.db.query(
+      `UPDATE reference_images SET validation_status=$3,review_note=$4,reviewed_by=$5,reviewed_at=now() WHERE id=$1 AND species_id=$2 RETURNING id,validation_status AS status`,
+      [imageId, speciesId, input.status, input.note ?? '', user.id],
+    );
+    if (!result[0]) throw new NotFoundException();
+    await this.auditReview(user.id, imageId, `image_${input.status}`);
+    return result[0];
+  }
+  async reviewAssertion(
+    speciesId: string,
+    assertionId: string,
+    input: ReviewCatalogItemDto,
+    user: AuthenticatedUser,
+  ) {
+    const result = await this.db.query(
+      `UPDATE documentary_assertions SET verification_status=$3,review_note=$4,reviewed_by=$5,reviewed_at=now(),updated_at=now() WHERE id=$1 AND species_id=$2 RETURNING id,verification_status AS status`,
+      [assertionId, speciesId, input.status, input.note ?? '', user.id],
+    );
+    if (!result[0]) throw new NotFoundException();
+    await this.auditReview(user.id, assertionId, `assertion_${input.status}`);
+    return result[0];
+  }
+  async reviewSource(
+    sourceId: string,
+    input: ReviewCatalogItemDto,
+    user: AuthenticatedUser,
+  ) {
+    const result = await this.db.query(
+      `UPDATE scientific_sources SET review_status=$2,review_note=$3,reviewed_by=$4,reviewed_at=now() WHERE id=$1 RETURNING id,review_status AS status`,
+      [sourceId, input.status, input.note ?? '', user.id],
+    );
+    if (!result[0]) throw new NotFoundException();
+    await this.auditReview(user.id, sourceId, `source_${input.status}`);
+    return result[0];
+  }
+  private async auditReview(actorId: string, entityId: string, action: string) {
+    await this.db.getRepository(AuditEventEntity).insert({
+      actorId,
+      entityType: 'catalog_review',
+      entityId,
+      action: action.slice(0, 32),
+      revision: null,
+    });
+  }
+  async list(
+    user: AuthenticatedUser,
+    filters: {
+      search?: string;
+      family?: string;
+      genus?: string;
+      localName?: string;
+      region?: string;
+      hasPhoto?: boolean;
+      documented?: boolean;
+    } = {},
+  ) {
+    const values: unknown[] = [];
+    const where = [
+      user.role === 'collector' ? `s.validation_status='validated'` : 'true',
+    ];
+    const add = (value: unknown) => {
+      values.push(value);
+      return `$${values.length}`;
+    };
+    const search = filters.search?.trim().slice(0, 240);
+    if (search) {
+      const p = add(`%${search.toLowerCase()}%`);
+      where.push(
+        `(lower(s.scientific_name) LIKE ${p} OR lower(s.genus) LIKE ${p} OR lower(s.family) LIKE ${p} OR EXISTS(SELECT 1 FROM vernacular_names v WHERE v.species_id=s.id AND lower(v.name) LIKE ${p}))`,
+      );
+    }
+    if (filters.family?.trim())
+      where.push(`lower(s.family)=${add(filters.family.trim().toLowerCase())}`);
+    if (filters.genus?.trim())
+      where.push(`lower(s.genus)=${add(filters.genus.trim().toLowerCase())}`);
+    if (filters.localName?.trim())
+      where.push(
+        `EXISTS(SELECT 1 FROM vernacular_names v WHERE v.species_id=s.id AND lower(v.name) LIKE ${add(`%${filters.localName.trim().toLowerCase()}%`)})`,
+      );
+    if (filters.region?.trim())
+      where.push(
+        `EXISTS(SELECT 1 FROM vernacular_names v WHERE v.species_id=s.id AND lower(v.region) LIKE ${add(`%${filters.region.trim().toLowerCase()}%`)})`,
+      );
+    if (filters.hasPhoto)
+      where.push(
+        `EXISTS(SELECT 1 FROM reference_images i WHERE i.species_id=s.id AND i.validation_status='accepted')`,
+      );
+    if (filters.documented)
+      where.push(
+        `EXISTS(SELECT 1 FROM documentary_assertions a WHERE a.species_id=s.id AND a.verification_status='accepted')`,
+      );
+    return this.db.query(
+      `SELECT s.*,COALESCE((SELECT jsonb_build_object('name',v.name,'language',v.language,'region',v.region) FROM vernacular_names v WHERE v.species_id=s.id AND v.verification_level='verified' ORDER BY v.created_at LIMIT 1),'null'::jsonb) AS "primaryLocalName",(SELECT count(*)::int FROM reference_images i WHERE i.species_id=s.id AND i.validation_status='accepted') AS "photoCount",(SELECT count(*)::int FROM documentary_assertions a WHERE a.species_id=s.id AND a.verification_status='accepted') AS "assertionCount",EXISTS(SELECT 1 FROM reference_images i WHERE i.species_id=s.id AND i.availability='local_copy' AND i.validation_status='accepted') AS "offlinePhotoAvailable" FROM botanical_species s WHERE ${where.join(' AND ')} ORDER BY s.scientific_name LIMIT 200`,
+      values,
+    );
+  }
+  async get(id: string, user: AuthenticatedUser) {
+    const rows = await this.db.query<Array<Record<string, unknown>>>(
+      `SELECT * FROM botanical_species WHERE id=$1`,
+      [id],
+    );
+    const item = rows[0];
+    if (
+      !item ||
+      (user.role === 'collector' && item['validation_status'] !== 'validated')
+    )
+      throw new NotFoundException();
+    const [
+      synonyms,
+      names,
+      descriptions,
+      images,
+      assertions,
+      bibliography,
+      observations,
+    ] = await Promise.all([
+      this.db.query(
+        'SELECT * FROM species_synonyms WHERE species_id=$1 ORDER BY scientific_name',
+        [id],
+      ),
+      this.db.query(
+        'SELECT * FROM vernacular_names WHERE species_id=$1 ORDER BY verification_level DESC,name',
+        [id],
+      ),
+      this.db.query(
+        'SELECT * FROM botanical_descriptions WHERE species_id=$1',
+        [id],
+      ),
+      this.db.query(
+        `SELECT * FROM reference_images WHERE species_id=$1 AND ($2<>'collector' OR validation_status='accepted') ORDER BY validation_status,acquired_at`,
+        [id, user.role],
+      ),
+      this.db.query(
+        `SELECT a.*,COALESCE(jsonb_agg(jsonb_build_object('id',r.id,'authors',r.authors,'year',r.publication_year,'title',r.title,'journal',r.container_title,'doi',r.doi,'pmid',r.pmid,'url',r.official_url,'type',r.publication_type,'license',r.license,'passage',ar.relevant_passage,'page',ar.relevant_page)) FILTER(WHERE r.id IS NOT NULL),'[]') AS references FROM documentary_assertions a LEFT JOIN assertion_sources ar ON ar.assertion_id=a.id LEFT JOIN scientific_sources r ON r.id=ar.source_id WHERE a.species_id=$1 AND ($2<>'collector' OR a.verification_status='accepted') GROUP BY a.id ORDER BY a.category`,
+        [id, user.role],
+      ),
+      this.db.query(
+        `SELECT r.* FROM scientific_sources r JOIN species_sources sr ON sr.source_id=r.id WHERE sr.species_id=$1 AND ($2<>'collector' OR r.review_status='accepted') ORDER BY r.publication_year DESC NULLS LAST,r.title`,
+        [id, user.role],
+      ),
+      this.db.query(
+        `SELECT o.id,o.local_name,o.identification_status,o.client_updated_at,s.region,s.locality FROM observations o JOIN surveys s ON s.id=o.survey_id WHERE o.confirmed_species_id=$1 AND o.deleted_at IS NULL AND ($2<>'collector' OR s.owner_id=$3) ORDER BY o.client_updated_at DESC LIMIT 100`,
+        [id, user.role, user.id],
+      ),
+    ]);
+    return {
+      ...item,
+      synonyms,
+      vernacularNames: names,
+      description: descriptions[0] ?? null,
+      images,
+      assertions,
+      bibliography,
+      observations,
+    };
+  }
+  async comparison(id: string, user: AuthenticatedUser) {
+    await this.get(id, user);
+    const field = await this.db.query<
+      Array<{ reported_indication: string; count: string }>
+    >(
+      `SELECT u.reported_indication,count(*)::text count FROM ethnobotanical_uses u JOIN observations o ON o.id=u.observation_id JOIN surveys s ON s.id=o.survey_id WHERE o.confirmed_species_id=$1 AND o.deleted_at IS NULL AND ($2<>'collector' OR s.owner_id=$3) AND u.reported_indication<>'' GROUP BY u.reported_indication ORDER BY count(*) DESC`,
+      [id, user.role, user.id],
+    );
+    const literature = await this.db.query<
+      Array<{ statement: string; category: string; evidence_nature: string }>
+    >(
+      `SELECT statement,category,evidence_nature FROM documentary_assertions WHERE species_id=$1 AND verification_status='accepted' ORDER BY category`,
+      [id],
+    );
+    return {
+      speciesId: id,
+      notice:
+        'Correspondances documentaires uniquement. Elles ne démontrent ni causalité, ni efficacité, ni toxicité.',
+      fieldReports: field,
+      literature,
+    };
+  }
+  async coverage() {
+    const rows = await this.db.query<Array<Record<string, unknown>>>(
+      `SELECT count(*)::int total,count(*) FILTER(WHERE taxonomic_status='accepted')::int taxonomically_verified,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM botanical_descriptions d WHERE d.species_id=s.id AND (d.general_description<>'' OR d.habitat<>'')))::int described,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM reference_images i WHERE i.species_id=s.id AND i.validation_status='accepted'))::int with_authorized_image,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM documentary_assertions a JOIN assertion_sources ar ON ar.assertion_id=a.id WHERE a.species_id=s.id AND a.verification_status='accepted'))::int with_bibliography,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM documentary_assertions a WHERE a.species_id=s.id AND a.verification_status='accepted' AND a.category IN('traditional_use','therapeutic_indication','toxicity','adverse_effect','interaction')))::int with_ethnopharmacology,count(*) FILTER(WHERE validation_status='validated')::int human_validated FROM botanical_species s`,
+    );
+    return rows[0];
+  }
+  async create(input: SpeciesDto, user: AuthenticatedUser) {
+    try {
+      return await this.db.transaction(async (manager) => {
+        const entity = await manager.getRepository(BotanicalSpeciesEntity).save(
+          manager.getRepository(BotanicalSpeciesEntity).create({
+            ...clean(input),
+            createdBy: user.id,
+            validatedBy:
+              input.validationStatus === 'validated' ? user.id : null,
+            version: 1,
+          }),
+        );
+        await manager.getRepository(AuditEventEntity).insert({
+          actorId: user.id,
+          entityType: 'species',
+          entityId: entity.id,
+          action: 'created',
+          revision: 1,
+        });
+        return entity;
+      });
+    } catch (error) {
+      duplicateSpecies(error);
+    }
+  }
+  async update(id: string, input: SpeciesDto, user: AuthenticatedUser) {
+    const repo = this.db.getRepository(BotanicalSpeciesEntity);
+    const entity = await repo.findOneBy({ id });
+    if (!entity) throw new NotFoundException();
+    Object.assign(entity, clean(input), {
+      version: entity.version + 1,
+      validatedBy:
+        input.validationStatus === 'validated' ? user.id : entity.validatedBy,
+    });
+    try {
+      await repo.save(entity);
+    } catch (error) {
+      duplicateSpecies(error);
+    }
+    await this.db.getRepository(AuditEventEntity).insert({
+      actorId: user.id,
+      entityType: 'species',
+      entityId: id,
+      action: 'updated',
+      revision: entity.version,
+    });
+    return entity;
+  }
+  async import(items: SpeciesDto[], user: AuthenticatedUser) {
+    if (!items.length || items.length > 200)
+      throw new BadRequestException('Import must contain 1 to 200 species');
+    const created = [];
+    for (const item of items) created.push(await this.create(item, user));
+    return { created: created.length, ids: created.map((x) => x.id) };
+  }
 }
-function clean(input:SpeciesDto){const morphology=Object.entries(input.morphologicalFeatures);if(morphology.length>100||morphology.some(([key,value])=>!key.trim()||key.length>120||typeof value!=='string'||value.length>2000))throw new BadRequestException('Invalid morphological features');return{...input,scientificName:input.scientificName.trim(),genus:input.genus.trim(),family:input.family.trim(),validationStatus:input.validationStatus??'draft',synonyms:[...new Set(input.synonyms.map(x=>x.trim()).filter(Boolean))],localNames:input.localNames.map(x=>({language:x.language.trim(),name:x.name.trim()})),morphologicalFeatures:Object.fromEntries(morphology.map(([key,value])=>[key.trim(),value.trim()])),referencePhotos:input.referencePhotos.map(x=>({url:x.url.trim(),license:x.license.trim(),attribution:x.attribution.trim()})),scientificReferences:input.scientificReferences.map(x=>({title:x.title.trim(),url:x.url.trim()}))};}
-function duplicateSpecies(error:unknown):never{if(typeof error==='object'&&error!==null&&'code'in error&&(error as {code?:string}).code==='23505')throw new ConflictException('An active species with this scientific name already exists');throw error;}
+function clean(input: SpeciesDto) {
+  const morphology = Object.entries(input.morphologicalFeatures);
+  if (
+    morphology.length > 100 ||
+    morphology.some(
+      ([key, value]) =>
+        !key.trim() ||
+        key.length > 120 ||
+        typeof value !== 'string' ||
+        value.length > 2000,
+    )
+  )
+    throw new BadRequestException('Invalid morphological features');
+  return {
+    ...input,
+    scientificName: input.scientificName.trim(),
+    genus: input.genus.trim(),
+    family: input.family.trim(),
+    validationStatus: input.validationStatus ?? 'draft',
+    synonyms: [...new Set(input.synonyms.map((x) => x.trim()).filter(Boolean))],
+    localNames: input.localNames.map((x) => ({
+      language: x.language.trim(),
+      name: x.name.trim(),
+    })),
+    morphologicalFeatures: Object.fromEntries(
+      morphology.map(([key, value]) => [key.trim(), value.trim()]),
+    ),
+    referencePhotos: input.referencePhotos.map((x) => ({
+      url: x.url.trim(),
+      license: x.license.trim(),
+      attribution: x.attribution.trim(),
+    })),
+    scientificReferences: input.scientificReferences.map((x) => ({
+      title: x.title.trim(),
+      url: x.url.trim(),
+    })),
+  };
+}
+function duplicateSpecies(error: unknown): never {
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: string }).code === '23505'
+  )
+    throw new ConflictException(
+      'An active species with this scientific name already exists',
+    );
+  throw error;
+}
