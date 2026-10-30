@@ -7,6 +7,7 @@ export interface AppEnvironment {
   databaseSsl: boolean;
   jwtSecret: string;
   jwtExpiresInSeconds: number;
+  mediaStoragePath: string;
 }
 
 const allowedEnvironments = new Set(['development', 'test', 'production']);
@@ -20,6 +21,7 @@ export function validateEnvironment(source: Record<string, unknown>): Record<str
   const databaseSsl = parseBoolean(source['DATABASE_SSL'] ?? false, 'DATABASE_SSL');
   const jwtSecret = String(source['JWT_SECRET'] ?? '');
   const jwtExpiresInSeconds = Number(source['JWT_EXPIRES_IN_SECONDS'] ?? 900);
+  const mediaStoragePath = String(source['MEDIA_STORAGE_PATH'] ?? '.local/media').trim();
   if (!host || /[\s/]/.test(host)) {
     throw new Error('HOST must be a hostname or IP address without a protocol or path');
   }
@@ -36,9 +38,10 @@ export function validateEnvironment(source: Record<string, unknown>): Record<str
   if (!Number.isInteger(jwtExpiresInSeconds) || jwtExpiresInSeconds < 60 || jwtExpiresInSeconds > 86_400) {
     throw new Error('JWT_EXPIRES_IN_SECONDS must be between 60 and 86400');
   }
+  if (!mediaStoragePath || mediaStoragePath.includes('\0')) throw new Error('MEDIA_STORAGE_PATH must be a valid non-empty path');
   return { ...source, HOST: host, PORT: port, NODE_ENV: nodeEnv, CORS_ORIGINS: corsOrigins,
     DATABASE_URL: databaseUrl, DATABASE_SSL: databaseSsl, JWT_SECRET: jwtSecret,
-    JWT_EXPIRES_IN_SECONDS: jwtExpiresInSeconds };
+    JWT_EXPIRES_IN_SECONDS: jwtExpiresInSeconds, MEDIA_STORAGE_PATH: mediaStoragePath };
 }
 
 export function appEnvironment(): AppEnvironment {
@@ -52,6 +55,7 @@ export function appEnvironment(): AppEnvironment {
     databaseSsl: Boolean(validated['DATABASE_SSL']),
     jwtSecret: String(validated['JWT_SECRET']),
     jwtExpiresInSeconds: Number(validated['JWT_EXPIRES_IN_SECONDS']),
+    mediaStoragePath: String(validated['MEDIA_STORAGE_PATH']),
   };
 }
 

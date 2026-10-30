@@ -10,13 +10,13 @@ export class ObservationsService {
   constructor(private readonly observations: ObservationsRepository, private readonly surveys: SurveysService) {}
   async list(surveyId: string, user: AuthenticatedUser) {
     await this.surveys.get(surveyId, user);
-    return this.observations.list(surveyId);
+    return (await this.observations.list(surveyId)).map(publicObservation);
   }
   async get(surveyId: string, id: string, user: AuthenticatedUser) {
     await this.surveys.get(surveyId, user);
     const observation = await this.observations.findById(id);
     if (!observation || observation.surveyId !== surveyId) throw new NotFoundException('Observation not found');
-    return observation;
+    return publicObservation(observation);
   }
   async create(surveyId: string, input: CreateObservationDto, user: AuthenticatedUser) {
     const survey = await this.surveys.get(surveyId, user);
@@ -31,4 +31,11 @@ export class ObservationsService {
     });
     return this.observations.create(entity, user.id);
   }
+}
+
+function publicObservation(observation: ObservationEntity) {
+  return { ...observation, photos: (observation.photos ?? []).filter((photo) => !photo.deletedAt).map((photo) => ({
+    id: photo.id, observationId: photo.observationId, type: photo.type, mimeType: photo.mimeType, size: Number(photo.size), sha256: photo.sha256,
+    createdAt: photo.clientCreatedAt.toISOString(), caption: photo.caption, transferStatus: photo.transferStatus,
+  })) };
 }

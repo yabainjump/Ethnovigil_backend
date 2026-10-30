@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import request from 'supertest';
@@ -54,12 +54,14 @@ describe('EthnoVigil API (e2e)', () => {
       NODE_ENV: 'test', DATABASE_URL: isolatedDatabaseUrl,
       DATABASE_SSL: 'false', JWT_SECRET: 'e2e-jwt-secret-that-is-at-least-32-characters', JWT_EXPIRES_IN_SECONDS: '900',
       CORS_ORIGINS: 'http://localhost:8100',
+      MEDIA_STORAGE_PATH: '../.local/e2e-media',
     });
     const moduleFixture = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleFixture.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
     configureApplication(app, {
       host: '127.0.0.1', port: 3000, nodeEnv: 'test', corsOrigins: ['http://localhost:8100'],
       databaseUrl: process.env['DATABASE_URL']!, databaseSsl: false, jwtSecret: process.env['JWT_SECRET']!, jwtExpiresInSeconds: 900,
+      mediaStoragePath: process.env['MEDIA_STORAGE_PATH']!,
     });
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
@@ -230,5 +232,31 @@ describe('EthnoVigil API (e2e)', () => {
     expect(await dataSource.getRepository(UserEntity).count()).toBe(2);
     const [{ count }] = await dataSource.query('SELECT COUNT(*)::int AS count FROM observations WHERE id = $1', [entityId]);
     expect(count).toBe(1);
+  });
+
+  it('uploads, verifies, replays and protects a private photo', async () => {
+    const photoId = randomUUID();
+    const content = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x45, 0x56, 0x2d, 0x50, 0x48, 0x4f, 0x54, 0x4f]);
+    const metadata = { id: photoId, type: 'leaf', mimeType: 'image/jpeg', size: content.length,
+      sha256: createHash('sha256').update(content).digest('hex'), createdAt: now, caption: 'Photo fictive' };
+    const base = `/api/v1/observations/${observationId}/photos`;
+    await request(app.getHttpServer()).post(base).set('Authorization', `Bearer ${token}`).send(metadata).expect(201)
+      .expect(({ body }) => expect(body).toMatchObject({ id: photoId, transferStatus: 'pending' }));
+    await request(app.getHttpServer()).post(base).set('Authorization', `Bearer ${token}`).send(metadata).expect(201);
+    await request(app.getHttpServer()).put(`${base}/${photoId}/content`).set('Authorization', `Bearer ${token}`)
+      .set('Content-Type', 'image/jpeg').send(Buffer.alloc(content.length)).expect(400);
+    await request(app.getHttpServer()).put(`${base}/${photoId}/content`).set('Authorization', `Bearer ${token}`)
+      .set('Content-Type', 'image/jpeg').send(content).expect(200)
+      .expect(({ body }) => expect(body).toMatchObject({ id: photoId, transferStatus: 'uploaded', sha256: metadata.sha256 }));
+    await request(app.getHttpServer()).put(`${base}/${photoId}/content`).set('Authorization', `Bearer ${token}`)
+      .set('Content-Type', 'image/jpeg').send(content).expect(200);
+    const download = await request(app.getHttpServer()).get(`${base}/${photoId}/content`).set('Authorization', `Bearer ${token}`).expect(200);
+    expect(download.body as Buffer).toEqual(content);
+    expect(download.headers['etag']).toBe(`"sha256-${metadata.sha256}"`);
+    await request(app.getHttpServer()).get(`${base}/${photoId}/content`).set('Authorization', `Bearer ${otherToken}`).expect(403);
+    const [{ count }] = await dataSource.query('SELECT COUNT(*)::int AS count FROM botanical_photos WHERE id = $1', [photoId]);
+    expect(count).toBe(1);
+    await request(app.getHttpServer()).delete(`${base}/${photoId}`).set('Authorization', `Bearer ${token}`).expect(204);
+    await request(app.getHttpServer()).get(`${base}/${photoId}/content`).set('Authorization', `Bearer ${token}`).expect(404);
   });
 });
