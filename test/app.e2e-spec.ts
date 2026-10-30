@@ -70,7 +70,7 @@ describe('EthnoVigil API (e2e)', () => {
     if (currentSchema !== E2E_SCHEMA) {
       throw new Error(`Refusing destructive E2E setup outside the ${E2E_SCHEMA} schema`);
     }
-    await dataSource.query('TRUNCATE sync_conflicts, sync_changes, sync_operations, audit_events, botanical_photos, observation_locations, information_sources, ethnobotanical_uses, observations, surveys, users CASCADE');
+    await dataSource.query('TRUNCATE sync_conflicts, sync_changes, sync_operations, audit_events, botanical_photos, observation_locations, information_sources, ethnobotanical_uses, observations, surveys, user_profiles, users CASCADE');
     await dataSource.getRepository(UserEntity).insert({
       id: userId, email: 'collector@example.test', displayName: 'Collector Test', role: 'collector', active: true,
       passwordHash: await hashPassword('correct horse battery staple'),
@@ -93,15 +93,44 @@ describe('EthnoVigil API (e2e)', () => {
   it('requires authentication and rejects invalid credentials', async () => {
     await request(app.getHttpServer()).get('/api/v1/surveys').expect(401);
     await request(app.getHttpServer()).post('/api/v1/auth/login')
-      .send({ email: 'collector@example.test', password: 'wrong password' }).expect(401);
+      .send({ identifier: 'collector@example.test', password: 'wrong password' }).expect(401);
     const response = await request(app.getHttpServer()).post('/api/v1/auth/login')
-      .send({ email: 'collector@example.test', password: 'correct horse battery staple' }).expect(200);
+      .send({ identifier: 'collector@example.test', password: 'correct horse battery staple' }).expect(200);
     token = response.body.accessToken as string;
     expect(token).toBeTruthy();
     expect(response.body).toMatchObject({ tokenType: 'Bearer', expiresIn: 900 });
     const otherResponse = await request(app.getHttpServer()).post('/api/v1/auth/login')
-      .send({ email: 'other@example.test', password: 'another correct horse battery' }).expect(200);
+      .send({ identifier: 'other@example.test', password: 'another correct horse battery' }).expect(200);
     otherToken = otherResponse.body.accessToken as string;
+  });
+
+  it('registers a phone collector, prevents duplication and updates only their profile', async () => {
+    const registration = { givenName: 'Aline', familyName: 'Recette', phoneE164: '+237690123456', password: 'Terrain-Securise-2026!', termsAccepted: true };
+    const created = await request(app.getHttpServer()).post('/api/v1/auth/register').send(registration).expect(201);
+    const registrationToken = created.body.accessToken as string;
+    expect(registrationToken).toBeTruthy();
+    await request(app.getHttpServer()).post('/api/v1/auth/register').send(registration).expect(409)
+      .expect(({ body }) => expect(body.message).toBe('Registration unavailable'));
+    await request(app.getHttpServer()).get('/api/v1/auth/me').set('Authorization', `Bearer ${registrationToken}`).expect(200)
+      .expect(({ body }) => expect(body).toMatchObject({ phoneE164: '+237690123456', displayName: 'Aline Recette', role: 'collector' }));
+    const profile = {
+      givenName: 'Aline', familyName: 'Recette', academicTitle: '', institution: 'Institut de test', department: '', professionalEmail: '',
+      primaryRegion: 'Centre', secondaryRegions: ['Littoral'], officialLanguages: ['Français'], localLanguages: ['Ewondo'],
+      expertiseDomains: ['Ethnobotanique'], emergencyContact: '',
+    };
+    await request(app.getHttpServer()).patch('/api/v1/users/me/profile').set('Authorization', `Bearer ${registrationToken}`).send(profile).expect(200)
+      .expect(({ body }) => expect(body).toMatchObject({ institution: 'Institut de test', professionalStatus: 'unverified', role: 'collector' }));
+    const avatar = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x45, 0x56, 0x2d, 0x41, 0x56, 0x41, 0x54, 0x41, 0x52]);
+    await request(app.getHttpServer()).put('/api/v1/users/me/profile/photo').set('Authorization', `Bearer ${registrationToken}`)
+      .set('Content-Type', 'image/png').send(avatar).expect(204);
+    const downloadedAvatar = await request(app.getHttpServer()).get('/api/v1/users/me/profile/photo').set('Authorization', `Bearer ${registrationToken}`).expect(200);
+    expect(downloadedAvatar.body as Buffer).toEqual(avatar);
+    await request(app.getHttpServer()).post('/api/v1/users/me/password').set('Authorization', `Bearer ${registrationToken}`)
+      .send({ currentPassword: registration.password, newPassword: 'Nouveau-Terrain-2026!' }).expect(204);
+    await request(app.getHttpServer()).post('/api/v1/auth/login')
+      .send({ identifier: registration.phoneE164, password: 'Nouveau-Terrain-2026!' }).expect(200);
+    const [{ count }] = await dataSource.query('SELECT COUNT(*)::int AS count FROM audit_events WHERE actor_id = (SELECT id FROM users WHERE phone_e164 = $1)', [registration.phoneE164]);
+    expect(count).toBe(4);
   });
 
   it('validates, creates, reads and revision-checks a survey', async () => {
@@ -229,7 +258,7 @@ describe('EthnoVigil API (e2e)', () => {
     await request(app.getHttpServer()).post('/api/v1/sync/push').set('Authorization', `Bearer ${token}`)
       .send({ operations: [corrected] }).expect(201)
       .expect(({ body }) => expect(body.results[0]).toMatchObject({ status: 'accepted', serverRevision: 1 }));
-    expect(await dataSource.getRepository(UserEntity).count()).toBe(2);
+    expect(await dataSource.getRepository(UserEntity).count()).toBe(3);
     const [{ count }] = await dataSource.query('SELECT COUNT(*)::int AS count FROM observations WHERE id = $1', [entityId]);
     expect(count).toBe(1);
   });

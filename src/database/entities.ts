@@ -5,12 +5,38 @@ export type UserRole = 'collector' | 'reviewer' | 'admin';
 @Entity('users')
 export class UserEntity {
   @PrimaryGeneratedColumn('uuid') id: string;
-  @Column({ length: 254 }) email: string;
+  @Column({ type: 'varchar', length: 254, nullable: true }) email: string | null;
+  @Column({ name: 'phone_e164', type: 'varchar', length: 16, nullable: true }) phoneE164: string | null;
+  @Column({ name: 'given_name', length: 80, default: '' }) givenName: string;
+  @Column({ name: 'family_name', length: 80, default: '' }) familyName: string;
   @Column({ name: 'display_name', length: 120 }) displayName: string;
   @Column({ name: 'password_hash', select: false }) passwordHash: string;
   @Column({ type: 'varchar', length: 16 }) role: UserRole;
   @Column({ default: true }) active: boolean;
+  @Column({ name: 'terms_accepted_at', type: 'timestamptz', nullable: true }) termsAcceptedAt: Date | null;
+  @Column({ name: 'terms_version', type: 'varchar', length: 24, nullable: true }) termsVersion: string | null;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt: Date;
+  @OneToOne(() => UserProfileEntity, (profile) => profile.user) profile: UserProfileEntity | null;
+}
+
+@Entity('user_profiles')
+export class UserProfileEntity {
+  @PrimaryColumn('uuid', { name: 'user_id' }) userId: string;
+  @OneToOne(() => UserEntity, (user) => user.profile, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'user_id' }) user: UserEntity;
+  @Column({ name: 'academic_title', length: 160, default: '' }) academicTitle: string;
+  @Column({ length: 200, default: '' }) institution: string;
+  @Column({ length: 200, default: '' }) department: string;
+  @Column({ name: 'professional_email', type: 'varchar', length: 254, nullable: true }) professionalEmail: string | null;
+  @Column({ name: 'primary_region', length: 120, default: '' }) primaryRegion: string;
+  @Column('jsonb', { name: 'secondary_regions', default: () => "'[]'::jsonb" }) secondaryRegions: string[];
+  @Column('jsonb', { name: 'official_languages', default: () => "'[]'::jsonb" }) officialLanguages: string[];
+  @Column('jsonb', { name: 'local_languages', default: () => "'[]'::jsonb" }) localLanguages: string[];
+  @Column('jsonb', { name: 'expertise_domains', default: () => "'[]'::jsonb" }) expertiseDomains: string[];
+  @Column({ name: 'emergency_contact', type: 'varchar', length: 32, nullable: true }) emergencyContact: string | null;
+  @Column({ name: 'professional_status', length: 24, default: 'unverified' }) professionalStatus: 'unverified' | 'pending' | 'verified' | 'rejected';
+  @Column({ name: 'profile_photo_key', type: 'varchar', length: 512, nullable: true }) profilePhotoKey: string | null;
+  @Column({ name: 'profile_photo_mime_type', type: 'varchar', length: 64, nullable: true }) profilePhotoMimeType: string | null;
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt: Date;
 }
 
@@ -181,4 +207,4 @@ export class SyncConflictEntity {
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;
 }
 
-export const DATABASE_ENTITIES = [UserEntity, SurveyEntity, ObservationEntity, UseEntity, SourceEntity, LocationEntity, PhotoEntity, AuditEventEntity, SyncOperationEntity, SyncChangeEntity, SyncConflictEntity];
+export const DATABASE_ENTITIES = [UserEntity, UserProfileEntity, SurveyEntity, ObservationEntity, UseEntity, SourceEntity, LocationEntity, PhotoEntity, AuditEventEntity, SyncOperationEntity, SyncChangeEntity, SyncConflictEntity];

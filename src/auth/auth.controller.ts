@@ -1,18 +1,15 @@
-import { Body, Controller, Get, Header, HttpCode, Post, UseGuards } from '@nestjs/common';
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { Body, Controller, Get, Header, HttpCode, Post, Req, UseGuards } from '@nestjs/common';
+import type { FastifyRequest } from 'fastify';
 import { CurrentUser } from './auth.decorators.js';
 import { AuthGuard } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
 import type { AuthenticatedUser } from './auth.types.js';
-
-class LoginDto {
-  @IsEmail() @MaxLength(254) email: string;
-  @IsString() @MinLength(1) @MaxLength(256) password: string;
-}
+import { LoginDto, RegisterDto } from './auth.dto.js';
 
 @Controller('v1/auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
-  @Post('login') @HttpCode(200) @Header('Cache-Control', 'no-store') login(@Body() input: LoginDto) { return this.auth.login(input.email, input.password); }
+  @Post('register') @Header('Cache-Control', 'no-store') register(@Body() input: RegisterDto, @Req() request: FastifyRequest) { return this.auth.register(input, request.ip); }
+  @Post('login') @HttpCode(200) @Header('Cache-Control', 'no-store') login(@Body() input: LoginDto, @Req() request: FastifyRequest) { return this.auth.login(input.identifier, input.password, request.ip); }
   @Get('me') @UseGuards(AuthGuard) me(@CurrentUser() user: AuthenticatedUser) { return this.auth.me(user); }
 }

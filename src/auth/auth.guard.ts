@@ -19,7 +19,7 @@ export class AuthGuard implements CanActivate {
       });
       const user = await this.users.findActiveById(payload.sub);
       if (!user || user.role !== payload.role) throw new UnauthorizedException('Invalid access token');
-      request.user = { id: user.id, email: user.email, displayName: user.displayName, role: user.role };
+      request.user = { id: user.id, email: user.email, phoneE164: user.phoneE164, displayName: user.displayName, role: user.role };
       return true;
     } catch (error) {
       if (error instanceof UnauthorizedException) throw error;

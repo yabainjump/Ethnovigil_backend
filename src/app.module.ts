@@ -6,8 +6,9 @@ import { SurveysModule } from './surveys/surveys.module.js';
 import { ObservationsModule } from './observations/observations.module.js';
 import { SyncModule } from './sync/sync.module.js';
 import { PhotosModule } from './photos/photos.module.js';
+import { UsersModule } from './users/users.module.js';
 
 @Module({
-  imports: [DatabaseModule, HealthModule, AuthModule, SurveysModule, ObservationsModule, SyncModule, PhotosModule],
+  imports: [DatabaseModule, HealthModule, AuthModule, UsersModule, SurveysModule, ObservationsModule, SyncModule, PhotosModule],
 })
 export class AppModule {}
