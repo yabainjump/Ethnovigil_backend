@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryColumn, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryColumn, PrimaryGeneratedColumn, UpdateDateColumn, type Relation } from 'typeorm';
 
 export type UserRole = 'collector' | 'reviewer' | 'admin';
 
@@ -38,6 +38,81 @@ export class UserProfileEntity {
   @Column({ name: 'profile_photo_key', type: 'varchar', length: 512, nullable: true }) profilePhotoKey: string | null;
   @Column({ name: 'profile_photo_mime_type', type: 'varchar', length: 64, nullable: true }) profilePhotoMimeType: string | null;
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt: Date;
+}
+
+export type AccreditationStatus = 'pending' | 'verified' | 'rejected' | 'expired';
+@Entity('accreditations')
+export class AccreditationEntity {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Column('uuid', { name: 'user_id' }) userId: string;
+  @ManyToOne(() => UserEntity, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'user_id' }) user: UserEntity;
+  @Column({ name: 'issuing_body', length: 200 }) issuingBody: string;
+  @Column({ length: 120 }) type: string;
+  @Column({ name: 'reference_number', length: 120 }) referenceNumber: string;
+  @Column({ name: 'valid_until', type: 'date', nullable: true }) validUntil: string | null;
+  @Column({ name: 'document_key', type: 'varchar', length: 512, nullable: true }) documentKey: string | null;
+  @Column({ name: 'document_mime_type', type: 'varchar', length: 64, nullable: true }) documentMimeType: string | null;
+  @Column({ type: 'varchar', length: 24, default: 'pending' }) status: AccreditationStatus;
+  @Column('uuid', { name: 'reviewed_by', nullable: true }) reviewedBy: string | null;
+  @Column('text', { name: 'review_note', default: '' }) reviewNote: string;
+  @Column({ name: 'reviewed_at', type: 'timestamptz', nullable: true }) reviewedAt: Date | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt: Date;
+}
+
+export type SpeciesValidationStatus = 'draft' | 'validated' | 'retired';
+@Entity('botanical_species')
+export class BotanicalSpeciesEntity {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Index() @Column({ name: 'scientific_name', length: 240 }) scientificName: string;
+  @Index() @Column({ length: 120 }) genus: string;
+  @Index() @Column({ length: 160 }) family: string;
+  @Column({ name: 'taxonomic_author', length: 200, default: '' }) taxonomicAuthor: string;
+  @Column('jsonb', { default: () => "'[]'::jsonb" }) synonyms: string[];
+  @Column('jsonb', { name: 'local_names', default: () => "'[]'::jsonb" }) localNames: Array<{ language: string; name: string }>;
+  @Column('text', { default: '' }) description: string;
+  @Column('jsonb', { name: 'morphological_features', default: () => "'{}'::jsonb" }) morphologicalFeatures: Record<string, string>;
+  @Column('jsonb', { name: 'reference_photos', default: () => "'[]'::jsonb" }) referencePhotos: Array<{ url: string; license: string; attribution: string }>;
+  @Column('jsonb', { name: 'scientific_references', default: () => "'[]'::jsonb" }) scientificReferences: Array<{ title: string; url: string }>;
+  @Column({ name: 'validation_status', type: 'varchar', length: 24, default: 'draft' }) validationStatus: SpeciesValidationStatus;
+  @Column('integer', { default: 1 }) version: number;
+  @Column('uuid', { name: 'created_by' }) createdBy: string;
+  @Column('uuid', { name: 'validated_by', nullable: true }) validatedBy: string | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt: Date;
+}
+
+export type IdentificationDecision = 'pending' | 'confirmed' | 'corrected' | 'rejected';
+@Entity('identification_proposals')
+export class IdentificationProposalEntity {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Column('uuid', { name: 'observation_id' }) observationId: string;
+  @ManyToOne(() => ObservationEntity, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'observation_id' }) observation: Relation<ObservationEntity>;
+  @Column('uuid', { name: 'species_id', nullable: true }) speciesId: string | null;
+  @ManyToOne(() => BotanicalSpeciesEntity, { nullable: true, onDelete: 'RESTRICT' }) @JoinColumn({ name: 'species_id' }) species: BotanicalSpeciesEntity | null;
+  @Column({ name: 'proposed_name', length: 240 }) proposedName: string;
+  @Column('text', { default: '' }) notes: string;
+  @Column({ type: 'varchar', length: 24, default: 'pending' }) status: IdentificationDecision;
+  @Column('text', { name: 'decision_reason', default: '' }) decisionReason: string;
+  @Column('uuid', { name: 'proposed_by' }) proposedBy: string;
+  @Column('uuid', { name: 'reviewed_by', nullable: true }) reviewedBy: string | null;
+  @Column({ name: 'reviewed_at', type: 'timestamptz', nullable: true }) reviewedAt: Date | null;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt: Date;
+}
+
+@Entity('ai_dataset_assets')
+export class AiDatasetAssetEntity {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Index({ unique: true }) @Column('uuid', { name: 'photo_id' }) photoId: string;
+  @Column('uuid', { name: 'species_id' }) speciesId: string;
+  @Column({ length: 160 }) license: string;
+  @Column({ name: 'consent_basis', length: 160 }) consentBasis: string;
+  @Column({ name: 'quality_status', type: 'varchar', length: 24, default: 'pending' }) qualityStatus: 'pending' | 'accepted' | 'rejected';
+  @Column({ name: 'dataset_split', type: 'varchar', length: 16, nullable: true }) datasetSplit: 'train' | 'validation' | 'test' | null;
+  @Column({ name: 'dataset_version', length: 40 }) datasetVersion: string;
+  @Column('uuid', { name: 'created_by' }) createdBy: string;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;
 }
 
 @Entity('surveys')
@@ -207,4 +282,4 @@ export class SyncConflictEntity {
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;
 }
 
-export const DATABASE_ENTITIES = [UserEntity, UserProfileEntity, SurveyEntity, ObservationEntity, UseEntity, SourceEntity, LocationEntity, PhotoEntity, AuditEventEntity, SyncOperationEntity, SyncChangeEntity, SyncConflictEntity];
+export const DATABASE_ENTITIES = [UserEntity, UserProfileEntity, AccreditationEntity, BotanicalSpeciesEntity, IdentificationProposalEntity, AiDatasetAssetEntity, SurveyEntity, ObservationEntity, UseEntity, SourceEntity, LocationEntity, PhotoEntity, AuditEventEntity, SyncOperationEntity, SyncChangeEntity, SyncConflictEntity];

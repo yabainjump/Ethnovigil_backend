@@ -47,6 +47,9 @@ export class ProfilesService {
     await this.users.updatePassword(userId, await hashPassword(input.newPassword));
     await this.dataSource.getRepository(AuditEventEntity).insert({ actorId: userId, entityType: 'user', entityId: userId, action: 'password_change', revision: null });
   }
+  async changeRole(userId:string,role:'collector'|'reviewer'|'admin',actorId:string):Promise<{id:string;role:string}>{
+    const user=await this.dataSource.getRepository(UserEntity).findOneBy({id:userId});if(!user)throw new UnauthorizedException();const previous=user.role;user.role=role;await this.dataSource.getRepository(UserEntity).save(user);await this.dataSource.getRepository(AuditEventEntity).insert({actorId,entityType:'user',entityId:userId,action:`role_${previous}_to_${role}`,revision:null});return{id:user.id,role:user.role};
+  }
 
   async savePhoto(userId: string, mimeType: string, content: Buffer): Promise<void> {
     if (content.length < 4 || content.length > 5 * 1024 * 1024) throw new BadRequestException('Invalid profile photo');

@@ -1,0 +1,1 @@
+import{Module}from'@nestjs/common';import{AuthModule}from'../auth/auth.module.js';import{ValidationController}from'./validation.controller.js';import{ValidationService}from'./validation.service.js';@Module({imports:[AuthModule],controllers:[ValidationController],providers:[ValidationService]})export class ValidationModule{}

@@ -1,0 +1,6 @@
+import{Body,Controller,Get,Param,ParseUUIDPipe,Patch,Post,UseGuards}from'@nestjs/common';import{CurrentUser,Roles}from'../auth/auth.decorators.js';import{AuthGuard}from'../auth/auth.guard.js';import{RolesGuard}from'../auth/roles.guard.js';import type{AuthenticatedUser}from'../auth/auth.types.js';import{DecideIdentificationDto,ProposeIdentificationDto}from'./validation.dto.js';import{ValidationService}from'./validation.service.js';
+@Controller('v1/identifications')@UseGuards(AuthGuard,RolesGuard)export class ValidationController{constructor(private readonly service:ValidationService){}
+@Post('observations/:id/proposals')@Roles('collector','admin')propose(@Param('id',ParseUUIDPipe)id:string,@Body()input:ProposeIdentificationDto,@CurrentUser()user:AuthenticatedUser){return this.service.propose(id,input,user);}
+@Get('observations/:id/history')history(@Param('id',ParseUUIDPipe)id:string,@CurrentUser()user:AuthenticatedUser){return this.service.history(id,user);}
+@Get('queue')@Roles('reviewer','admin')queue(){return this.service.queue();}
+@Patch(':id/decision')@Roles('reviewer','admin')decide(@Param('id',ParseUUIDPipe)id:string,@Body()input:DecideIdentificationDto,@CurrentUser()user:AuthenticatedUser){return this.service.decide(id,input,user);}}

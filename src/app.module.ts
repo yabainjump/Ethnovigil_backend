@@ -7,8 +7,12 @@ import { ObservationsModule } from './observations/observations.module.js';
 import { SyncModule } from './sync/sync.module.js';
 import { PhotosModule } from './photos/photos.module.js';
 import { UsersModule } from './users/users.module.js';
+import { AccreditationsModule } from './accreditations/accreditations.module.js';
+import { SpeciesModule } from './species/species.module.js';
+import { ValidationModule } from './validation/validation.module.js';
+import { AiModule } from './ai/ai.module.js';
 
 @Module({
-  imports: [DatabaseModule, HealthModule, AuthModule, UsersModule, SurveysModule, ObservationsModule, SyncModule, PhotosModule],
+  imports: [DatabaseModule, HealthModule, AuthModule, UsersModule, AccreditationsModule, SpeciesModule, ValidationModule, AiModule, SurveysModule, ObservationsModule, SyncModule, PhotosModule],
 })
 export class AppModule {}

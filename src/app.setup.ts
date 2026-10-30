@@ -7,7 +7,7 @@ const MAX_PHOTO_SIZE = 12 * 1024 * 1024;
 
 export function configureApplication(app: INestApplication, environment: AppEnvironment): void {
   const fastify = app.getHttpAdapter().getInstance() as { addContentTypeParser: (types: string[], options: object, parser: (request: unknown, body: Buffer, done: (error: Error | null, value?: Buffer) => void) => void) => void };
-  fastify.addContentTypeParser(['image/jpeg', 'image/png'], { parseAs: 'buffer', bodyLimit: MAX_PHOTO_SIZE }, (_request, body, done) => done(null, body));
+  fastify.addContentTypeParser(['image/jpeg', 'image/png', 'application/pdf'], { parseAs: 'buffer', bodyLimit: MAX_PHOTO_SIZE }, (_request, body, done) => done(null, body));
   app.setGlobalPrefix('api');
   app.enableCors({
     origin: environment.corsOrigins,

@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsArray, IsEmail, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsArray, IsEmail, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import { E164_PATTERN } from '../auth/auth.dto.js';
 
 const clean = ({ value }: { value: unknown }) => String(value ?? '').trim();
@@ -25,3 +25,4 @@ export class ChangePasswordDto {
   @IsString() @MinLength(1) @MaxLength(256) currentPassword: string;
   @IsString() @MinLength(12) @MaxLength(128) newPassword: string;
 }
+export class UpdateRoleDto { @IsIn(['collector','reviewer','admin']) role: 'collector'|'reviewer'|'admin'; }

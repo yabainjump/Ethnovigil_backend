@@ -42,8 +42,12 @@ describe('EthnoVigil API (e2e)', () => {
   let dataSource: DataSource;
   let token: string;
   let otherToken: string;
+  let reviewerToken: string;
+  let adminToken: string;
   const userId = randomUUID();
   const otherUserId = randomUUID();
+  const reviewerId = randomUUID();
+  const adminId = randomUUID();
   const surveyId = randomUUID();
   const observationId = randomUUID();
   const now = '2026-10-27T10:00:00.000Z';
@@ -70,7 +74,7 @@ describe('EthnoVigil API (e2e)', () => {
     if (currentSchema !== E2E_SCHEMA) {
       throw new Error(`Refusing destructive E2E setup outside the ${E2E_SCHEMA} schema`);
     }
-    await dataSource.query('TRUNCATE sync_conflicts, sync_changes, sync_operations, audit_events, botanical_photos, observation_locations, information_sources, ethnobotanical_uses, observations, surveys, user_profiles, users CASCADE');
+    await dataSource.query('TRUNCATE ai_dataset_assets, identification_proposals, botanical_species, accreditations, sync_conflicts, sync_changes, sync_operations, audit_events, botanical_photos, observation_locations, information_sources, ethnobotanical_uses, observations, surveys, user_profiles, users CASCADE');
     await dataSource.getRepository(UserEntity).insert({
       id: userId, email: 'collector@example.test', displayName: 'Collector Test', role: 'collector', active: true,
       passwordHash: await hashPassword('correct horse battery staple'),
@@ -79,6 +83,8 @@ describe('EthnoVigil API (e2e)', () => {
       id: otherUserId, email: 'other@example.test', displayName: 'Other Collector', role: 'collector', active: true,
       passwordHash: await hashPassword('another correct horse battery'),
     });
+    await dataSource.getRepository(UserEntity).insert({ id: reviewerId, email: 'reviewer@example.test', displayName: 'Reviewer Test', role: 'reviewer', active: true, passwordHash: await hashPassword('reviewer correct horse battery') });
+    await dataSource.getRepository(UserEntity).insert({ id: adminId, email: 'admin@example.test', displayName: 'Admin Test', role: 'admin', active: true, passwordHash: await hashPassword('admin correct horse battery') });
   }, 30_000);
 
   afterAll(async () => { if (app) await app.close(); });
@@ -102,6 +108,8 @@ describe('EthnoVigil API (e2e)', () => {
     const otherResponse = await request(app.getHttpServer()).post('/api/v1/auth/login')
       .send({ identifier: 'other@example.test', password: 'another correct horse battery' }).expect(200);
     otherToken = otherResponse.body.accessToken as string;
+    reviewerToken = (await request(app.getHttpServer()).post('/api/v1/auth/login').send({ identifier: 'reviewer@example.test', password: 'reviewer correct horse battery' }).expect(200)).body.accessToken as string;
+    adminToken = (await request(app.getHttpServer()).post('/api/v1/auth/login').send({ identifier: 'admin@example.test', password: 'admin correct horse battery' }).expect(200)).body.accessToken as string;
   });
 
   it('registers a phone collector, prevents duplication and updates only their profile', async () => {
@@ -131,6 +139,20 @@ describe('EthnoVigil API (e2e)', () => {
       .send({ identifier: registration.phoneE164, password: 'Nouveau-Terrain-2026!' }).expect(200);
     const [{ count }] = await dataSource.query('SELECT COUNT(*)::int AS count FROM audit_events WHERE actor_id = (SELECT id FROM users WHERE phone_e164 = $1)', [registration.phoneE164]);
     expect(count).toBe(4);
+  });
+
+  it('submits a private accreditation and requires an authorized documented review', async () => {
+    const created = await request(app.getHttpServer()).post('/api/v1/accreditations').set('Authorization', `Bearer ${token}`)
+      .send({ issuingBody: 'Organisme de recette', type: 'Autorisation fictive', referenceNumber: 'TEST-001' }).expect(201);
+    const id = created.body.id as string;
+    await request(app.getHttpServer()).put(`/api/v1/accreditations/${id}/document`).set('Authorization', `Bearer ${token}`)
+      .set('Content-Type', 'application/pdf').send(Buffer.from('%PDF-1.4 fictive')).expect(204);
+    await request(app.getHttpServer()).get('/api/v1/accreditations/queue').set('Authorization', `Bearer ${token}`).expect(403);
+    await request(app.getHttpServer()).get('/api/v1/accreditations/queue').set('Authorization', `Bearer ${reviewerToken}`).expect(200)
+      .expect(({ body }) => expect(body.some((item: { id: string }) => item.id === id)).toBe(true));
+    await request(app.getHttpServer()).patch(`/api/v1/accreditations/${id}/review`).set('Authorization', `Bearer ${reviewerToken}`)
+      .send({ status: 'verified', reviewNote: 'Justificatif fictif contrôlé en recette.' }).expect(200)
+      .expect(({ body }) => expect(body.status).toBe('verified'));
   });
 
   it('validates, creates, reads and revision-checks a survey', async () => {
@@ -176,6 +198,34 @@ describe('EthnoVigil API (e2e)', () => {
       });
     await request(app.getHttpServer()).get(`/api/v1/surveys/${surveyId}/observations`).set('Authorization', `Bearer ${token}`)
       .expect(200).expect(({ body }) => expect(body).toHaveLength(1));
+  });
+
+  it('catalogues a controlled species and traces human identification validation', async () => {
+    await request(app.getHttpServer()).post('/api/v1/species').set('Authorization', `Bearer ${token}`).send({}).expect(403);
+    const speciesPayload = { scientificName: 'Species testensis', genus: 'Species', family: 'Testaceae', taxonomicAuthor: '', synonyms: [], localNames: [], description: 'Taxon fictif réservé aux tests.', morphologicalFeatures: {}, referencePhotos: [], scientificReferences: [], validationStatus: 'validated' };
+    const species = await request(app.getHttpServer()).post('/api/v1/species').set('Authorization', `Bearer ${adminToken}`).send(speciesPayload).expect(201);
+    const speciesId = species.body.id as string;
+    await request(app.getHttpServer()).get('/api/v1/species?search=testensis').set('Authorization', `Bearer ${token}`).expect(200)
+      .expect(({ body }) => expect(body).toHaveLength(1));
+    const proposal = await request(app.getHttpServer()).post(`/api/v1/identifications/observations/${observationId}/proposals`).set('Authorization', `Bearer ${token}`)
+      .send({ speciesId, proposedName: 'Species testensis', notes: 'Proposition fictive.' }).expect(201);
+    await request(app.getHttpServer()).get('/api/v1/identifications/queue').set('Authorization', `Bearer ${reviewerToken}`).expect(200)
+      .expect(({ body }) => expect(body.some((item: { id: string }) => item.id === proposal.body.id)).toBe(true));
+    await request(app.getHttpServer()).patch(`/api/v1/identifications/${proposal.body.id}/decision`).set('Authorization', `Bearer ${reviewerToken}`)
+      .send({ status: 'confirmed', speciesId, reason: 'Caractères fictifs concordants pour la recette.' }).expect(200)
+      .expect(({ body }) => expect(body.status).toBe('confirmed'));
+    const photoId = randomUUID(); const content = Buffer.from([0xff,0xd8,0xff,0xe0,0x41,0x49,0x2d,0x44,0x41,0x54,0x41]);
+    const metadata = { id: photoId, type: 'leaf', mimeType: 'image/jpeg', size: content.length, sha256: createHash('sha256').update(content).digest('hex'), createdAt: now, caption: 'Dataset fictif' };
+    const photoBase = `/api/v1/observations/${observationId}/photos`;
+    await request(app.getHttpServer()).post(photoBase).set('Authorization', `Bearer ${token}`).send(metadata).expect(201);
+    await request(app.getHttpServer()).put(`${photoBase}/${photoId}/content`).set('Authorization', `Bearer ${token}`).set('Content-Type','image/jpeg').send(content).expect(200);
+    const asset = await request(app.getHttpServer()).post('/api/v1/ai/dataset/assets').set('Authorization', `Bearer ${adminToken}`)
+      .send({ photoId, speciesId, license: 'Licence de recette', consentBasis: 'Consentement fictif de recette', datasetVersion: 'test-v1' }).expect(201);
+    expect(['train','validation','test']).toContain(asset.body.datasetSplit);
+    await request(app.getHttpServer()).patch(`/api/v1/ai/dataset/assets/${asset.body.id}`).set('Authorization', `Bearer ${adminToken}`).send({ qualityStatus: 'accepted' }).expect(200);
+    await request(app.getHttpServer()).get('/api/v1/ai/dataset/manifest?version=test-v1').set('Authorization', `Bearer ${reviewerToken}`).expect(200)
+      .expect(({ body }) => expect(body.assets).toHaveLength(1));
+    await request(app.getHttpServer()).post('/api/v1/ai/predict').set('Authorization', `Bearer ${token}`).send({ photoId }).expect(503);
   });
 
   it('synchronizes ten offline observations idempotently, pulls changes, detects conflict and propagates a tombstone', async () => {
@@ -258,7 +308,7 @@ describe('EthnoVigil API (e2e)', () => {
     await request(app.getHttpServer()).post('/api/v1/sync/push').set('Authorization', `Bearer ${token}`)
       .send({ operations: [corrected] }).expect(201)
       .expect(({ body }) => expect(body.results[0]).toMatchObject({ status: 'accepted', serverRevision: 1 }));
-    expect(await dataSource.getRepository(UserEntity).count()).toBe(3);
+    expect(await dataSource.getRepository(UserEntity).count()).toBe(5);
     const [{ count }] = await dataSource.query('SELECT COUNT(*)::int AS count FROM observations WHERE id = $1', [entityId]);
     expect(count).toBe(1);
   });
@@ -287,5 +337,12 @@ describe('EthnoVigil API (e2e)', () => {
     expect(count).toBe(1);
     await request(app.getHttpServer()).delete(`${base}/${photoId}`).set('Authorization', `Bearer ${token}`).expect(204);
     await request(app.getHttpServer()).get(`${base}/${photoId}/content`).set('Authorization', `Bearer ${token}`).expect(404);
+  });
+
+  it('restricts role changes to administrators and invalidates stale-role tokens', async () => {
+    await request(app.getHttpServer()).patch(`/api/v1/users/${otherUserId}/role`).set('Authorization', `Bearer ${reviewerToken}`).send({ role: 'reviewer' }).expect(403);
+    await request(app.getHttpServer()).patch(`/api/v1/users/${otherUserId}/role`).set('Authorization', `Bearer ${adminToken}`).send({ role: 'reviewer' }).expect(200)
+      .expect(({ body }) => expect(body.role).toBe('reviewer'));
+    await request(app.getHttpServer()).get('/api/v1/auth/me').set('Authorization', `Bearer ${otherToken}`).expect(401);
   });
 });
