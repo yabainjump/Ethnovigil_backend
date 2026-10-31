@@ -33,6 +33,10 @@ export class SpeciesController {
     @Query('region') region?: string,
     @Query('hasPhoto') hasPhoto?: string,
     @Query('documented') documented?: string,
+    @Query('source') source?: string,
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
   ) {
     return this.service.list(user, {
       search,
@@ -42,6 +46,10 @@ export class SpeciesController {
       region,
       hasPhoto: hasPhoto === 'true',
       documented: documented === 'true',
+      source,
+      status,
+      page: Number(page ?? 1),
+      pageSize: Number(pageSize ?? 30),
     });
   }
   @Get('coverage/report') @Roles('reviewer', 'admin') coverage() {

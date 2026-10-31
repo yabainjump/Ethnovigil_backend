@@ -61,7 +61,7 @@ export class SpeciesDto {
 }
 export class SpeciesImportDto {
   @IsArray()
-  @ArrayMaxSize(200)
+  @ArrayMaxSize(1000)
   @ValidateNested({ each: true })
   @Type(() => SpeciesDto)
   items: SpeciesDto[];

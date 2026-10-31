@@ -5,32 +5,62 @@ import type { AuthenticatedUser } from '../auth/auth.types.js';
 @Injectable()
 export class ScientificCatalogRepository {
   constructor(private readonly db: DataSource) {}
-  fingerprint(names: string[]) {
+  fingerprint(names: string[], source = 'federated', idempotencyKey = '') {
     return createHash('sha256')
       .update(
         JSON.stringify(
-          [...new Set(names.map((n) => n.trim().toLowerCase()))].sort(),
+          { names: [...new Set(names.map((n) => n.trim().toLowerCase()))].sort(), source, idempotencyKey },
         ),
       )
       .digest('hex');
   }
-  async createImport(names: string[], userId: string) {
-    const fingerprint = this.fingerprint(names);
+  async createImport(names: string[], userId: string, options: { source: string; mergeStrategy: string; idempotencyKey?: string }) {
+    const fingerprint = this.fingerprint(names, options.source, options.idempotencyKey);
     const prior = await this.db.query<Array<{ id: string }>>(
       'SELECT id FROM scientific_imports WHERE fingerprint=$1',
       [fingerprint],
     );
     if (prior[0]) return { importId: prior[0].id, reused: true };
     const rows = await this.db.query<Array<{ id: string }>>(
-      `INSERT INTO scientific_imports(fingerprint,requested_by,status,providers,requested_names) VALUES($1,$2,'running',$3,$4) RETURNING id`,
+      `INSERT INTO scientific_imports(fingerprint,requested_by,status,providers,requested_names,source,merge_strategy,total_count,configuration) VALUES($1,$2,'queued',$3,$4,$5,$6,$7,$8) RETURNING id`,
       [
         fingerprint,
         userId,
-        JSON.stringify(['gbif', 'wikimedia_commons', 'europe_pmc']),
+        JSON.stringify(options.source === 'gbif' ? ['gbif'] : ['gbif', 'inaturalist', 'wikimedia_commons', 'europe_pmc', 'pubmed']),
         JSON.stringify(names),
+        options.source,
+        options.mergeStrategy,
+        names.length,
+        JSON.stringify({ idempotencyKey: options.idempotencyKey ?? null }),
       ],
     );
     return { importId: rows[0].id, reused: false };
+  }
+  async getImport(importId: string) {
+    const rows = await this.db.query<Array<{ id: string; status: string; requested_names: string[]; checkpoint: { nextIndex?: number }; processed_count: number; error_count: number; source: string }>>(
+      'SELECT id,status,requested_names,checkpoint,processed_count,error_count,source FROM scientific_imports WHERE id=$1', [importId],
+    );
+    return rows[0] ?? null;
+  }
+  async markRunning(importId: string) {
+    await this.db.query(`UPDATE scientific_imports SET status='running',started_at=COALESCE(started_at,now()),paused_at=NULL,last_error=NULL WHERE id=$1 AND status IN ('queued','running')`, [importId]);
+  }
+  async checkpoint(importId: string, nextIndex: number, processed: number, errors: number) {
+    await this.db.query(`UPDATE scientific_imports SET checkpoint=jsonb_build_object('nextIndex',$2::int),processed_count=$3,error_count=$4 WHERE id=$1`, [importId, nextIndex, processed, errors]);
+  }
+  async recordError(importId: string, source: string, code: string, message: string, retryable: boolean) {
+    await this.db.query(`INSERT INTO scientific_import_errors(import_id,source,error_code,safe_message,retryable) VALUES($1,$2,$3,$4,$5)`, [importId, source, code.slice(0, 80), message.slice(0, 500), retryable]);
+  }
+  async pause(importId: string) {
+    const rows = await this.db.query(`UPDATE scientific_imports SET status='paused',paused_at=now() WHERE id=$1 AND status IN ('queued','running') RETURNING id,status`, [importId]);
+    return rows[0] ?? null;
+  }
+  async queue(importId: string) {
+    const rows = await this.db.query(`UPDATE scientific_imports SET status='queued',paused_at=NULL WHERE id=$1 AND status IN ('paused','failed','partial') RETURNING id,status`, [importId]);
+    return rows[0] ?? null;
+  }
+  async recoverableImports() {
+    return this.db.query<Array<{ id: string }>>(`SELECT id FROM scientific_imports WHERE status IN ('queued','running') ORDER BY created_at`);
   }
   async addItem(
     importId: string,
@@ -40,7 +70,7 @@ export class ScientificCatalogRepository {
     errorCode: string | null = null,
   ) {
     await this.db.query(
-      `INSERT INTO scientific_import_items(import_id,requested_name,normalized_name,status,candidate_payload,error_code) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(import_id,requested_name) DO NOTHING`,
+      `INSERT INTO scientific_import_items(import_id,requested_name,normalized_name,status,candidate_payload,error_code,source,record_fingerprint,attempt_count,last_attempt_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,now()) ON CONFLICT(import_id,requested_name) DO UPDATE SET attempt_count=scientific_import_items.attempt_count+1,last_attempt_at=now()`,
       [
         importId,
         name,
@@ -52,13 +82,22 @@ export class ScientificCatalogRepository {
         status,
         JSON.stringify(payload),
         errorCode,
+        String((payload['gbif'] as Record<string, unknown> | undefined)?.['source'] ?? 'federated'),
+        createHash('sha256').update(JSON.stringify(payload)).digest('hex'),
       ],
     );
+  }
+  async existingItemStatus(importId: string, name: string) {
+    const rows = await this.db.query<Array<{ status: string }>>(
+      'SELECT status FROM scientific_import_items WHERE import_id=$1 AND requested_name=$2',
+      [importId, name],
+    );
+    return rows[0]?.status ?? null;
   }
   async finish(importId: string, processed: number, errors: number) {
     await this.db.query(
       `UPDATE scientific_imports SET status=$2,processed_count=$3,error_count=$4,completed_at=now() WHERE id=$1`,
-      [importId, errors ? 'partial' : 'review_pending', processed, errors],
+      [importId, errors ? (processed ? 'partial' : 'failed') : 'review_pending', processed, errors],
     );
   }
   listImports() {
@@ -160,7 +199,22 @@ export class ScientificCatalogRepository {
             : '',
         ],
       );
+      await m.query(
+        `INSERT INTO taxonomic_history(species_id,provider,event_type,external_id,current_value,source_url,created_by) VALUES($1,'gbif','imported',$2,$3,$4,$5)`,
+        [id, String(gbif['usageKey'] ?? '') || null, JSON.stringify({ scientificName: canonical, status: gbif['status'], rank: gbif['rank'] }), String(gbif['sourceUrl'] ?? '') || null, actorId],
+      );
     }
+    if (gbif['usageKey'])
+      await m.query(
+        `INSERT INTO taxon_external_identifiers(species_id,provider,external_id,canonical_url,verified_at) VALUES($1,'gbif',$2,$3,now()) ON CONFLICT(provider,external_id) DO UPDATE SET species_id=EXCLUDED.species_id,canonical_url=EXCLUDED.canonical_url,verified_at=now()`,
+        [id, String(gbif['usageKey']), String(gbif['sourceUrl'] ?? '') || null],
+      );
+    const inaturalist = ((payload['enrichments'] as Record<string, unknown> | undefined)?.['inaturalist']) as Record<string, unknown> | undefined;
+    if (inaturalist?.['matched'] && inaturalist['externalId'])
+      await m.query(
+        `INSERT INTO taxon_external_identifiers(species_id,provider,external_id,canonical_url,verified_at) VALUES($1,'inaturalist',$2,$3,now()) ON CONFLICT(provider,external_id) DO NOTHING`,
+        [id, String(inaturalist['externalId']), String(inaturalist['sourceUrl'] ?? '') || null],
+      );
     for (const synonym of (
       (payload['synonyms'] as Record<string, unknown>[]) ?? []
     ).slice(0, 100)) {
@@ -179,17 +233,17 @@ export class ScientificCatalogRepository {
     for (const image of (payload['images'] as Record<string, unknown>[]) ??
       []) {
       await m.query(
-        `INSERT INTO reference_images(species_id,view_type,source_provider,source_url,image_url,creator,license,license_url,attribution,external_id,availability) VALUES($1,$2,'wikimedia_commons',$3,$4,$5,$6,$7,$8,$9,'external_link') ON CONFLICT(source_provider,source_url) DO NOTHING`,
+        `INSERT INTO reference_images(species_id,view_type,source_provider,source_url,image_url,thumbnail_url,creator,license,license_url,attribution,external_id,availability,mime_type,byte_size,source_sha1,retrieved_at) VALUES($1,$2,'wikimedia_commons',$3,$4,$5,$6,$7,$8,$9,$10,'external_link',$11,$12,$13,$14) ON CONFLICT(source_provider,source_url) DO UPDATE SET thumbnail_url=EXCLUDED.thumbnail_url,retrieved_at=EXCLUDED.retrieved_at`,
         [
           id,
           String(image['viewType'] ?? 'unknown'),
           image['sourceUrl'],
           image['imageUrl'],
-          image['creator'],
-          image['license'],
-          image['licenseUrl'] || null,
-          image['attribution'],
-          image['externalId'],
+          image['thumbnailUrl'] || null,
+          image['creator'], image['license'], image['licenseUrl'] || null,
+          image['attribution'], image['externalId'], image['mimeType'] || null,
+          image['byteSize'] || null, image['sourceSha1'] || null,
+          image['retrievedAt'] || new Date().toISOString(),
         ],
       );
     }

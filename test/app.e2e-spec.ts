@@ -523,7 +523,10 @@ describe('EthnoVigil API (e2e)', () => {
       .get('/api/v1/species?search=testensis')
       .set('Authorization', `Bearer ${token}`)
       .expect(200)
-      .expect(({ body }) => expect(body).toHaveLength(1));
+      .expect(({ body }) => {
+        expect(body.items).toHaveLength(1);
+        expect(body).toMatchObject({ page: 1, pageSize: 30, total: 1, pages: 1 });
+      });
     const proposal = await request(app.getHttpServer())
       .post(`/api/v1/identifications/observations/${observationId}/proposals`)
       .set('Authorization', `Bearer ${token}`)
@@ -671,7 +674,10 @@ describe('EthnoVigil API (e2e)', () => {
       .get('/api/v1/species?search=Catalogus')
       .set('Authorization', `Bearer ${token}`)
       .expect(200)
-      .expect(({ body }) => expect(body).toHaveLength(0));
+      .expect(({ body }) => {
+        expect(body.items).toHaveLength(0);
+        expect(body.total).toBe(0);
+      });
     await request(app.getHttpServer())
       .get(`/api/v1/species/${reviewed.body.speciesId}`)
       .set('Authorization', `Bearer ${adminToken}`)
@@ -680,6 +686,45 @@ describe('EthnoVigil API (e2e)', () => {
         expect(body.validation_status).toBe('draft');
         expect(body.bibliography).toHaveLength(1);
         expect(body.bibliography[0].review_status).toBe('pending');
+      });
+  });
+
+  it('protects imports and publishes only a selective validated catalog package', async () => {
+    await request(app.getHttpServer())
+      .post('/api/v1/scientific-imports/preview')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ names: ['Prunus africana'], source: 'gbif', mergeStrategy: 'review', confirmLicenses: true })
+      .expect(403);
+    await request(app.getHttpServer())
+      .post('/api/v1/scientific-imports/preview')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ names: ['Prunus africana', 'Prunus africana'], source: 'gbif', mergeStrategy: 'review', confirmLicenses: true })
+      .expect(201)
+      .expect(({ body }) => expect(body).toMatchObject({ total: 2, unique: 1, duplicates: 1 }));
+
+    await request(app.getHttpServer())
+      .post('/api/v1/catalog-packages')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ slug: 'centre-test', name: 'Centre test', scopeType: 'custom', filters: {} })
+      .expect(403);
+    const created = await request(app.getHttpServer())
+      .post('/api/v1/catalog-packages')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ slug: 'centre-test', name: 'Centre test', scopeType: 'custom', filters: {} })
+      .expect(201);
+    await request(app.getHttpServer())
+      .patch(`/api/v1/catalog-packages/${created.body.id}/publish`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200)
+      .expect(({ body }) => expect(body.itemCount).toBeGreaterThan(0));
+    await request(app.getHttpServer())
+      .get(`/api/v1/catalog-packages/${created.body.id}/species?page=1&pageSize=1`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.items).toHaveLength(1);
+        expect(body.pageSize).toBe(1);
+        expect(body.total).toBeGreaterThan(0);
       });
   });
 

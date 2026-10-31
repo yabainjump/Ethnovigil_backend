@@ -122,6 +122,10 @@ export class SpeciesService {
       region?: string;
       hasPhoto?: boolean;
       documented?: boolean;
+      source?: string;
+      status?: string;
+      page?: number;
+      pageSize?: number;
     } = {},
   ) {
     const values: unknown[] = [];
@@ -136,7 +140,7 @@ export class SpeciesService {
     if (search) {
       const p = add(`%${search.toLowerCase()}%`);
       where.push(
-        `(lower(s.scientific_name) LIKE ${p} OR lower(s.genus) LIKE ${p} OR lower(s.family) LIKE ${p} OR EXISTS(SELECT 1 FROM vernacular_names v WHERE v.species_id=s.id AND lower(v.name) LIKE ${p}))`,
+        `(lower(s.scientific_name) LIKE ${p} OR lower(s.genus) LIKE ${p} OR lower(s.family) LIKE ${p} OR EXISTS(SELECT 1 FROM species_synonyms y WHERE y.species_id=s.id AND lower(y.scientific_name) LIKE ${p}) OR EXISTS(SELECT 1 FROM vernacular_names v WHERE v.species_id=s.id AND lower(v.name) LIKE ${p}))`,
       );
     }
     if (filters.family?.trim())
@@ -147,10 +151,12 @@ export class SpeciesService {
       where.push(
         `EXISTS(SELECT 1 FROM vernacular_names v WHERE v.species_id=s.id AND lower(v.name) LIKE ${add(`%${filters.localName.trim().toLowerCase()}%`)})`,
       );
-    if (filters.region?.trim())
+    if (filters.region?.trim()) {
+      const p = add(`%${filters.region.trim().toLowerCase()}%`);
       where.push(
-        `EXISTS(SELECT 1 FROM vernacular_names v WHERE v.species_id=s.id AND lower(v.region) LIKE ${add(`%${filters.region.trim().toLowerCase()}%`)})`,
+        `(EXISTS(SELECT 1 FROM vernacular_names v WHERE v.species_id=s.id AND lower(v.region) LIKE ${p}) OR EXISTS(SELECT 1 FROM species_distributions d WHERE d.species_id=s.id AND lower(d.region) LIKE ${p}))`,
       );
+    }
     if (filters.hasPhoto)
       where.push(
         `EXISTS(SELECT 1 FROM reference_images i WHERE i.species_id=s.id AND i.validation_status='accepted')`,
@@ -159,10 +165,18 @@ export class SpeciesService {
       where.push(
         `EXISTS(SELECT 1 FROM documentary_assertions a WHERE a.species_id=s.id AND a.verification_status='accepted')`,
       );
-    return this.db.query(
-      `SELECT s.*,COALESCE((SELECT jsonb_build_object('name',v.name,'language',v.language,'region',v.region) FROM vernacular_names v WHERE v.species_id=s.id AND v.verification_level='verified' ORDER BY v.created_at LIMIT 1),'null'::jsonb) AS "primaryLocalName",(SELECT count(*)::int FROM reference_images i WHERE i.species_id=s.id AND i.validation_status='accepted') AS "photoCount",(SELECT count(*)::int FROM documentary_assertions a WHERE a.species_id=s.id AND a.verification_status='accepted') AS "assertionCount",EXISTS(SELECT 1 FROM reference_images i WHERE i.species_id=s.id AND i.availability='local_copy' AND i.validation_status='accepted') AS "offlinePhotoAvailable" FROM botanical_species s WHERE ${where.join(' AND ')} ORDER BY s.scientific_name LIMIT 200`,
+    if (filters.source?.trim()) where.push(`EXISTS(SELECT 1 FROM taxon_external_identifiers e WHERE e.species_id=s.id AND e.provider=${add(filters.source.trim().toLowerCase())})`);
+    if (filters.status?.trim() && user.role !== 'collector') where.push(`s.validation_status=${add(filters.status.trim().toLowerCase())}`);
+    const page = Number.isInteger(filters.page) && Number(filters.page) > 0 ? Number(filters.page) : 1;
+    const pageSize = Math.min(100, Number.isInteger(filters.pageSize) && Number(filters.pageSize) > 0 ? Number(filters.pageSize) : 30);
+    const countRows = await this.db.query<Array<{ total: number }>>(`SELECT count(*)::int total FROM botanical_species s WHERE ${where.join(' AND ')}`, values);
+    const limit = add(pageSize), offset = add((page - 1) * pageSize);
+    const items = await this.db.query(
+      `SELECT s.*,COALESCE((SELECT jsonb_build_object('name',v.name,'language',v.language,'region',v.region) FROM vernacular_names v WHERE v.species_id=s.id AND v.verification_level='verified' ORDER BY v.created_at LIMIT 1),'null'::jsonb) AS "primaryLocalName",(SELECT count(*)::int FROM reference_images i WHERE i.species_id=s.id AND i.validation_status='accepted') AS "photoCount",(SELECT count(*)::int FROM documentary_assertions a WHERE a.species_id=s.id AND a.verification_status='accepted') AS "assertionCount",EXISTS(SELECT 1 FROM reference_images i WHERE i.species_id=s.id AND i.availability='local_copy' AND i.validation_status='accepted') AS "offlinePhotoAvailable" FROM botanical_species s WHERE ${where.join(' AND ')} ORDER BY s.scientific_name LIMIT ${limit} OFFSET ${offset}`,
       values,
     );
+    const total = countRows[0]?.total ?? 0;
+    return { items, page, pageSize, total, pages: Math.ceil(total / pageSize) };
   }
   async get(id: string, user: AuthenticatedUser) {
     const rows = await this.db.query<Array<Record<string, unknown>>>(
@@ -301,8 +315,8 @@ export class SpeciesService {
     return entity;
   }
   async import(items: SpeciesDto[], user: AuthenticatedUser) {
-    if (!items.length || items.length > 200)
-      throw new BadRequestException('Import must contain 1 to 200 species');
+    if (!items.length || items.length > 1000)
+      throw new BadRequestException('Transport batch must contain 1 to 1000 species');
     const created = [];
     for (const item of items) created.push(await this.create(item, user));
     return { created: created.length, ids: created.map((x) => x.id) };

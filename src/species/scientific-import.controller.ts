@@ -16,6 +16,7 @@ import type { AuthenticatedUser } from '../auth/auth.types.js';
 import {
   ReviewScientificImportDto,
   StartScientificImportDto,
+  PreviewScientificImportDto,
 } from './scientific-import.dto.js';
 import { ScientificImportService } from './scientific-import.service.js';
 @Controller('v1/scientific-imports')
@@ -27,13 +28,23 @@ export class ScientificImportController {
     @Body() dto: StartScientificImportDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.service.start(dto.names, user);
+    return this.service.start(dto, user);
   }
+  @Post('preview') @Roles('admin') preview(@Body() dto: PreviewScientificImportDto) {
+    return this.service.preview(dto);
+  }
+  @Get('connectors') connectors() { return this.service.connectors(); }
   @Get() list() {
     return this.service.list();
   }
   @Get('items') items(@Query('importId') importId?: string) {
     return this.service.items(importId);
+  }
+  @Patch(':id/pause') @Roles('admin') pause(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.pause(id);
+  }
+  @Patch(':id/resume') @Roles('admin') resume(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.resume(id);
   }
   @Patch('items/:id') review(
     @Param('id', ParseUUIDPipe) id: string,

@@ -8,6 +8,10 @@ export interface AppEnvironment {
   jwtSecret: string;
   jwtExpiresInSeconds: number;
   mediaStoragePath: string;
+  gbifUsername?: string;
+  gbifPassword?: string;
+  ncbiApiKey?: string;
+  inaturalistAccessToken?: string;
 }
 
 const allowedEnvironments = new Set(['development', 'test', 'production']);
@@ -56,7 +60,16 @@ export function appEnvironment(): AppEnvironment {
     jwtSecret: String(validated['JWT_SECRET']),
     jwtExpiresInSeconds: Number(validated['JWT_EXPIRES_IN_SECONDS']),
     mediaStoragePath: String(validated['MEDIA_STORAGE_PATH']),
+    gbifUsername: optionalSecret(validated['GBIF_USERNAME']),
+    gbifPassword: optionalSecret(validated['GBIF_PASSWORD']),
+    ncbiApiKey: optionalSecret(validated['NCBI_API_KEY']),
+    inaturalistAccessToken: optionalSecret(validated['INATURALIST_ACCESS_TOKEN']),
   };
+}
+
+function optionalSecret(value: unknown): string | undefined {
+  const normalized = String(value ?? '').trim();
+  return normalized || undefined;
 }
 
 function parseUrl(value: string, name: string): URL {
