@@ -1,10 +1,23 @@
 # Données locales et synchronisation
 
-## État implémenté aux jalons 3.2, 3.3 et 4.0
+## État implémenté aux jalons 3.2 à 5
 
-Le navigateur utilise IndexedDB `ethnovigil-local` version 4. Android utilise SQLite/SQLCipher `ethnovigil` version 3. Les migrations sont additives. Les deux adaptateurs implémentent `EthnobotanyRepository` et conservent le même modèle métier et le même protocole d’outbox.
+Le navigateur utilise IndexedDB `ethnovigil-local` version 5. Android utilise SQLite/SQLCipher `ethnovigil` version 5. Les migrations sont additives. Les deux adaptateurs implémentent `EthnobotanyRepository` et conservent le même modèle métier et le même protocole d’outbox.
 
 Chaque enquête et observation possède un UUID immuable, `createdAt`, `updatedAt`, une révision et `syncStatus`. Le code `ENQ-AAAA-XXXXXXXX` est lisible mais n’est pas une clé de synchronisation. Les photographies ont leur propre UUID et un SHA-256.
+
+## Manifestations rapportées et listes contrôlées — J5
+
+Une observation porte désormais `plantOrigins` et une liste ordonnée `adverseEvents` (50 au plus). Chaque manifestation conserve le terme exact du répondant, un usage lié facultatif, ses circonstances, sa gravité rapportée, ses conséquences et des produits concomitants typés (20 au plus). Chaque usage ajoute des parties, préparations et voies en choix multiples, les quantités, la durée et `doseStatus`. Les vocabulaires fermés sont définis côte à côte dans `field-vocabulary.ts` (frontend et backend), avec une valeur « inconnu » explicite. Voir l’ADR-0019.
+
+- IndexedDB : version inchangée. Les manifestations restent dans la ligne d’observation; à la lecture, `normalizeObservationAggregate` complète les fiches antérieures avec des valeurs neutres.
+- SQLite/SQLCipher : schéma v5 additif (`adverse_events`, colonnes JSON sur `ethnobotanical_uses` et `observations`), sans `DROP` ni `DELETE`.
+- PostgreSQL : migration `AdverseManifestations1763400000000`, avec des contraintes `CHECK` sur les listes fermées.
+- Synchronisation : la projection réseau retire `observationId` des manifestations. Le serveur refuse une référence d’usage inconnue, des identifiants en double, des produits sans statut `reported` ou « aucune conséquence » combinée à une autre. Le store applique ces règles avant la mise en outbox. Une clé absente (client antérieur) conserve la valeur serveur.
+
+## Export et sauvegarde — J5.2
+
+L’écran **Plus → Export et sauvegarde** produit cinq CSV compatibles Excel, calculés hors ligne : coordonnées exclues par défaut, pseudonymes facultatifs, formules neutralisées. La sauvegarde `.evbackup` chiffre en AES-GCM, avec une clé dérivée par PBKDF2 (600 000 itérations), les fiches de l’identité courante sans les octets photo. La restauration est additive et passe par le dépôt local, donc par l’outbox. Voir l’ADR-0020.
 
 ## Migration des jalons 1/1.5
 
@@ -68,7 +81,7 @@ Les états locaux `pending`, `uploading`, `uploaded` et `error`, le nombre de te
 
 ## Risques restant ouverts
 
-- perte ou réinitialisation du secret local sans sauvegarde chiffrée;
+- perte ou réinitialisation du secret local : atténuée par la sauvegarde chiffrée J5.2, qui exclut les photographies et dépend d’une sauvegarde effectivement réalisée par l’utilisateur;
 - quotas IndexedDB, espace disque insuffisant et arrêt pendant une copie média;
 - horloges clientes incorrectes;
 - politique de rétention et purge ultérieure des tombstones et conflits;

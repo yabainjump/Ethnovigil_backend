@@ -31,6 +31,8 @@ Toutes les routes sont sous `/api`. La santé `GET /api/health` reste publique. 
 | POST | `/api/v1/sync/push` | collecteur/admin | applique jusqu’à 50 opérations idempotentes |
 | GET | `/api/v1/sync/pull?cursor=0&limit=100` | authentifiée | journal autorisé et prochain curseur |
 
+**J5 (ADR-0019)** : une observation (REST ou `sync/push`) accepte les champs facultatifs `plantOrigins` et `adverseEvents`, et pour chaque usage `plantParts`, `preparationMethods`, `administrationRoutes`, `plantQuantity`, `preparedQuantity`, `administeredQuantity`, `useDuration` et `doseStatus`. Les valeurs hors des listes fermées sont refusées. En synchronisation, une incohérence renvoie `rejected` avec l’un des codes `unknown_related_use`, `duplicate_use_id`, `duplicate_adverse_event_id`, `concomitant_products_without_report` ou `contradictory_consequences` ; en REST, elle renvoie `400`. Une clé absente conserve la valeur existante, et une liste vide efface. Les instantanés de synchronisation et les lectures REST incluent ces champs.
+
 Une révision obsolète renvoie `409`. Un collecteur hors périmètre reçoit `403`; une ressource inexistante `404`. Les propriétés inconnues, UUID invalides, textes hors bornes et coordonnées invalides sont rejetés avec `400`. Les erreurs `500` ne divulguent ni requête SQL ni contenu métier.
 
 ### Photographies privées J3.3

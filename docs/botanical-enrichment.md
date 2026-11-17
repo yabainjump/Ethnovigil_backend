@@ -20,4 +20,4 @@ Les synonymes et références acceptés restent eux-mêmes `pending` dans leurs 
 - `NCBI_TOOL`, `NCBI_EMAIL`, `NCBI_API_KEY` : identification E-utilities;
 - `CROSSREF_MAILTO` : identification du client Crossref.
 
-Ne pas lancer de lot réel avant accord scientifique et juridique. Pour un volume important, utiliser un jeu officiel versionné et une procédure distincte; ne pas contourner les quotas des API de recherche.
+Le pilote réel de dix taxons a été exécuté le 17 novembre 2026 (`npm run catalog:enrichment-pilot`, rapport `j4.2-pilot-report.md`) : ses propositions attendent une revue humaine. Ne pas lancer d’autre lot réel avant accord scientifique et juridique. Pour un volume important, utiliser un jeu officiel versionné et une procédure distincte; ne pas contourner les quotas des API de recherche.

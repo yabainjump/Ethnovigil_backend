@@ -203,3 +203,13 @@ Validation finale : lint frontend/backend réussi; frontend 21/21, backend unita
 - Backend E2E : 16 scénarios réussis dans le schéma isolé. Le collecteur est refusé, la prévisualisation admin reste non destructive, l’acceptation reviewer est auditée et conserve le nombre d’images.
 - Frontend : 28 tests réussis; lint et build de production réussis. La section existante d’administration affiche dashboard, lot pilote borné, progression, filtres et comparaison.
 - Aucun connecteur réel, lot pilote J4.2, build Android ou test sur téléphone n’a été lancé pendant cette recette.
+
+## Clôture J4 et jalon 5 — 17 novembre 2026
+
+- Base de travail : sauvegardes `pg_dump` avant chaque migration (`.local/backups/`, ignoré par Git), puis migrations `ScientificEnrichment` et `AdverseManifestations` appliquées. Après migration : 3 enquêtes, 12 observations et 298 taxons intacts.
+- Pilote J4.2 réel : 10 taxons, 0 erreur, 10 propositions `review_pending`, aucune décision automatique (voir `j4.2-pilot-report.md`).
+- Backend unitaire : 24 tests réussis, dont les règles d’agrégat J5 (références, conservation pour client antérieur, ordre et verbatim).
+- Backend E2E : 17 scénarios réussis. Le scénario J5 couvre la synchronisation de deux manifestations avec usage lié et produit concomitant, la conservation lors d’une mise à jour par un client antérieur à J5 (avec détachement du lien vers un usage retiré), quatre rejets explicites, l’effacement par liste vide et la création/lecture REST.
+- Frontend : 41 tests réussis. Ils couvrent la persistance IndexedDB et le compteur, la lecture des fiches antérieures, les colonnes SQLite explicites, la migration v5 sans opération destructive, la projection réseau, la cohérence locale, le CSV (BOM, `;`, injection de formules, GPS, pseudonymes), le chiffrement (aller-retour, phrase erronée, altération, paramètres invalides), la validation stricte de la sauvegarde et le sélecteur à pastilles.
+- `npm run lint`, `ng build` de production et audits runtime frontend/backend (0 vulnérabilité) réussis.
+- Non vérifié sur appareil : saisie complète d’une manifestation, migration SQLCipher v4 → v5 sur le téléphone, écriture dans `Documents/EthnoVigil`, sélection d’un fichier `.evbackup` dans la WebView et restauration sur appareil vierge.

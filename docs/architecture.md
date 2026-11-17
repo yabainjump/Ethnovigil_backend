@@ -27,6 +27,8 @@ J4.1 est consolidé par un modèle normalisé : taxon, synonymes, noms vernacula
 
 J4.2 enrichit uniquement les taxons déjà présents. Deux tables additives séparent les jobs/checkpoints des propositions par taxon. GBIF, iNaturalist, Europe PMC, PubMed et Crossref alimentent un instantané comparatif; l’écriture métier n’intervient qu’après décision motivée et contrôle optimiste de `botanical_species.version`. Les médias, observations, assertions et dépôts IndexedDB/SQLCipher restent hors de ce flux. Voir l’ADR-0017.
 
+J5 place au centre de la fiche les manifestations rapportées par le répondant, en complément des usages structurés par listes contrôlées. Ce sont des enfants de l’agrégat observation, synchronisés par le même protocole J3.2. Aucune normalisation automatique, causalité ou toxicité n’est inférée ; la normalisation assistée relève de J6, sous validation humaine. J5.2 ajoute un export CSV et une sauvegarde chiffrée, calculés sur l’appareil, sans nouvelle route serveur. Voir les ADR 0019 et 0020.
+
 La file de candidats est paginée et filtrée côté serveur par lot et statut. Une acceptation groupée explicite et motivée peut traiter jusqu’à 500 correspondances exactes par transaction; les ambiguïtés restent individuelles et aucun contenu n’est validé ou publié par cette action. Voir l’ADR-0015.
 
 Pour les réviseurs et administrateurs, le catalogue rend visibles les médias et références candidates avec leur statut et leur fournisseur; les collecteurs restent limités au contenu accepté. Les miniatures utilisent l’URL média et la page source demeure un lien d’attribution distinct. La recherche principale est un champ unique avec correspondance partielle sur les différents noms taxonomiques. Voir l’ADR-0016.

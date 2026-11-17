@@ -2,7 +2,7 @@
 
 ## Jalon courant
 
-Jalon 4.2 techniquement implémenté sans exécution réelle : enrichissement borné des taxons existants, comparaison sourcée et validation humaine. J4.0/J4.1 restent fonctionnels et aucun modèle IA n’est déclaré disponible faute de dataset scientifique réel.
+Jalon 5 implémenté le 17 novembre 2026 : manifestations rapportées (J5), listes contrôlées pour usage, préparation, voie et dose (J5.1), export CSV et sauvegarde chiffrée (J5.2). Le jalon 4 est clos côté technique : la migration J4.2 est appliquée et le pilote réel de dix taxons a produit dix propositions, qui attendent la revue d’un scientifique habilité. Aucun modèle IA n’est déclaré disponible faute de dataset scientifique réel.
 
 Le plafond pilote historique de 50–200 espèces est abandonné par l’ADR-0014. PostgreSQL dispose d’un modèle extensible, d’index de recherche, d’une pagination, de connecteurs indépendants, de jobs avec checkpoint/pause/reprise et de paquets Android sélectifs. La migration additive est appliquée. Le pilote réel de dix taxons a collecté dix candidats sur dix sans erreur et reste entièrement `pending`; aucun taxon n’a été publié automatiquement.
 
@@ -30,10 +30,13 @@ Le plafond pilote historique de 50–200 espèces est abandonné par l’ADR-001
 - Après ajout réussi d’une photographie à une observation déjà enregistrée, le parcours terrain revient directement au tableau de bord. Une annulation ou une erreur photo conserve le formulaire ouvert et affiche l’erreur locale.
 - Phase 11, science J4.1–J4.3 : accréditations privées, catalogue botanique contrôlé, validation humaine, cache de référence et pipeline dataset implémentés sans données inventées.
 - Phase 12, extension J4.1 : terminée techniquement; validation scientifique/juridique du pilote et autorisation d’une montée en charge encore requises.
-- Phase 13, enrichissement J4.2 : moteur, migration additive, API protégée, interface de revue, tests et documentation terminés; aucun lot réel lancé.
+- Phase 13, enrichissement J4.2 : moteur, migration additive, API protégée, interface de revue, tests et documentation terminés. Migration appliquée après sauvegarde ; pilote réel de 10 taxons sans erreur, 10 propositions `review_pending` (`j4.2-pilot-report.md`).
+- Phase 14, manifestations J5/J5.1 : modèle additif sur les trois stockages, synchronisation compatible avec les clients antérieurs, étape « Manifestations » du formulaire (7 étapes), pastilles de choix multiples, compteur au tableau de bord, ADR-0019.
+- Phase 15, export J5.2 : cinq CSV compatibles Excel, sauvegarde AES-GCM/PBKDF2 sans photos et restauration additive, ADR-0020.
 
 ## Vérifié
 
+- 17 novembre 2026 : backend 24 tests unitaires et 17 E2E, frontend 41 tests, lint, build de production et audits runtime (0 vulnérabilité) réussis. Les migrations J4.2 et J5 sont appliquées sur la base de travail après `pg_dump`, avec les données existantes intactes (3 enquêtes, 12 observations, 298 taxons).
 - Les modules racine portent les noms explicites `ethnovigil_frontend` et `ethnovigil_backend`; les commandes npm racine et le build Android utilisent ces chemins.
 - `npm run lint`, `npm test` et `npm run build` réussissent pour l’ensemble du dépôt.
 - Les audits runtime frontend et backend signalent 0 vulnérabilité.
@@ -78,7 +81,8 @@ Le plafond pilote historique de 50–200 espèces est abandonné par l’ADR-001
 ## Limites et risques ouverts
 
 - La modification finale d’observation après redémarrage, son incrément de révision et la consultation visuelle explicite des deux photos en plein écran restent à confirmer. L’intégrité des lignes, relations et fichiers photo est toutefois démontrée.
-- IndexedDB n’est pas chiffré applicativement; il n’existe ni authentification locale, export chiffré, restauration, révocation hors ligne ou sauvegarde utilisateur.
+- IndexedDB n’est pas chiffré applicativement ; il n’existe ni authentification locale ni révocation hors ligne. La sauvegarde chiffrée J5.2 exclut les octets photo et doit être déclenchée par l’utilisateur.
+- J5 n’a pas encore été validé sur le téléphone : saisie d’une manifestation, migration SQLCipher v4 → v5, écriture dans `Documents/EthnoVigil`, choix d’un fichier `.evbackup` et restauration. `design.md` n’a pas été modifié pour J5 : l’étape Manifestations et l’écran Export suivent ses règles (pastilles, ambre de pharmacovigilance), mais une mise à jour de la charte attend une autorisation explicite.
 - Les 5 alertes npm frontend restantes concernent l’outillage de développement (`undici` via Angular build et `uuid` via Capacitor CLI); les remédiations automatiques proposées sont incompatibles et n’ont pas été forcées.
 - Pas de service worker pour un démarrage web à froid hors ligne.
 - Logo officiel toujours absent; le monogramme temporaire reste utilisé.
@@ -87,12 +91,12 @@ Le plafond pilote historique de 50–200 espèces est abandonné par l’ADR-001
 
 ## Hors périmètre respecté
 
-Aucune reconnaissance IA, publication de média, mise en production ou fusion automatique de conflit n’a été ajoutée.
+Aucune reconnaissance IA, normalisation automatique de terme, inférence de causalité, publication de média, mise en production ou fusion automatique de conflit n’a été ajoutée.
 
 ## Prochaine reprise
 
-Après autorisation explicite, appliquer la migration J4.2 sur la base de travail puis lancer depuis l’administration un pilote de dix taxons. Examiner les comparaisons et sources avec un scientifique autorisé avant toute acceptation. Les enrichissements massifs restent interdits sans validation distincte.
+1. Recette J5 sur le SM-S9180 : installer l’APK par mise à jour sans réinitialiser SQLCipher, vérifier la migration v5, saisir puis synchroniser une observation avec deux manifestations, exporter les CSV et ouvrir le fichier des manifestations dans Excel, créer puis restaurer une sauvegarde.
+2. Revue scientifique des 10 propositions J4.2 et des candidats J4.1 par un réviseur habilité.
+3. J6, soumis à approbation : statistiques descriptives (plante → manifestation, par système, préparation, voie, localité), puis normalisation assistée des termes et comparaison terrain/littérature, toujours sous validation humaine (cahier des charges § 9, 20 à 23).
 
-Audit du 17 novembre 2026 (lint, 28 tests frontend, 20 unitaires et 16 E2E backend, build : réussis). Écarts majeurs avec le cahier des charges : la collecte des manifestations indésirables (terme rapporté, délai, gravité, conséquences, produits concomitants) n’est pas modélisée; préparation/voie/dose restent en texte libre; aucun export CSV/Excel ni sauvegarde de la base SQLCipher. Prochain jalon proposé, soumis à approbation : J5 manifestations indésirables (modèle additif, synchronisation, formulaire, ADR), puis J5.1 listes contrôlées, J5.2 export et sauvegarde, J6 statistiques et normalisation IA validée humainement.
-
-Publication : le code est publié en deux dépôts `ethnovigil_frontend` et `ethnovigil_backend` (ADR-0018); la documentation vit dans le dépôt backend.
+Publication : le code est publié en deux dépôts, `ethnovigil_frontend` et `ethnovigil_backend` (ADR-0018) ; la documentation vit dans le dépôt backend.
