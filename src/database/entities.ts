@@ -171,6 +171,7 @@ export class ObservationEntity {
   @Column('text', { name: 'observed_habitat', default: '' }) observedHabitat: string;
   @Column('text', { name: 'plant_condition', default: '' }) plantCondition: string;
   @Column('text', { name: 'additional_notes', default: '' }) additionalNotes: string;
+  @Column('text', { name: 'plant_origins', array: true, default: () => "'{}'" }) plantOrigins: string[];
   @Column('integer', { default: 1 }) revision: number;
   @Column({ name: 'legacy_id', type: 'varchar', length: 64, nullable: true }) legacyId: string | null;
   @Column({ name: 'client_created_at', type: 'timestamptz' }) clientCreatedAt: Date;
@@ -182,6 +183,34 @@ export class ObservationEntity {
   @OneToMany(() => SourceEntity, (item) => item.observation, { cascade: true }) sources: SourceEntity[];
   @OneToOne(() => LocationEntity, (item) => item.observation, { cascade: true }) location: LocationEntity | null;
   @OneToMany(() => PhotoEntity, (item) => item.observation) photos: PhotoEntity[];
+  @OneToMany(() => AdverseEventEntity, (item) => item.observation) adverseEvents: AdverseEventEntity[];
+}
+
+export interface ConcomitantProduct { id: string; type: string; name: string; notes: string }
+
+@Entity('adverse_events')
+export class AdverseEventEntity {
+  @PrimaryColumn('uuid') id: string;
+  @Column('uuid', { name: 'observation_id' }) observationId: string;
+  @ManyToOne(() => ObservationEntity, (item) => item.adverseEvents, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'observation_id' }) observation: ObservationEntity;
+  @Column('uuid', { name: 'related_use_id', nullable: true }) relatedUseId: string | null;
+  @Column({ name: 'reported_term', length: 500 }) reportedTerm: string;
+  @Column({ name: 'body_system', length: 32, default: 'unclassified' }) bodySystem: string;
+  @Column({ name: 'onset_period', length: 200, default: '' }) onsetPeriod: string;
+  @Column({ name: 'onset_delay', length: 200, default: '' }) onsetDelay: string;
+  @Column({ length: 200, default: '' }) duration: string;
+  @Column({ name: 'perceived_intensity', length: 200, default: '' }) perceivedIntensity: string;
+  @Column({ length: 16, default: 'unknown' }) evolution: string;
+  @Column({ name: 'plant_continuation', length: 16, default: 'unknown' }) plantContinuation: string;
+  @Column({ length: 16, default: 'unknown' }) rechallenge: string;
+  @Column({ length: 16, default: 'unknown' }) severity: string;
+  @Column('text', { array: true, default: () => "'{}'" }) consequences: string[];
+  @Column('text', { name: 'consequence_notes', default: '' }) consequenceNotes: string;
+  @Column({ name: 'concomitant_status', length: 16, default: 'unknown' }) concomitantStatus: string;
+  @Column('jsonb', { name: 'concomitant_products', default: () => "'[]'::jsonb" }) concomitantProducts: ConcomitantProduct[];
+  @Column('text', { name: 'other_factors', default: '' }) otherFactors: string;
+  @Column('text', { default: '' }) notes: string;
+  @Column('integer', { default: 0 }) position: number;
 }
 
 @Entity('ethnobotanical_uses')
@@ -197,6 +226,14 @@ export class UseEntity {
   @Column({ name: 'reported_frequency', length: 200, default: '' }) reportedFrequency: string;
   @Column('text', { name: 'reported_precautions', default: '' }) reportedPrecautions: string;
   @Column('text', { default: '' }) notes: string;
+  @Column('text', { name: 'plant_parts', array: true, default: () => "'{}'" }) plantParts: string[];
+  @Column('text', { name: 'preparation_methods', array: true, default: () => "'{}'" }) preparationMethods: string[];
+  @Column('text', { name: 'administration_routes', array: true, default: () => "'{}'" }) administrationRoutes: string[];
+  @Column({ name: 'plant_quantity', length: 200, default: '' }) plantQuantity: string;
+  @Column({ name: 'prepared_quantity', length: 200, default: '' }) preparedQuantity: string;
+  @Column({ name: 'administered_quantity', length: 200, default: '' }) administeredQuantity: string;
+  @Column({ name: 'use_duration', length: 200, default: '' }) useDuration: string;
+  @Column({ name: 'dose_status', length: 16, default: 'not-asked' }) doseStatus: string;
 }
 
 @Entity('information_sources')
@@ -290,4 +327,4 @@ export class SyncConflictEntity {
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;
 }
 
-export const DATABASE_ENTITIES = [UserEntity, UserProfileEntity, AccreditationEntity, BotanicalSpeciesEntity, IdentificationProposalEntity, AiDatasetAssetEntity, SurveyEntity, ObservationEntity, UseEntity, SourceEntity, LocationEntity, PhotoEntity, AuditEventEntity, SyncOperationEntity, SyncChangeEntity, SyncConflictEntity];
+export const DATABASE_ENTITIES = [UserEntity, UserProfileEntity, AccreditationEntity, BotanicalSpeciesEntity, IdentificationProposalEntity, AiDatasetAssetEntity, SurveyEntity, ObservationEntity, UseEntity, SourceEntity, LocationEntity, PhotoEntity, AdverseEventEntity, AuditEventEntity, SyncOperationEntity, SyncChangeEntity, SyncConflictEntity];

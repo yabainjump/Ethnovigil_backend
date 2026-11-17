@@ -4,6 +4,7 @@ import { validate } from 'class-validator';
 import { IsNull, type EntityManager } from 'typeorm';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { AuditEventEntity, LocationEntity, ObservationEntity, SourceEntity, SurveyEntity, SyncChangeEntity, SyncConflictEntity, UseEntity } from '../database/entities.js';
+import { aggregateReferenceError, adverseEventSnapshot, detachStaleUseLinks, observationColumns, replaceAdverseEvents, sortedAdverseEvents, useRows, useSnapshot } from '../observations/observation-aggregate.js';
 import { PushBatchDto, PushOperationDto, SyncObservationPayloadDto, SyncSurveyPayloadDto } from './sync.dto.js';
 import { SyncRepository, type OperationResponse } from './sync.repository.js';
 
@@ -63,10 +64,12 @@ export class SyncService {
   private async applyObservation(manager: EntityManager, operation: PushOperationDto, user: AuthenticatedUser): Promise<OperationResponse> {
     const payload = await validatePayload(SyncObservationPayloadDto, operation.payload);
     if (!payload || payload.id !== operation.entityId) return rejected(operation, 'invalid_payload');
+    const referenceError = aggregateReferenceError(payload.uses, payload.adverseEvents);
+    if (referenceError) return rejected(operation, referenceError);
     const parent = await manager.findOneBy(SurveyEntity, { id: payload.surveyId });
     if (!parent || parent.deletedAt) return rejected(operation, 'parent_missing');
     if (parent.ownerId !== user.id && user.role !== 'admin') return rejected(operation, 'forbidden');
-    const current = await manager.findOne(ObservationEntity, { where: { id: operation.entityId }, relations: { uses: true, sources: true, location: true, photos: true } });
+    const current = await manager.findOne(ObservationEntity, { where: { id: operation.entityId }, relations: { uses: true, sources: true, location: true, photos: true, adverseEvents: true } });
     if (current && current.surveyId !== payload.surveyId) return rejected(operation, 'immutable_parent');
     if (!current && operation.baseRevision !== 0) return rejected(operation, 'server_missing');
     if (current && current.revision !== operation.baseRevision) return this.conflict(manager, operation, user, current.revision, observationSnapshot(current));
@@ -81,17 +84,21 @@ export class SyncService {
       flowersDescription: payload.flowersDescription, fruitsDescription: payload.fruitsDescription,
       barkOrStemDescription: payload.barkOrStemDescription, rootsDescription: payload.rootsDescription,
       observedHabitat: payload.observedHabitat, plantCondition: payload.plantCondition, additionalNotes: payload.additionalNotes,
+      plantOrigins: payload.plantOrigins ?? current?.plantOrigins ?? [],
       revision, legacyId: payload.legacyId ?? null, clientCreatedAt: new Date(payload.createdAt),
       clientUpdatedAt: new Date(payload.updatedAt), deletedAt: null,
     });
-    await manager.save(ObservationEntity, entity);
+    const previousUses = current?.uses;
+    await manager.save(ObservationEntity, observationColumns(entity));
+    await replaceAdverseEvents(manager, entity.id, payload.adverseEvents);
     await manager.delete(UseEntity, { observationId: entity.id });
     await manager.delete(SourceEntity, { observationId: entity.id });
     await manager.delete(LocationEntity, { observationId: entity.id });
-    if (payload.uses.length) await manager.insert(UseEntity, payload.uses.map((item) => ({ ...item, observationId: entity.id })));
+    if (payload.uses.length) await manager.insert(UseEntity, useRows(payload.uses, previousUses, entity.id));
+    if (payload.adverseEvents === undefined) await detachStaleUseLinks(manager, entity.id, payload.uses.map((item) => item.id));
     if (payload.sources.length) await manager.insert(SourceEntity, payload.sources.map((item) => ({ ...item, observationId: entity.id, collectedAt: new Date(item.collectedAt) })));
     if (payload.location) await manager.insert(LocationEntity, { ...payload.location, observationId: entity.id, capturedAt: new Date(payload.location.capturedAt), accuracy: payload.location.accuracy ?? null, altitude: payload.location.altitude ?? null });
-    const hydrated = await manager.findOneOrFail(ObservationEntity, { where: { id: entity.id }, relations: { uses: true, sources: true, location: true, photos: true } });
+    const hydrated = await manager.findOneOrFail(ObservationEntity, { where: { id: entity.id }, relations: { uses: true, sources: true, location: true, photos: true, adverseEvents: true } });
     const snapshot = observationSnapshot(hydrated);
     await this.recordChange(manager, parent.ownerId, operation, revision, snapshot);
     return accepted(operation, revision, snapshot);
@@ -158,8 +165,9 @@ function observationSnapshot(entity: ObservationEntity): Record<string, unknown>
     generalDescription: entity.generalDescription, leavesDescription: entity.leavesDescription, flowersDescription: entity.flowersDescription,
     fruitsDescription: entity.fruitsDescription, barkOrStemDescription: entity.barkOrStemDescription, rootsDescription: entity.rootsDescription,
     observedHabitat: entity.observedHabitat, plantCondition: entity.plantCondition, additionalNotes: entity.additionalNotes,
-    revision: entity.revision, legacyId: entity.legacyId,
-    uses: (entity.uses ?? []).map(({ id, category, reportedIndication, plantPart, reportedPreparation, reportedAdministration, reportedFrequency, reportedPrecautions, notes }) => ({ id, category, reportedIndication, plantPart, reportedPreparation, reportedAdministration, reportedFrequency, reportedPrecautions, notes })),
+    revision: entity.revision, legacyId: entity.legacyId, plantOrigins: entity.plantOrigins ?? [],
+    uses: (entity.uses ?? []).map(useSnapshot),
+    adverseEvents: sortedAdverseEvents(entity).map(adverseEventSnapshot),
     sources: (entity.sources ?? []).map(({ id, type, respondentAlias, collectedAt, consent, provenanceNotes }) => ({ id, type, respondentAlias, collectedAt: collectedAt.toISOString(), consent, provenanceNotes })),
     location: entity.location ? { latitude: entity.location.latitude, longitude: entity.location.longitude, accuracy: entity.location.accuracy ?? undefined, altitude: entity.location.altitude ?? undefined, capturedAt: entity.location.capturedAt.toISOString(), acquisitionMode: entity.location.acquisitionMode, notes: entity.location.notes } : undefined };
 }

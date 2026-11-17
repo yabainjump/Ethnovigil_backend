@@ -90,6 +90,10 @@ describe('EthnoVigil API (e2e)', () => {
       jwtSecret: process.env['JWT_SECRET']!,
       jwtExpiresInSeconds: 900,
       mediaStoragePath: process.env['MEDIA_STORAGE_PATH']!,
+      ncbiTool: 'ethnovigil-e2e',
+      scientificRequestDelayMs: 0,
+      scientificEnrichmentBatchMax: 50,
+      scientificProviders: ['gbif', 'inaturalist', 'europe_pmc', 'pubmed', 'crossref'],
     });
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
@@ -1246,6 +1250,99 @@ describe('EthnoVigil API (e2e)', () => {
       .get(`${base}/${photoId}/content`)
       .set('Authorization', `Bearer ${token}`)
       .expect(404);
+  });
+
+  it('synchronizes reported adverse manifestations, keeps them for legacy clients and rejects inconsistent references', async () => {
+    const surveyIdJ5 = randomUUID();
+    const observationIdJ5 = randomUUID();
+    const useId = randomUUID();
+    const push = (operations: unknown[]) =>
+      request(app.getHttpServer())
+        .post('/api/v1/sync/push')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ operations })
+        .expect(201);
+    await push([{
+      operationId: randomUUID(), entityType: 'survey', entityId: surveyIdJ5, action: 'upsert', baseRevision: 0,
+      payload: { id: surveyIdJ5, code: 'ENQ-2026-J5000001', title: 'Phytovigilance', investigatorName: 'Collector Test', region: 'Ouest',
+        department: '', subdivision: '', locality: 'Bangangté', objective: '', generalNotes: '', status: 'draft', revision: 1, createdAt: now, updatedAt: now },
+    }]);
+    const legacyUse = { id: useId, category: 'medicinal', reportedIndication: 'paludisme', plantPart: 'feuilles', reportedPreparation: 'décoction',
+      reportedAdministration: 'boire', reportedFrequency: 'matin et soir', reportedPrecautions: '', notes: '' };
+    const legacyPayload = {
+      id: observationIdJ5, surveyId: surveyIdJ5, revision: 1, createdAt: now, updatedAt: now, localName: 'Kinkéliba', localNameLanguage: '',
+      presumedScientificName: '', botanicalFamily: '', otherLocalNames: [], identificationCertainty: 'unknown', identificationStatus: 'unknown',
+      identificationNotes: '', lifeForm: 'unknown', generalDescription: '', leavesDescription: '', flowersDescription: '', fruitsDescription: '',
+      barkOrStemDescription: '', rootsDescription: '', observedHabitat: '', plantCondition: '', additionalNotes: '', uses: [legacyUse], sources: [],
+    };
+    const event = (overrides: Record<string, unknown> = {}) => ({
+      id: randomUUID(), relatedUseId: useId, reportedTerm: 'mal au ventre', bodySystem: 'digestive', onsetPeriod: 'mars 2026',
+      onsetDelay: '2 heures', duration: '1 jour', perceivedIntensity: 'forte', evolution: 'resolved', plantContinuation: 'stopped',
+      rechallenge: 'not-retaken', severity: 'moderate', consequences: ['plant-stopped', 'medical-consultation'], consequenceNotes: '',
+      concomitantStatus: 'reported', concomitantProducts: [{ id: randomUUID(), type: 'medication', name: 'paracétamol', notes: '' }],
+      otherFactors: '', notes: '', ...overrides,
+    });
+    const firstEvent = event();
+    const secondEvent = event({ relatedUseId: null, reportedTerm: 'ça donne des boutons', bodySystem: 'cutaneous', severity: 'unknown',
+      consequences: ['none'], concomitantStatus: 'unknown', concomitantProducts: [] });
+    const structured = {
+      ...legacyPayload, plantOrigins: ['purchased'], adverseEvents: [firstEvent, secondEvent],
+      uses: [{ ...legacyUse, plantParts: ['leaf'], preparationMethods: ['decoction'], administrationRoutes: ['oral'], plantQuantity: 'une poignée',
+        preparedQuantity: '1 litre', administeredQuantity: '1 verre', useDuration: '5 jours', doseStatus: 'reported' }],
+    };
+    const created = await push([{ operationId: randomUUID(), entityType: 'observation', entityId: observationIdJ5, action: 'upsert', baseRevision: 0, payload: structured }]);
+    expect(created.body.results[0]).toMatchObject({ status: 'accepted', serverRevision: 1 });
+    const snapshot = created.body.results[0].serverSnapshot;
+    expect(snapshot.plantOrigins).toEqual(['purchased']);
+    expect(snapshot.uses[0]).toMatchObject({ plantParts: ['leaf'], preparationMethods: ['decoction'], administrationRoutes: ['oral'], doseStatus: 'reported' });
+    expect(snapshot.adverseEvents.map((item: { reportedTerm: string }) => item.reportedTerm)).toEqual(['mal au ventre', 'ça donne des boutons']);
+    expect(snapshot.adverseEvents[0].concomitantProducts[0]).toMatchObject({ type: 'medication', name: 'paracétamol' });
+
+    // Un client antérieur à J5 n'envoie pas les nouvelles clés : rien n'est effacé.
+    const legacyUpdate = await push([{ operationId: randomUUID(), entityType: 'observation', entityId: observationIdJ5, action: 'upsert', baseRevision: 1,
+      payload: { ...legacyPayload, revision: 2, additionalNotes: 'modifié par un ancien client' } }]);
+    expect(legacyUpdate.body.results[0]).toMatchObject({ status: 'accepted', serverRevision: 2 });
+    expect(legacyUpdate.body.results[0].serverSnapshot.adverseEvents).toHaveLength(2);
+    expect(legacyUpdate.body.results[0].serverSnapshot.plantOrigins).toEqual(['purchased']);
+    expect(legacyUpdate.body.results[0].serverSnapshot.uses[0].plantParts).toEqual(['leaf']);
+    const legacyWithoutUse = await push([{ operationId: randomUUID(), entityType: 'observation', entityId: observationIdJ5, action: 'upsert', baseRevision: 2,
+      payload: { ...legacyPayload, revision: 3, uses: [] } }]);
+    expect(legacyWithoutUse.body.results[0]).toMatchObject({ status: 'accepted', serverRevision: 3 });
+    expect(legacyWithoutUse.body.results[0].serverSnapshot.adverseEvents.map((item: { relatedUseId: string | null }) => item.relatedUseId)).toEqual([null, null]);
+
+    const invalid = (overrides: Record<string, unknown>) => ({
+      operationId: randomUUID(), entityType: 'observation', entityId: observationIdJ5, action: 'upsert', baseRevision: 3,
+      payload: { ...structured, revision: 4, adverseEvents: [event(overrides)] },
+    });
+    const rejectedCodes = await push([
+      invalid({ relatedUseId: randomUUID() }),
+      invalid({ severity: 'toxic' }),
+      invalid({ concomitantStatus: 'none' }),
+      invalid({ reportedTerm: '' }),
+    ]);
+    expect(rejectedCodes.body.results.map((item: { status: string; code: string }) => `${item.status}:${item.code}`))
+      .toEqual(['rejected:unknown_related_use', 'rejected:invalid_payload', 'rejected:concomitant_products_without_report', 'rejected:invalid_payload']);
+
+    const cleared = await push([{ operationId: randomUUID(), entityType: 'observation', entityId: observationIdJ5, action: 'upsert', baseRevision: 3,
+      payload: { ...structured, revision: 4, adverseEvents: [] } }]);
+    expect(cleared.body.results[0]).toMatchObject({ status: 'accepted', serverRevision: 4 });
+    const remaining = await dataSource.query<Array<{ count: number }>>('SELECT count(*)::int AS count FROM adverse_events WHERE observation_id = $1', [observationIdJ5]);
+    expect(remaining[0].count).toBe(0);
+
+    const restPayload: Record<string, unknown> = { ...structured };
+    delete restPayload['surveyId'];
+    delete restPayload['revision'];
+    const restUseId = randomUUID();
+    await request(app.getHttpServer())
+      .post(`/api/v1/surveys/${surveyIdJ5}/observations`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...restPayload, id: randomUUID(), uses: [{ ...structured.uses[0], id: restUseId }], adverseEvents: [event({ relatedUseId: restUseId })] })
+      .expect(201)
+      .expect(({ body }) => {
+        expect(body.adverseEvents).toHaveLength(1);
+        expect(body.adverseEvents[0]).toMatchObject({ reportedTerm: 'mal au ventre', relatedUseId: restUseId, severity: 'moderate' });
+        expect(body.uses[0].preparationMethods).toEqual(['decoction']);
+      });
   });
 
   it('restricts role changes to administrators and invalidates stale-role tokens', async () => {

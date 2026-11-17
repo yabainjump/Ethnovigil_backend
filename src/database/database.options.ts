@@ -8,11 +8,12 @@ import { Jalon4SpeciesConstraints1761818400000 } from './migrations/176181840000
 import { ScientificCatalog1761825600000 } from './migrations/1761825600000-scientific-catalog.js';
 import { ExtensibleScientificCatalog1761832800000 } from './migrations/1761832800000-extensible-scientific-catalog.js';
 import { ScientificEnrichment1762100000000 } from './migrations/1762100000000-scientific-enrichment.js';
+import { AdverseManifestations1763400000000 } from './migrations/1763400000000-adverse-manifestations.js';
 
 export function databaseOptions(url: string, ssl: boolean): DataSourceOptions {
   return {
     type: 'postgres', url, ssl: ssl ? { rejectUnauthorized: true } : false,
-    entities: DATABASE_ENTITIES, migrations: [InitialSchema1761540000000, OfflineSync1761543600000, IdentityProfiles1761811200000, Jalon4Science1761814800000, Jalon4SpeciesConstraints1761818400000, ScientificCatalog1761825600000, ExtensibleScientificCatalog1761832800000, ScientificEnrichment1762100000000],
+    entities: DATABASE_ENTITIES, migrations: [InitialSchema1761540000000, OfflineSync1761543600000, IdentityProfiles1761811200000, Jalon4Science1761814800000, Jalon4SpeciesConstraints1761818400000, ScientificCatalog1761825600000, ExtensibleScientificCatalog1761832800000, ScientificEnrichment1762100000000, AdverseManifestations1763400000000],
     synchronize: false, migrationsRun: false, logging: false,
   };
 }

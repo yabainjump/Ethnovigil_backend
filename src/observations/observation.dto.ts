@@ -1,7 +1,12 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsIn, IsISO8601, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsIn, IsISO8601, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import {
+  ADMINISTRATION_ROUTES, BODY_SYSTEMS, CONCOMITANT_STATUSES, CONCOMITANT_TYPES, DOSE_STATUSES, EVENT_CONSEQUENCES, EVENT_EVOLUTIONS,
+  MAX_ADVERSE_EVENTS, MAX_CONCOMITANT_PRODUCTS, PLANT_CONTINUATIONS, PLANT_ORIGINS, PLANT_PARTS, PREPARATION_METHODS,
+  RECHALLENGE_OUTCOMES, SEVERITIES,
+} from './field-vocabulary.js';
 
-class UseDto {
+export class UseDto {
   @IsUUID() id: string;
   @IsString() @MinLength(1) @MaxLength(120) category: string;
   @IsString() @MaxLength(4000) reportedIndication: string;
@@ -11,6 +16,43 @@ class UseDto {
   @IsString() @MaxLength(200) reportedFrequency: string;
   @IsString() @MaxLength(4000) reportedPrecautions: string;
   @IsString() @MaxLength(4000) notes: string;
+  // J5.1 : facultatifs pour rester compatibles avec les clients antérieurs (ADR-0019).
+  @IsOptional() @IsArray() @ArrayMaxSize(PLANT_PARTS.length) @ArrayUnique() @IsIn(PLANT_PARTS, { each: true }) plantParts?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(PREPARATION_METHODS.length) @ArrayUnique() @IsIn(PREPARATION_METHODS, { each: true }) preparationMethods?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(ADMINISTRATION_ROUTES.length) @ArrayUnique() @IsIn(ADMINISTRATION_ROUTES, { each: true }) administrationRoutes?: string[];
+  @IsOptional() @IsString() @MaxLength(200) plantQuantity?: string;
+  @IsOptional() @IsString() @MaxLength(200) preparedQuantity?: string;
+  @IsOptional() @IsString() @MaxLength(200) administeredQuantity?: string;
+  @IsOptional() @IsString() @MaxLength(200) useDuration?: string;
+  @IsOptional() @IsIn(DOSE_STATUSES) doseStatus?: string;
+}
+
+export class ConcomitantProductDto {
+  @IsUUID() id: string;
+  @IsIn(CONCOMITANT_TYPES) type: string;
+  @IsString() @MinLength(1) @MaxLength(200) name: string;
+  @IsString() @MaxLength(500) notes: string;
+}
+
+export class AdverseEventDto {
+  @IsUUID() id: string;
+  @IsOptional() @IsUUID() relatedUseId?: string | null;
+  @IsString() @MinLength(1) @MaxLength(500) reportedTerm: string;
+  @IsIn(BODY_SYSTEMS) bodySystem: string;
+  @IsString() @MaxLength(200) onsetPeriod: string;
+  @IsString() @MaxLength(200) onsetDelay: string;
+  @IsString() @MaxLength(200) duration: string;
+  @IsString() @MaxLength(200) perceivedIntensity: string;
+  @IsIn(EVENT_EVOLUTIONS) evolution: string;
+  @IsIn(PLANT_CONTINUATIONS) plantContinuation: string;
+  @IsIn(RECHALLENGE_OUTCOMES) rechallenge: string;
+  @IsIn(SEVERITIES) severity: string;
+  @IsArray() @ArrayMaxSize(EVENT_CONSEQUENCES.length) @ArrayUnique() @IsIn(EVENT_CONSEQUENCES, { each: true }) consequences: string[];
+  @IsString() @MaxLength(1000) consequenceNotes: string;
+  @IsIn(CONCOMITANT_STATUSES) concomitantStatus: string;
+  @IsArray() @ArrayMaxSize(MAX_CONCOMITANT_PRODUCTS) @ValidateNested({ each: true }) @Type(() => ConcomitantProductDto) concomitantProducts: ConcomitantProductDto[];
+  @IsString() @MaxLength(2000) otherFactors: string;
+  @IsString() @MaxLength(2000) notes: string;
 }
 
 class SourceDto {
@@ -58,4 +100,6 @@ export class CreateObservationDto {
   @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => UseDto) uses: UseDto[];
   @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => SourceDto) sources: SourceDto[];
   @IsOptional() @ValidateNested() @Type(() => LocationDto) location?: LocationDto;
+  @IsOptional() @IsArray() @ArrayMaxSize(PLANT_ORIGINS.length) @ArrayUnique() @IsIn(PLANT_ORIGINS, { each: true }) plantOrigins?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(MAX_ADVERSE_EVENTS) @ValidateNested({ each: true }) @Type(() => AdverseEventDto) adverseEvents?: AdverseEventDto[];
 }
