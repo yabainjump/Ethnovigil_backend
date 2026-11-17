@@ -10,12 +10,15 @@ import { ProviderHttpService } from './connectors/provider-http.service.js';
 import { GbifConnector } from './connectors/gbif.connector.js';
 import { InaturalistConnector } from './connectors/inaturalist.connector.js';
 import { WikimediaConnector } from './connectors/wikimedia.connector.js';
-import { EuropePmcConnector, PubmedConnector } from './connectors/bibliography.connectors.js';
+import { CrossrefConnector, EuropePmcConnector, PubmedConnector } from './connectors/bibliography.connectors.js';
 import { CatalogPackageController } from './catalog-package.controller.js';
 import { CatalogPackageService } from './catalog-package.service.js';
+import { ScientificEnrichmentController } from './scientific-enrichment.controller.js';
+import { ScientificEnrichmentRepository } from './scientific-enrichment.repository.js';
+import { ScientificEnrichmentService } from './scientific-enrichment.service.js';
 @Module({
   imports: [AuthModule],
-  controllers: [SpeciesController, ScientificImportController, CatalogPackageController],
+  controllers: [SpeciesController, ScientificImportController, ScientificEnrichmentController, CatalogPackageController],
   providers: [
     SpeciesService,
     ScientificImportService,
@@ -27,6 +30,9 @@ import { CatalogPackageService } from './catalog-package.service.js';
     WikimediaConnector,
     EuropePmcConnector,
     PubmedConnector,
+    CrossrefConnector,
+    ScientificEnrichmentRepository,
+    ScientificEnrichmentService,
     CatalogPackageService,
   ],
   exports: [SpeciesService],

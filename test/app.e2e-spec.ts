@@ -635,7 +635,21 @@ describe('EthnoVigil API (e2e)', () => {
         cameroonOccurrenceCount: 1,
       },
       synonyms: [],
-      images: [],
+      images: [{
+        externalId: 'File:Catalogus_testensis.jpg',
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:Catalogus_testensis.jpg',
+        imageUrl: 'https://upload.wikimedia.org/catalogus-testensis.jpg',
+        thumbnailUrl: 'https://upload.wikimedia.org/catalogus-testensis-thumb.jpg',
+        creator: 'A. Test',
+        license: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        attribution: 'A. Test / Wikimedia Commons',
+        mimeType: 'image/jpeg',
+        byteSize: 1024,
+        sourceSha1: '1234567890abcdef',
+        retrievedAt: new Date().toISOString(),
+        viewType: 'whole_plant',
+      }],
       literature: [
         {
           provider: 'europe_pmc',
@@ -684,9 +698,148 @@ describe('EthnoVigil API (e2e)', () => {
       .expect(200)
       .expect(({ body }) => {
         expect(body.validation_status).toBe('draft');
+        expect(body.images).toHaveLength(1);
+        expect(body.images[0]).toMatchObject({
+          source_provider: 'wikimedia_commons',
+          validation_status: 'pending',
+        });
+        expect(body.externalSources).toEqual(expect.arrayContaining([
+          expect.objectContaining({ provider: 'gbif', external_id: '999999' }),
+        ]));
         expect(body.bibliography).toHaveLength(1);
+        expect(body.bibliography[0].provider).toBe('europe_pmc');
         expect(body.bibliography[0].review_status).toBe('pending');
       });
+  });
+
+  it('paginates import candidates and batch-accepts only exact pending matches as drafts', async () => {
+    const importId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO scientific_imports(id,fingerprint,requested_by,status,providers,requested_names,processed_count,completed_at) VALUES($1,$2,$3,'review_pending',$4,$5,3,now())`,
+      [
+        importId,
+        createHash('sha256').update(importId).digest('hex'),
+        adminId,
+        JSON.stringify(['gbif']),
+        JSON.stringify(['Batchus alpha', 'Batchus beta', 'Batchus incertus']),
+      ],
+    );
+    const candidate = (name: string, usageKey: number) => ({
+      gbif: {
+        canonicalName: name,
+        scientificName: name,
+        genus: 'Batchus',
+        family: 'Testaceae',
+        rank: 'SPECIES',
+        status: 'ACCEPTED',
+        usageKey,
+        sourceUrl: `https://www.gbif.org/species/${usageKey}`,
+      },
+      synonyms: [], images: [], literature: usageKey === 900001 ? [{
+        provider: 'europe_pmc',
+        externalId: 'BATCH-LONG-TYPE',
+        authors: 'A. Test',
+        year: 2026,
+        title: 'Bounded provider metadata',
+        containerTitle: 'Test Journal',
+        doi: '',
+        pmid: '',
+        officialUrl: 'https://europepmc.org/article/test',
+        publicationType: 'Journal Article, Research Support, N.I.H., Extramural, Research Support, N.I.H., Intramural, Comparative Study, Review, Meta-Analysis',
+        rights: 'Metadata only',
+        license: '',
+      }] : [],
+    });
+    await dataSource.query(
+      `INSERT INTO scientific_import_items(import_id,requested_name,normalized_name,status,candidate_payload) VALUES
+       ($1,'Batchus alpha','Batchus alpha','pending',$2),
+       ($1,'Batchus beta','Batchus beta','pending',$3),
+       ($1,'Batchus incertus',NULL,'ambiguous',$4)`,
+      [
+        importId,
+        JSON.stringify(candidate('Batchus alpha', 900001)),
+        JSON.stringify(candidate('Batchus beta', 900002)),
+        JSON.stringify({ ...candidate('Batchus incertus', 900003), ambiguous: true }),
+      ],
+    );
+    await request(app.getHttpServer())
+      .get(`/api/v1/scientific-imports/items?importId=${importId}&status=reviewable&page=1&pageSize=5`)
+      .set('Authorization', `Bearer ${reviewerToken}`)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.items).toHaveLength(3);
+        expect(body.total).toBe(3);
+        expect(body.counts).toMatchObject({ pending: 2, ambiguous: 1, accepted: 0 });
+      });
+    await request(app.getHttpServer())
+      .patch('/api/v1/scientific-imports/items/batch-accept')
+      .set('Authorization', `Bearer ${reviewerToken}`)
+      .send({ importId, note: 'Revue groupée des correspondances exactes de recette.' })
+      .expect(200)
+      .expect(({ body }) => expect(body).toEqual({ accepted: 2, remaining: 0 }));
+    await request(app.getHttpServer())
+      .get(`/api/v1/scientific-imports/items?importId=${importId}&status=accepted&page=1&pageSize=5`)
+      .set('Authorization', `Bearer ${reviewerToken}`)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.items).toHaveLength(2);
+        expect(body.counts).toMatchObject({ pending: 0, ambiguous: 1, accepted: 2 });
+      });
+    const species = await dataSource.query<Array<{ validation_status: string }>>(
+      `SELECT validation_status FROM botanical_species WHERE scientific_name IN ('Batchus alpha','Batchus beta')`,
+    );
+    expect(species).toHaveLength(2);
+    expect(species.every((row) => row.validation_status === 'draft')).toBe(true);
+    const sources = await dataSource.query<Array<{ publication_type: string }>>(
+      `SELECT publication_type FROM scientific_sources WHERE external_id='BATCH-LONG-TYPE'`,
+    );
+    expect(sources[0].publication_type).toHaveLength(120);
+  });
+
+  it('protects enrichment, previews safely and applies only a reviewed proposal', async () => {
+    const [species] = await dataSource.query<Array<{ id: string; version: number }>>(
+      `SELECT id,version FROM botanical_species WHERE scientific_name='Catalogus testensis'`,
+    );
+    expect(species).toBeDefined();
+    await request(app.getHttpServer())
+      .get('/api/v1/scientific-enrichments/dashboard')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(403);
+    await request(app.getHttpServer())
+      .post('/api/v1/scientific-enrichments/preview')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ speciesIds: [species.id], providers: ['gbif'] })
+      .expect(201)
+      .expect(({ body }) => {
+        expect(body).toMatchObject({ total: 1, requiresHumanReview: true });
+        expect(body.unchangedResources).toEqual(expect.arrayContaining(['reference_images', 'observations']));
+      });
+    const jobId = randomUUID(), resultId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO scientific_enrichment_jobs(id,fingerprint,requested_by,status,species_ids,providers,total_count,processed_count,completed_at)
+       VALUES($1,$2,$3,'review_pending',$4,$5,1,1,now())`,
+      [jobId, createHash('sha256').update(jobId).digest('hex'), adminId, [species.id], JSON.stringify(['gbif'])],
+    );
+    const current = { version: species.version, scientificName: 'Catalogus testensis', genus: 'Catalogus', family: 'Testaceae', taxonomicAuthor: 'A.Test', rank: 'species', status: 'accepted' };
+    const taxonomy = { scientificName: 'Catalogus testensis', genus: 'Catalogus', family: 'Testaceae', taxonomicAuthor: 'A.Test', rank: 'species', status: 'accepted', externalId: '999999', sourceUrl: 'https://www.gbif.org/species/999999', ambiguous: false };
+    await dataSource.query(
+      `INSERT INTO scientific_enrichment_results(id,job_id,species_id,status,current_snapshot,proposed_changes,source_summary)
+       VALUES($1,$2,$3,'review_pending',$4,$5,$6)`,
+      [resultId, jobId, species.id, JSON.stringify(current), JSON.stringify({ taxonomy, externalIdentifiers: [], synonyms: [], literature: [], differences: [] }), JSON.stringify([{ provider: 'gbif', found: true }])],
+    );
+    const [{ imagesBefore }] = await dataSource.query<Array<{ imagesBefore: number }>>(`SELECT count(*)::int AS "imagesBefore" FROM reference_images WHERE species_id=$1`, [species.id]);
+    await request(app.getHttpServer())
+      .patch(`/api/v1/scientific-enrichments/results/${resultId}/review`)
+      .set('Authorization', `Bearer ${reviewerToken}`)
+      .send({ decision: 'accepted', note: 'Correspondance taxonomique vérifiée pour la recette.' })
+      .expect(200)
+      .expect(({ body }) => expect(body.status).toBe('accepted'));
+    const [after] = await dataSource.query<Array<{ version: number; images: number; status: string }>>(
+      `SELECT s.version,(SELECT count(*)::int FROM reference_images i WHERE i.species_id=s.id) images,
+       (SELECT status FROM scientific_enrichment_results WHERE id=$2) status FROM botanical_species s WHERE s.id=$1`,
+      [species.id, resultId],
+    );
+    expect(after).toMatchObject({ version: species.version + 1, images: imagesBefore, status: 'accepted' });
   });
 
   it('protects imports and publishes only a selective validated catalog package', async () => {

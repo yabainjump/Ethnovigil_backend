@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { createHash } from 'node:crypto';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
+import type { ListScientificImportItemsDto } from './scientific-import.dto.js';
 @Injectable()
 export class ScientificCatalogRepository {
   constructor(private readonly db: DataSource) {}
@@ -105,11 +106,79 @@ export class ScientificCatalogRepository {
       `SELECT i.*,count(x.id)::int item_count,count(x.id) FILTER(WHERE x.status='pending')::int pending_count FROM scientific_imports i LEFT JOIN scientific_import_items x ON x.import_id=i.id GROUP BY i.id ORDER BY i.created_at DESC LIMIT 100`,
     );
   }
-  items(importId?: string) {
-    return this.db.query(
-      `SELECT x.*,i.created_at AS import_created_at FROM scientific_import_items x JOIN scientific_imports i ON i.id=x.import_id WHERE ($1::uuid IS NULL OR x.import_id=$1) ORDER BY x.created_at`,
-      [importId ?? null],
-    );
+  async items(options: ListScientificImportItemsDto) {
+    const importId = options.importId ?? null;
+    const status = options.status ?? 'all';
+    const page = options.page ?? 1;
+    const pageSize = options.pageSize ?? 20;
+    const offset = (page - 1) * pageSize;
+    const statusClause = `($2::text='all' OR ($2::text='reviewable' AND x.status IN ('pending','ambiguous')) OR x.status=$2::text)`;
+    const [rows, summaries] = await Promise.all([
+      this.db.query<Array<Record<string, unknown>>>(
+        `SELECT x.*,i.created_at AS import_created_at
+         FROM scientific_import_items x
+         JOIN scientific_imports i ON i.id=x.import_id
+         WHERE ($1::uuid IS NULL OR x.import_id=$1) AND ${statusClause}
+         ORDER BY x.created_at,x.id LIMIT $3 OFFSET $4`,
+        [importId, status, pageSize, offset],
+      ),
+      this.db.query<Array<{ total: number; filtered_total: number; pending: number; ambiguous: number; accepted: number; rejected: number; error: number }>>(
+        `SELECT count(*)::int AS total,
+          count(*) FILTER(WHERE ${statusClause})::int AS filtered_total,
+          count(*) FILTER(WHERE status='pending')::int AS pending,
+          count(*) FILTER(WHERE status='ambiguous')::int AS ambiguous,
+          count(*) FILTER(WHERE status='accepted')::int AS accepted,
+          count(*) FILTER(WHERE status='rejected')::int AS rejected,
+          count(*) FILTER(WHERE status='error')::int AS error
+         FROM scientific_import_items x WHERE ($1::uuid IS NULL OR import_id=$1)`,
+        [importId, status],
+      ),
+    ]);
+    const filteredTotal = Number(summaries[0]?.filtered_total ?? 0);
+    return {
+      items: rows,
+      page,
+      pageSize,
+      total: filteredTotal,
+      pages: filteredTotal ? Math.ceil(filteredTotal / pageSize) : 0,
+      counts: summaries[0] ?? { total: 0, pending: 0, ambiguous: 0, accepted: 0, rejected: 0, error: 0 },
+    };
+  }
+
+  async batchAccept(
+    importId: string,
+    note: string,
+    user: AuthenticatedUser,
+  ) {
+    return this.db.transaction(async (m) => {
+      const imports = await m.query<Array<{ id: string }>>(
+        'SELECT id FROM scientific_imports WHERE id=$1 FOR UPDATE',
+        [importId],
+      );
+      if (!imports[0]) throw new Error('not_found');
+      const items = await m.query<Array<{ id: string; candidate_payload: Record<string, unknown> }>>(
+        `SELECT id,candidate_payload FROM scientific_import_items
+         WHERE import_id=$1 AND status='pending'
+         ORDER BY created_at,id FOR UPDATE LIMIT 500`,
+        [importId],
+      );
+      for (const item of items) {
+        const speciesId = await this.acceptCandidate(m, item.candidate_payload, user.id);
+        await m.query(
+          `UPDATE scientific_import_items SET status='accepted',reviewed_by=$2,review_note=$3,reviewed_at=now(),species_id=$4 WHERE id=$1`,
+          [item.id, user.id, note, speciesId],
+        );
+        await m.query(
+          `INSERT INTO audit_events(actor_id,entity_type,entity_id,action,revision) VALUES($1,'scientific_import',$2,'batch_accepted',1)`,
+          [user.id, item.id],
+        );
+      }
+      const remaining = await m.query<Array<{ count: number }>>(
+        `SELECT count(*)::int AS count FROM scientific_import_items WHERE import_id=$1 AND status='pending'`,
+        [importId],
+      );
+      return { accepted: items.length, remaining: Number(remaining[0]?.count ?? 0) };
+    });
   }
   async review(
     itemId: string,
@@ -266,7 +335,7 @@ export class ScientificCatalogRepository {
           source['doi'] || null,
           source['pmid'] || null,
           source['officialUrl'],
-          source['publicationType'],
+          boundedText(source['publicationType'], 120),
           source['rights'],
           source['license'],
         ],
@@ -278,4 +347,8 @@ export class ScientificCatalogRepository {
     }
     return id;
   }
+}
+
+function boundedText(value: unknown, maxLength: number) {
+  return String(value ?? '').slice(0, maxLength);
 }

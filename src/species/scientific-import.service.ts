@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, OnApplicationBootstrap } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
-import type { StartScientificImportDto } from './scientific-import.dto.js';
+import type { ListScientificImportItemsDto, StartScientificImportDto } from './scientific-import.dto.js';
 import { ScientificCatalogRepository } from './scientific-catalog.repository.js';
 import { ScientificProvidersService } from './scientific-providers.service.js';
 
@@ -38,7 +38,7 @@ export class ScientificImportService implements OnApplicationBootstrap {
 
   connectors() { return this.providers.statuses(); }
   list() { return this.repo.listImports(); }
-  items(importId?: string) { return this.repo.items(importId); }
+  items(query: ListScientificImportItemsDto) { return this.repo.items(query); }
 
   async pause(id: string) {
     const result = await this.repo.pause(id);
@@ -58,6 +58,15 @@ export class ScientificImportService implements OnApplicationBootstrap {
       const message = error instanceof Error ? error.message : '';
       if (message === 'not_found') throw new NotFoundException();
       throw new BadRequestException(message || 'Review failed');
+    }
+  }
+
+  async batchAccept(importId: string, note: string, user: AuthenticatedUser) {
+    try { return await this.repo.batchAccept(importId, note, user); }
+    catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      if (message === 'not_found') throw new NotFoundException();
+      throw new BadRequestException(message || 'Batch review failed');
     }
   }
 

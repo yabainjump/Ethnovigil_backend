@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { EuropePmcConnector, PubmedConnector } from './connectors/bibliography.connectors.js';
+import { appEnvironment } from '../config/environment.js';
+import { CrossrefConnector, EuropePmcConnector, PubmedConnector } from './connectors/bibliography.connectors.js';
 import { GbifConnector } from './connectors/gbif.connector.js';
 import { InaturalistConnector } from './connectors/inaturalist.connector.js';
 import type { ConnectorStatus, JsonRecord } from './connectors/scientific-connector.js';
@@ -13,10 +14,11 @@ export class ScientificProvidersService {
     private readonly wikimedia: WikimediaConnector,
     private readonly europePmc: EuropePmcConnector,
     private readonly pubmed: PubmedConnector,
+    private readonly crossref: CrossrefConnector,
   ) {}
 
   statuses(): ConnectorStatus[] {
-    return [this.gbif.status(), this.inaturalist.status(), this.wikimedia.status(), this.europePmc.status(), this.pubmed.status(),
+    return [this.gbif.status(), this.inaturalist.status(), this.wikimedia.status(), this.europePmc.status(), this.pubmed.status(), this.crossref.status(),
       { id: 'wfo', name: 'World Flora Online', mode: 'official_dataset', state: 'available', configured: true,
         bulkMethod: 'Distribution officielle versionnée (Darwin Core) importée en flux après prévisualisation',
         rightsNote: 'Backbone WFO distribué sous CC0; conserver version, DOI et provenance.' },
@@ -32,18 +34,51 @@ export class ScientificProvidersService {
     const gbif = base['gbif'] as JsonRecord | undefined;
     const canonical = String(gbif?.['canonicalName'] ?? requestedName);
     if (base['ambiguous']) return { ...base, images: [], literature: [], enrichments: {} };
-    const [inat, images, europePmc, pubmed] = await Promise.allSettled([
+    const [inat, images, europePmc, pubmed, crossref] = await Promise.allSettled([
       this.inaturalist.lookup(canonical), this.wikimedia.lookupMedia(canonical),
-      this.europePmc.lookupPublications(canonical), this.pubmed.lookupPublications(canonical),
+      this.europePmc.lookupPublications(canonical), this.pubmed.lookupPublications(canonical), this.crossref.lookupPublications(canonical),
     ]);
-    const literature = [...(europePmc.status === 'fulfilled' ? europePmc.value : []), ...(pubmed.status === 'fulfilled' ? pubmed.value : [])];
+    const literature = [...settled(europePmc), ...settled(pubmed), ...settled(crossref)];
     return { ...base, images: images.status === 'fulfilled' ? images.value : [],
-      literature: deduplicate(literature, (x) => `${String(x['pmid'] ?? '')}:${String(x['doi'] ?? '')}:${String(x['title'] ?? '')}`),
+      literature: deduplicatePublications(literature),
       enrichments: { inaturalist: inat.status === 'fulfilled' ? inat.value : { unavailable: true } } };
+  }
+
+  async enrichmentCandidate(requestedName: string, requestedProviders?: string[]): Promise<JsonRecord> {
+    const base = await this.gbif.lookup(requestedName);
+    const gbif = base['gbif'] as JsonRecord | undefined;
+    const canonical = String(gbif?.['canonicalName'] ?? requestedName);
+    if (base['ambiguous']) return { ...base, literature: [], enrichments: {}, retrievedAt: new Date().toISOString() };
+    const configured = new Set(appEnvironment().scientificProviders);
+    const enabled = new Set((requestedProviders ?? [...configured]).filter((provider) => configured.has(provider)));
+    const [inat, europePmc, pubmed, crossref] = await Promise.allSettled([
+      enabled.has('inaturalist') ? this.inaturalist.lookup(canonical) : Promise.resolve({ disabled: true }),
+      enabled.has('europe_pmc') ? this.europePmc.lookupPublications(canonical) : Promise.resolve([]),
+      enabled.has('pubmed') ? this.pubmed.lookupPublications(canonical) : Promise.resolve([]),
+      enabled.has('crossref') ? this.crossref.lookupPublications(canonical) : Promise.resolve([]),
+    ]);
+    return {
+      ...base,
+      literature: deduplicatePublications([...settled(europePmc), ...settled(pubmed), ...settled(crossref)]),
+      enrichments: { inaturalist: inat.status === 'fulfilled' ? inat.value : { unavailable: true } },
+      retrievedAt: new Date().toISOString(),
+    };
   }
 }
 
-function deduplicate(rows: JsonRecord[], key: (row: JsonRecord) => string) {
+function settled(result: PromiseSettledResult<JsonRecord[]>): JsonRecord[] {
+  return result.status === 'fulfilled' ? result.value : [];
+}
+
+export function deduplicatePublications(rows: JsonRecord[]) {
   const seen = new Set<string>();
-  return rows.filter((row) => { const value = key(row).toLowerCase(); if (seen.has(value)) return false; seen.add(value); return true; });
+  return rows.filter((row) => {
+    const doi = String(row['doi'] ?? '').trim().toLowerCase();
+    const pmid = String(row['pmid'] ?? '').trim().toLowerCase();
+    const title = String(row['title'] ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const key = doi ? `doi:${doi}` : pmid ? `pmid:${pmid}` : `title:${title}:${String(row['year'] ?? '')}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }

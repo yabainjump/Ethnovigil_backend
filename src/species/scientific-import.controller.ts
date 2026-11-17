@@ -14,6 +14,8 @@ import { AuthGuard } from '../auth/auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import {
+  BatchAcceptScientificImportDto,
+  ListScientificImportItemsDto,
   ReviewScientificImportDto,
   StartScientificImportDto,
   PreviewScientificImportDto,
@@ -37,14 +39,20 @@ export class ScientificImportController {
   @Get() list() {
     return this.service.list();
   }
-  @Get('items') items(@Query('importId') importId?: string) {
-    return this.service.items(importId);
+  @Get('items') items(@Query() query: ListScientificImportItemsDto) {
+    return this.service.items(query);
   }
   @Patch(':id/pause') @Roles('admin') pause(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.pause(id);
   }
   @Patch(':id/resume') @Roles('admin') resume(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.resume(id);
+  }
+  @Patch('items/batch-accept') batchAccept(
+    @Body() dto: BatchAcceptScientificImportDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.batchAccept(dto.importId, dto.note, user);
   }
   @Patch('items/:id') review(
     @Param('id', ParseUUIDPipe) id: string,

@@ -169,10 +169,20 @@ export class SpeciesService {
     if (filters.status?.trim() && user.role !== 'collector') where.push(`s.validation_status=${add(filters.status.trim().toLowerCase())}`);
     const page = Number.isInteger(filters.page) && Number(filters.page) > 0 ? Number(filters.page) : 1;
     const pageSize = Math.min(100, Number.isInteger(filters.pageSize) && Number(filters.pageSize) > 0 ? Number(filters.pageSize) : 30);
+    const visibleImage = user.role === 'collector' ? `i.validation_status='accepted'` : 'true';
+    const visibleSource = user.role === 'collector' ? `r.review_status='accepted'` : 'true';
     const countRows = await this.db.query<Array<{ total: number }>>(`SELECT count(*)::int total FROM botanical_species s WHERE ${where.join(' AND ')}`, values);
     const limit = add(pageSize), offset = add((page - 1) * pageSize);
     const items = await this.db.query(
-      `SELECT s.*,COALESCE((SELECT jsonb_build_object('name',v.name,'language',v.language,'region',v.region) FROM vernacular_names v WHERE v.species_id=s.id AND v.verification_level='verified' ORDER BY v.created_at LIMIT 1),'null'::jsonb) AS "primaryLocalName",(SELECT count(*)::int FROM reference_images i WHERE i.species_id=s.id AND i.validation_status='accepted') AS "photoCount",(SELECT count(*)::int FROM documentary_assertions a WHERE a.species_id=s.id AND a.verification_status='accepted') AS "assertionCount",EXISTS(SELECT 1 FROM reference_images i WHERE i.species_id=s.id AND i.availability='local_copy' AND i.validation_status='accepted') AS "offlinePhotoAvailable" FROM botanical_species s WHERE ${where.join(' AND ')} ORDER BY s.scientific_name LIMIT ${limit} OFFSET ${offset}`,
+      `SELECT s.*,
+       COALESCE((SELECT jsonb_build_object('name',v.name,'language',v.language,'region',v.region) FROM vernacular_names v WHERE v.species_id=s.id AND v.verification_level='verified' ORDER BY v.created_at LIMIT 1),'null'::jsonb) AS "primaryLocalName",
+       (SELECT count(*)::int FROM reference_images i WHERE i.species_id=s.id AND ${visibleImage}) AS "photoCount",
+       (SELECT COALESCE(i.thumbnail_url,i.image_url) FROM reference_images i WHERE i.species_id=s.id AND ${visibleImage} AND COALESCE(i.thumbnail_url,i.image_url) IS NOT NULL ORDER BY (i.validation_status='accepted') DESC,i.acquired_at LIMIT 1) AS "primaryPhotoUrl",
+       (SELECT i.validation_status FROM reference_images i WHERE i.species_id=s.id AND ${visibleImage} AND COALESCE(i.thumbnail_url,i.image_url) IS NOT NULL ORDER BY (i.validation_status='accepted') DESC,i.acquired_at LIMIT 1) AS "primaryPhotoStatus",
+       (SELECT count(*)::int FROM scientific_sources r JOIN species_sources sr ON sr.source_id=r.id WHERE sr.species_id=s.id AND ${visibleSource}) AS "sourceCount",
+       (SELECT count(*)::int FROM documentary_assertions a WHERE a.species_id=s.id AND a.verification_status='accepted') AS "assertionCount",
+       EXISTS(SELECT 1 FROM reference_images i WHERE i.species_id=s.id AND i.availability='local_copy' AND i.validation_status='accepted') AS "offlinePhotoAvailable"
+       FROM botanical_species s WHERE ${where.join(' AND ')} ORDER BY s.scientific_name LIMIT ${limit} OFFSET ${offset}`,
       values,
     );
     const total = countRows[0]?.total ?? 0;
@@ -196,6 +206,7 @@ export class SpeciesService {
       images,
       assertions,
       bibliography,
+      externalSources,
       observations,
     ] = await Promise.all([
       this.db.query(
@@ -223,6 +234,10 @@ export class SpeciesService {
         [id, user.role],
       ),
       this.db.query(
+        `SELECT provider,external_id,canonical_url,verified_at FROM taxon_external_identifiers WHERE species_id=$1 ORDER BY provider`,
+        [id],
+      ),
+      this.db.query(
         `SELECT o.id,o.local_name,o.identification_status,o.client_updated_at,s.region,s.locality FROM observations o JOIN surveys s ON s.id=o.survey_id WHERE o.confirmed_species_id=$1 AND o.deleted_at IS NULL AND ($2<>'collector' OR s.owner_id=$3) ORDER BY o.client_updated_at DESC LIMIT 100`,
         [id, user.role, user.id],
       ),
@@ -235,6 +250,7 @@ export class SpeciesService {
       images,
       assertions,
       bibliography,
+      externalSources,
       observations,
     };
   }

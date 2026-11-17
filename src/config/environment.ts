@@ -11,7 +11,13 @@ export interface AppEnvironment {
   gbifUsername?: string;
   gbifPassword?: string;
   ncbiApiKey?: string;
+  ncbiEmail?: string;
+  ncbiTool: string;
+  crossrefMailto?: string;
   inaturalistAccessToken?: string;
+  scientificRequestDelayMs: number;
+  scientificEnrichmentBatchMax: number;
+  scientificProviders: string[];
 }
 
 const allowedEnvironments = new Set(['development', 'test', 'production']);
@@ -26,6 +32,8 @@ export function validateEnvironment(source: Record<string, unknown>): Record<str
   const jwtSecret = String(source['JWT_SECRET'] ?? '');
   const jwtExpiresInSeconds = Number(source['JWT_EXPIRES_IN_SECONDS'] ?? 900);
   const mediaStoragePath = String(source['MEDIA_STORAGE_PATH'] ?? '.local/media').trim();
+  const scientificRequestDelayMs = Number(source['SCIENTIFIC_REQUEST_DELAY_MS'] ?? 350);
+  const scientificEnrichmentBatchMax = Number(source['SCIENTIFIC_ENRICHMENT_BATCH_MAX'] ?? 50);
   if (!host || /[\s/]/.test(host)) {
     throw new Error('HOST must be a hostname or IP address without a protocol or path');
   }
@@ -43,9 +51,15 @@ export function validateEnvironment(source: Record<string, unknown>): Record<str
     throw new Error('JWT_EXPIRES_IN_SECONDS must be between 60 and 86400');
   }
   if (!mediaStoragePath || mediaStoragePath.includes('\0')) throw new Error('MEDIA_STORAGE_PATH must be a valid non-empty path');
+  if (!Number.isInteger(scientificRequestDelayMs) || scientificRequestDelayMs < 0 || scientificRequestDelayMs > 60_000)
+    throw new Error('SCIENTIFIC_REQUEST_DELAY_MS must be between 0 and 60000');
+  if (!Number.isInteger(scientificEnrichmentBatchMax) || scientificEnrichmentBatchMax < 1 || scientificEnrichmentBatchMax > 100)
+    throw new Error('SCIENTIFIC_ENRICHMENT_BATCH_MAX must be between 1 and 100');
   return { ...source, HOST: host, PORT: port, NODE_ENV: nodeEnv, CORS_ORIGINS: corsOrigins,
     DATABASE_URL: databaseUrl, DATABASE_SSL: databaseSsl, JWT_SECRET: jwtSecret,
-    JWT_EXPIRES_IN_SECONDS: jwtExpiresInSeconds, MEDIA_STORAGE_PATH: mediaStoragePath };
+    JWT_EXPIRES_IN_SECONDS: jwtExpiresInSeconds, MEDIA_STORAGE_PATH: mediaStoragePath,
+    SCIENTIFIC_REQUEST_DELAY_MS: scientificRequestDelayMs,
+    SCIENTIFIC_ENRICHMENT_BATCH_MAX: scientificEnrichmentBatchMax };
 }
 
 export function appEnvironment(): AppEnvironment {
@@ -63,7 +77,14 @@ export function appEnvironment(): AppEnvironment {
     gbifUsername: optionalSecret(validated['GBIF_USERNAME']),
     gbifPassword: optionalSecret(validated['GBIF_PASSWORD']),
     ncbiApiKey: optionalSecret(validated['NCBI_API_KEY']),
+    ncbiEmail: optionalSecret(validated['NCBI_EMAIL']),
+    ncbiTool: optionalSecret(validated['NCBI_TOOL']) ?? 'ethnovigil',
+    crossrefMailto: optionalSecret(validated['CROSSREF_MAILTO']),
     inaturalistAccessToken: optionalSecret(validated['INATURALIST_ACCESS_TOKEN']),
+    scientificRequestDelayMs: Number(validated['SCIENTIFIC_REQUEST_DELAY_MS']),
+    scientificEnrichmentBatchMax: Number(validated['SCIENTIFIC_ENRICHMENT_BATCH_MAX']),
+    scientificProviders: String(validated['SCIENTIFIC_PROVIDERS'] ?? 'gbif,inaturalist,europe_pmc,pubmed,crossref')
+      .split(',').map((value) => value.trim()).filter(Boolean),
   };
 }
 

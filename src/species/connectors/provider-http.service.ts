@@ -21,16 +21,24 @@ export class ProviderHttpService {
       if (![429, 502, 503, 504].includes(response.status))
         throw new Error(`provider_${response.status}`);
       if (attempt < 2) {
-        const retryAfter = Number(response.headers.get('retry-after') ?? 0);
+        const retryAfter = retryAfterMs(response.headers.get('retry-after'));
         await delay(
           retryAfter > 0
-            ? Math.min(retryAfter * 1000, 10_000)
+            ? Math.min(retryAfter, 10_000)
             : 400 * 2 ** attempt,
         );
       }
     }
     throw new Error(`provider_${lastStatus || 'unavailable'}`);
   }
+}
+
+export function retryAfterMs(value: string | null): number {
+  if (!value) return 0;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds > 0) return seconds * 1000;
+  const date = Date.parse(value);
+  return Number.isFinite(date) ? Math.max(0, date - Date.now()) : 0;
 }
 
 function delay(ms: number) {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ProviderHttpService } from './provider-http.service.js';
+import { ProviderHttpService, retryAfterMs } from './provider-http.service.js';
 
 describe('ProviderHttpService', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -18,5 +18,11 @@ describe('ProviderHttpService', () => {
     vi.stubGlobal('fetch', fetchMock);
     await expect(new ProviderHttpService().json('https://example.test/data')).rejects.toThrow('provider_403');
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('understands Retry-After in seconds and HTTP-date formats', () => {
+    expect(retryAfterMs('2')).toBe(2000);
+    expect(retryAfterMs(new Date(Date.now() + 5000).toUTCString())).toBeGreaterThan(3000);
+    expect(retryAfterMs('invalid')).toBe(0);
   });
 });

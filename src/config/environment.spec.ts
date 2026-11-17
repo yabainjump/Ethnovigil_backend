@@ -24,6 +24,8 @@ describe('validateEnvironment', () => {
     [{ CORS_ORIGINS: 'https://example.test/path' }, 'CORS'],
     [{ DATABASE_URL: 'mysql://localhost/db' }, 'DATABASE_URL'],
     [{ JWT_SECRET: 'short' }, 'JWT_SECRET'],
+    [{ SCIENTIFIC_REQUEST_DELAY_MS: -1 }, 'SCIENTIFIC_REQUEST_DELAY_MS'],
+    [{ SCIENTIFIC_ENRICHMENT_BATCH_MAX: 101 }, 'SCIENTIFIC_ENRICHMENT_BATCH_MAX'],
   ])('rejects invalid configuration %o', (environment, expectedMessage) => {
     expect(() => validateEnvironment({ ...required, ...environment })).toThrow(expectedMessage);
   });

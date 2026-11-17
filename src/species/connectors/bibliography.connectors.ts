@@ -26,8 +26,8 @@ export class PubmedConnector implements BibliographyConnector {
   status(): ConnectorStatus { return { id: this.id, name: 'PubMed / NCBI', mode: 'public_api', state: 'available', configured: Boolean(appEnvironment().ncbiApiKey),
     bulkMethod: 'E-utilities avec historique et lots; 3 req/s sans clé, 10 req/s avec clé', rightsNote: 'Métadonnées seulement; résumés non recopiés automatiquement.' }; }
   async lookupPublications(name: string): Promise<JsonRecord[]> {
-    const key = appEnvironment().ncbiApiKey;
-    const common = `tool=ethnovigil&email=admin%40ethnovigil.local${key ? `&api_key=${encodeURIComponent(key)}` : ''}`;
+    const environment = appEnvironment();
+    const common = `tool=${encodeURIComponent(environment.ncbiTool)}${environment.ncbiEmail ? `&email=${encodeURIComponent(environment.ncbiEmail)}` : ''}${environment.ncbiApiKey ? `&api_key=${encodeURIComponent(environment.ncbiApiKey)}` : ''}`;
     const search = await this.http.json(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&retmode=json&retmax=5&term=${encodeURIComponent(`\"${name}\"`)}&${common}`);
     const ids = (((search['esearchresult'] as JsonRecord | undefined)?.['idlist']) as string[] | undefined) ?? [];
     if (!ids.length) return [];
@@ -39,4 +39,69 @@ export class PubmedConnector implements BibliographyConnector {
       doi: '', pmid: String(x['uid'] ?? ''), publicationType: Array.isArray(x['pubtype']) ? (x['pubtype'] as string[]).join(', ') : '',
       officialUrl: `https://pubmed.ncbi.nlm.nih.gov/${String(x['uid'])}/`, rights: 'NCBI bibliographic metadata; full text not downloaded', license: '' }));
   }
+}
+
+@Injectable()
+export class CrossrefConnector implements BibliographyConnector {
+  readonly id = 'crossref';
+  constructor(private readonly http: ProviderHttpService) {}
+  status(): ConnectorStatus {
+    return {
+      id: this.id,
+      name: 'Crossref',
+      mode: 'public_api',
+      state: 'available',
+      configured: Boolean(appEnvironment().crossrefMailto),
+      bulkMethod: 'API REST publique ciblée; pool poli lorsque CROSSREF_MAILTO est configuré',
+      rightsNote: 'Métadonnées bibliographiques uniquement; aucun résumé recopié automatiquement.',
+    };
+  }
+  async lookupPublications(name: string): Promise<JsonRecord[]> {
+    const mailto = appEnvironment().crossrefMailto;
+    const query = new URLSearchParams({
+      'query.bibliographic': `"${name}"`,
+      rows: '5',
+      select: 'DOI,title,author,published-print,published-online,container-title,URL,type,publisher',
+    });
+    if (mailto) query.set('mailto', mailto);
+    const data = await this.http.json(`https://api.crossref.org/v1/works?${query.toString()}`);
+    const message = data['message'] as JsonRecord | undefined;
+    const rows = (message?.['items'] as JsonRecord[] | undefined) ?? [];
+    return rows.map((row) => {
+      const doi = String(row['DOI'] ?? '').trim();
+      const authors = Array.isArray(row['author'])
+        ? (row['author'] as JsonRecord[]).map((author) => `${String(author['given'] ?? '')} ${String(author['family'] ?? '')}`.trim()).filter(Boolean).join(', ')
+        : '';
+      return {
+        provider: this.id,
+        externalId: doi,
+        authors,
+        year: crossrefYear(row),
+        title: firstString(row['title']),
+        containerTitle: firstString(row['container-title']) || String(row['publisher'] ?? ''),
+        doi,
+        pmid: '',
+        publicationType: String(row['type'] ?? ''),
+        officialUrl: String(row['URL'] ?? (doi ? `https://doi.org/${doi}` : '')),
+        rights: 'Crossref bibliographic metadata; abstract not copied',
+        license: '',
+      };
+    }).filter((row) => row.externalId && row.title && row.officialUrl);
+  }
+}
+
+function firstString(value: unknown) {
+  return Array.isArray(value) ? String(value[0] ?? '') : String(value ?? '');
+}
+
+function crossrefYear(row: JsonRecord): number | null {
+  for (const key of ['published-print', 'published-online']) {
+    const date = row[key] as JsonRecord | undefined;
+    const parts = date?.['date-parts'];
+    if (Array.isArray(parts) && Array.isArray(parts[0])) {
+      const year = Number(parts[0][0]);
+      if (Number.isInteger(year)) return year;
+    }
+  }
+  return null;
 }
