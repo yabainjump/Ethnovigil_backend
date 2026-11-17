@@ -23,7 +23,8 @@
     "db:revert": "npm run build && typeorm migration:revert -d dist/database/data-source.js",
     "user:create": "npm run build && node dist/users/create-user.js",
     "catalog:pilot": "npm run build && node dist/species/run-pilot-import.js",
-    "catalog:benchmark": "npm run build && node dist/species/run-capacity-benchmark.js"
+    "catalog:benchmark": "npm run build && node dist/species/run-capacity-benchmark.js",
+    "catalog:enrichment-pilot": "npm run build && node dist/species/run-enrichment-pilot.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.2.0",
