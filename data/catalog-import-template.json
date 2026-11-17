@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "species": [
+    {
+      "scientificName": "",
+      "externalIdentifiers": { "gbif": "", "powo": "" },
+      "taxonomy": { "family": "", "genus": "", "author": "", "rank": "species", "status": "unchecked", "lastVerifiedAt": null },
+      "vernacularNames": [],
+      "description": {},
+      "referenceImages": [],
+      "documentaryAssertions": [],
+      "references": [],
+      "sourceUrl": "",
+      "reviewNote": ""
+    }
+  ]
+}

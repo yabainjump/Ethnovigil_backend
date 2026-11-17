@@ -1,0 +1,205 @@
+# Tests et vérifications
+
+## Profil distinct de l’édition — 2026-10-31
+
+- `npm run lint` : réussi.
+- `npm test -- --watch=false` : 23 tests réussis.
+- `npm run build` : réussi pour les routes `/profile` et `/profile/edit`.
+- `npm run android:build` : réussi; APK debug de 18 381 122 octets, SHA-256 `2DEBCCFE1D581791AEB578DC0793000602FE688E29E24A2FD6942C2DF6D308C6`.
+- Aucun test, installation ou changement de données sur téléphone n’a été effectué; la recette visuelle reste manuelle.
+
+## Recette automatisée J4.1 — 2026-10-30
+
+- Backend : lint et build réussis; 12 tests unitaires réussis.
+- Frontend : lint et build réussis; 23 tests réussis.
+- API E2E : 13 scénarios réussis sur le schéma isolé `ethnovigil_e2e`, dont import candidat, refus collecteur, revue motivée, création en brouillon et bibliographie encore `pending`.
+- Migration `ScientificCatalog1761825600000` appliquée avec succès sur PostgreSQL, sans suppression de données.
+- Le lancement du pilote réel s’est arrêté avant tout import avec `An active administrator is required`. C’est un garde-fou attendu : aucune identité technique ou élévation de rôle n’a été inventée.
+- `npm run android:build` réussi : APK debug de 18 381 045 octets, SHA-256 `9C95257E485DA367685D45E2FC20E20C8B8877E10132E7CAE747C2C23FECCDF6`.
+- Aucun test ni installation sur téléphone n’a été exécuté pour cette livraison, conformément à la demande de recette manuelle.
+
+## Stratégie
+
+La pyramide comprend des tests unitaires frontend/backend, un test E2E HTTP du backend, les linters, les builds de production et un build Android debug. Les tests du jalon 2 ciblent la migration additive, les relations, les transactions IndexedDB, les médias, les coordonnées et le schéma SQLite.
+
+## Commandes
+
+```powershell
+npm run lint
+npm test
+npm run build
+npm --prefix ethnovigil_frontend audit --omit=dev
+npm --prefix ethnovigil_backend audit --omit=dev
+npm --prefix ethnovigil_frontend audit
+npm --prefix ethnovigil_backend audit
+npm run android:setup-jdk
+npm run android:build
+```
+
+## Couverture automatisée
+
+- Frontend : création, modification, recherche et rejet d’un doublon d’enquête; plusieurs observations et compteur parent; usages, source, GPS et Blob photo; migration v1 vers v2 sans suppression du store historique; statistiques réelles; validation GPS manuelle; présence des tables, clés étrangères et index des migrations SQLite; création du composant racine.
+- Backend unitaire : réponse du service de santé et validation des variables réseau.
+- Backend E2E : `GET /api/health` et absence de chaîne de requête dans une réponse 404.
+- Lint : sources Angular/templates et sources/tests NestJS.
+- Build : bundles Angular production et compilation TypeScript NestJS.
+
+## Résultats du jalon 2 — 26 octobre 2026
+
+Cette section doit être mise à jour uniquement avec les commandes réellement terminées. L’environnement utilisé est Windows, Node.js 22.22.0, npm 10.9.4, Android SDK 36. Le JDK Android est le Temurin 21 local téléchargé avec vérification SHA-256 par `scripts/setup-jdk21.ps1`.
+
+- `npm run lint` : réussi pour Angular/templates et NestJS.
+- `npm test` : réussi — frontend 9 tests, backend unitaire 8 tests, backend E2E 2 tests.
+- `npm run build` : réussi pour les bundles Angular de production et NestJS.
+- API compilée lancée sur `127.0.0.1:3101` : `GET /api/health` a répondu 200 avec l’origine CORS attendue.
+- audits runtime (`--omit=dev`) : 0 vulnérabilité frontend et 0 backend.
+- audits complets : 0 vulnérabilité backend; 5 alertes frontend uniquement dans l’outillage de développement (4 modérées, 1 haute), via `undici`/`@angular/build` et `uuid`/`xcode`/`@capacitor/cli`. Les corrections proposées par npm imposent des changements de version incompatibles; aucun `audit fix --force` n’a été appliqué.
+- `npm run android:setup-jdk` : réussi, Temurin 21.0.12.1 installé dans `.tools/jdk-21` après vérification SHA-256.
+- `npm run android:build` : réussi avec Gradle 8.14.3, Capacitor 8.5.3, `compileSdk/targetSdk 36`, `minSdk 24` et les quatre plugins SQLite/Camera/Filesystem/Geolocation. APK debug final généré (18 113 330 octets; SHA-256 `E5F1E4A8CAF0C9477973C4AE5717234F3484685B647B1CC06FC6BC3D0212A5B1`).
+
+Le build Android signale l’avertissement Gradle généré par Capacitor sur `flatDir`, des opérations Java non vérifiées dans le plugin SQLite et l’impossibilité de retirer les symboles de certaines bibliothèques natives dont `libsqlcipher.so`; ces avertissements n’ont pas empêché l’assemblage debug.
+
+## Recette finale du jalon 2 — 27 octobre 2026
+
+- `npm run lint` : réussi pour Angular/templates et NestJS.
+- `npm test` : réussi — frontend 14 tests, backend unitaire 8 tests, backend E2E 2 tests.
+- `npm run build` : réussi pour Angular et NestJS.
+- `npm run android:build` : réussi; APK `ethnovigil-jalon2-recette.apk` de 18 357 903 octets, SHA-256 `DB795B5019DB77DE522DD74BE602AD7A75E78453A4BC4B9CDD2F46D693DF2834`.
+- IndexedDB : deux photos et leurs blobs restent lisibles après fermeture et réouverture du repository; les relations GPS et les observations restent couvertes.
+- SQLite Android réel : SQLCipher, migrations et ouverture ont réussi. Après installation par mise à jour, création hors ligne, ajout caméra/galerie et capture GPS, puis arrêt forcé et redémarrage toujours hors ligne, la base contenait 2 enquêtes, 2 observations, 3 photos actives, 2 localisations et 3 liens photo valides. Les 3 fichiers privés correspondants étaient présents; aucune donnée antérieure n’a été effacée.
+- Deux défauts SQLite Android ont été reproduits et corrigés : transactions `run()` imbriquées, puis `INSERT OR REPLACE` incompatible avec une photo référencée par `ON DELETE RESTRICT`.
+- La création hors ligne, la caméra, la galerie, le GPS réel, plusieurs photos et la persistance après redémarrage ont été exercés sur le téléphone physique avec le dernier APK de recette. La modification finale demandée après ce redémarrage et l’incrément de révision associé n’ont pas été observés. La consultation visuelle explicite des deux miniatures et de leur plein écran après redémarrage n’a pas non plus été confirmée, même si les métadonnées, relations et fichiers ont été relus.
+
+## Procédures manuelles recommandées
+
+### Navigateur
+
+1. Créer une enquête, deux observations et un usage; fermer puis rouvrir le navigateur et vérifier toutes les relations.
+2. Modifier une enquête et une observation, puis rechercher par code, titre, enquêteur et lieu.
+3. Ajouter, consulter puis supprimer une photo et vérifier sa disparition après rechargement.
+4. Capturer une position si le navigateur l’autorise puis tester une saisie manuelle invalide et valide.
+4. Arrêter le backend : la création/modification doit rester disponible et l’API apparaître indisponible.
+5. Avec l’application déjà chargée, passer le navigateur hors ligne et refaire les étapes locales.
+6. Fermer tous les onglets, rester hors ligne et tester un démarrage à froid; noter que ce scénario web n’est pas garanti sans service worker.
+
+### Android réel
+
+1. Installer `ethnovigil_frontend/android/app/build/outputs/apk/debug/ethnovigil-jalon2-recette.apk` avec `adb install -r` afin de préserver les données, puis vérifier l’ouverture de la base SQLCipher.
+2. Démarrer en mode avion, créer/modifier/rechercher, prendre plusieurs photos, capturer le GPS, puis forcer l’arrêt et redémarrer.
+3. Migrer une installation contenant un brouillon 1/1.5 et vérifier l’enquête importée ainsi que la conservation de l’ancienne donnée.
+4. Refuser puis accorder séparément les permissions caméra et GPS; tester stockage presque plein et arrêt pendant une photo.
+5. Vérifier qu’aucun trafic HTTP clair n’est permis et que l’app n’entre pas dans une sauvegarde système.
+
+## Clôture du jalon 2
+
+Le jalon 2 est techniquement clôturé avec une réserve de recette manuelle : persistance des enquêtes, observations, photographies et coordonnées GPS démontrée sur Android hors ligne après redémarrage; automatisation, builds et intégrité relationnelle validés. Restent à confirmer lors d’une prochaine session appareil la dernière modification d’observation avec incrément de révision, ainsi que l’affichage plein écran des deux photos après redémarrage.
+
+## Non vérifié
+
+Un build APK ne constitue pas un test sur appareil. La résistance à la suppression de données par le système, aux quotas, à un disque plein, à un arrêt pendant une transaction et à une migration future doit encore être validée. Aucun test de charge, accessibilité automatisée ou sécurité dynamique n’est actuellement configuré.
+
+## Résultats J3.1 — 27 octobre 2026
+
+- PostgreSQL 17 a démarré avec Docker Compose sur `127.0.0.1:5433`; le contrôle de santé du conteneur est positif.
+- La migration initiale a été appliquée, annulée, puis réappliquée avec succès sur cette base locale de test.
+- La commande contrôlée de création d’utilisateur a créé un administrateur de test sans journaliser son mot de passe.
+- `npm run lint` : réussi pour Angular/templates et NestJS.
+- `npm test` : réussi — frontend 14 tests, backend unitaire 11 tests, backend E2E PostgreSQL 5 tests.
+- Les E2E couvrent santé publique, erreurs épurées, authentification requise, rejet des identifiants invalides, jeton valide, isolation entre collecteurs, rejet des propriétés inconnues, création/lecture d’enquête, conflit de révision et observation relationnelle avec usage, source et GPS.
+- `npm run build` : réussi pour Angular et NestJS.
+- Audits runtime frontend et backend : 0 vulnérabilité.
+
+Le transfert photo, le moteur de synchronisation, les tests de charge, le durcissement dynamique et la connexion depuis un téléphone ne font pas partie de J3.1.
+
+## Résultats J3.2 — 27 octobre 2026
+
+- `npm run lint` : réussi pour Angular/templates et NestJS.
+- Frontend : 20 tests réussis dans 8 fichiers. Ils couvrent notamment l’outbox IndexedDB persistante, 10 observations hors ligne, l’écriture SQLite donnée + outbox dans une transaction, la normalisation usages/sources/GPS au pull, l’isolation des comptes, les tombstones, l’interruption réseau et l’expiration de session.
+- Backend : 11 tests unitaires et 6 E2E réussis. Le scénario E2E synchronise une enquête et 10 observations, rejoue les mêmes UUID sans doublon, vérifie le pull et l’isolation, puis produit un conflit de révision et une suppression propagée.
+- `npm run db:revert` puis `npm run db:migrate` : migration `OfflineSync1761543600000` annulée et réappliquée avec succès sur PostgreSQL local.
+- `npm run build` : réussi pour Angular production et NestJS.
+- Audits runtime frontend et backend : 0 vulnérabilité.
+- `npm run android:build` : réussi après renommage du module client. APK debug de 18 106 003 octets, SHA-256 `9CC18D1F63C2E24D64268BE0BC1961F31609E0537CE97A7E4E1E95E6640CCE9A`.
+- Le manifeste debug fusionné référence la configuration de confiance LAN et conserve `usesCleartextTraffic=false`. Cette confiance supplémentaire est absente du variant release.
+
+L’APK est disponible sous `ethnovigil_frontend/android/app/build/outputs/apk/debug/app-debug.apk`. La procédure HTTPS LAN est décrite dans `backend-api.md`. Aucune observation réelle existante ne doit être utilisée pour cette recette.
+
+### Reprise sur PostgreSQL natif — 29 octobre 2026
+
+- Service Windows PostgreSQL 18 actif sur `127.0.0.1:5432`; version serveur vérifiée : 18.3.
+- Base de recette `ethnovigil_recettes` : migrations `InitialSchema1761540000000` et `OfflineSync1761543600000` présentes; `npm run db:migrate` confirme qu’aucune migration n’est en attente.
+- Les E2E ne forcent plus l’ancienne instance Docker `5433`. Ils migrent et nettoient uniquement le schéma `ethnovigil_e2e`, avec un garde-fou exécuté avant `TRUNCATE`.
+- `npm run test:e2e` : 6 tests réussis sur PostgreSQL natif.
+- Proxy LAN : certificat IP régénéré pour l’adresse DHCP courante, chaîne validée, `GET /api/health` a répondu 200 et le téléphone a établi une connexion HTTPS au port 3443.
+- Un collecteur fictif de recette a été créé par `npm run user:create`; son secret aléatoire n’a pas été affiché et reste protégé localement par DPAPI.
+- `npm run lint` : réussi pour Angular, templates et NestJS; frontend 21 tests réussis, backend 11 tests unitaires et 7 E2E réussis.
+- `npm run build` et `npm run android:build` : réussis. APK debug de 18 106 003 octets, SHA-256 `9CC18D1F63C2E24D64268BE0BC1961F31609E0537CE97A7E4E1E95E6640CCE9A`.
+- `adb install -r` : mise à jour réussie sur le SM-S9180 sans désinstallation; la date d’installation initiale du 27 octobre est conservée.
+
+### Recette Android J3.2 — 29 octobre 2026
+
+- Téléphone physique SM-S9180 : connexion avec un collecteur fictif, création entièrement hors ligne d’une enquête et de 10 observations, arrêt forcé puis réouverture toujours hors ligne; les données SQLCipher ont persisté.
+- Premier push : l’enquête a été acceptée et les 10 observations rejetées sans mutation serveur. La trace ciblée et le test de contrat ont isolé la présence des clés locales `observationId` dans les objets imbriqués, interdites par les DTO réseau stricts.
+- Après projection réseau corrigée et mise à jour APK par `adb install -r`, la relance manuelle a repris les mêmes UUID d’opération. PostgreSQL contient 1 enquête, 10 observations distinctes, 10 sources, 11 opérations acceptées, 0 rejetée et 11 changements.
+- Une seconde synchronisation n’a modifié aucun compteur (`1 / 10 / 11 / 11`), preuve du rejeu idempotent. Un second client authentifié a tiré 11 changements avec 11 UUID distincts et `hasMore=false`.
+- Aucun secret, contenu d’enquête, photo ou clé SQLCipher n’a été journalisé; aucune base n’a été supprimée ou réinitialisée.
+
+J3.2 est clôturé. Les validations automatisées finales et le hash de l’APK sont consignés après leur dernière exécution dans ce document.
+
+Validation finale : lint frontend/backend réussi; frontend 21/21, backend unitaire 11/11 et E2E 7/7; builds frontend, backend et Android réussis. APK debug : 18 125 060 octets, SHA-256 `657C856CA97DCCDDD3AEB3F7DD4A9D638B97449BFE30574CBE85FAC0C4CEC54A`.
+
+## Résultats J3.3 — 30 octobre 2026
+
+- Frontend : migration SQLite additive v3, compatibilité IndexedDB v4, états média persistants, sélection après synchronisation de l’observation, envoi métadonnées puis binaire, succès, reprise manuelle et interruption réseau sans expiration de session couverts. 23 tests réussissent.
+- Backend : l’E2E enregistre une photo fictive, refuse un contenu dont la signature/intégrité ne correspond pas, accepte le contenu valide, rejoue sans doublon, retélécharge les mêmes octets, refuse un autre collecteur et supprime sans exposition publique. 8 E2E réussissent; 11 tests unitaires restent verts.
+- Les routes bornent le contenu à 12 Mo. JPEG/PNG, taille et SHA-256 sont vérifiés avant le statut `uploaded`; l’écriture utilise un temporaire privé puis un renommage atomique.
+- Sur le téléphone physique, trois photos fictives d’une même observation ont été transférées après reconnexion : trois UUID distincts, trois statuts `uploaded`, tailles et SHA-256 identiques entre fichiers privés et métadonnées. Un rejeu a conservé exactement trois lignes et le téléchargement authentifié a restitué les mêmes octets. La coupure a laissé les médias relançables; l’expiration observée provenait réellement du JWT de 900 secondes, et non d’une erreur réseau reclassée à tort.
+- Le scénario volumétrique final de 10 photos réparties entre plusieurs observations reste une recette manuelle de charge; il ne bloque pas les garanties fonctionnelles et d’intégrité déjà couvertes automatiquement et sur appareil.
+- Lint frontend/backend, builds frontend/backend et build Android réussissent. APK J3.3 installé par `adb install -r` sur le SM-S9180 : 18 126 329 octets, SHA-256 `5917FAEE6EE002440D6B40490F309D871BAD4DCD6121FBECB2F9CDA259F794B7`. Au premier démarrage, SQLCipher a appliqué la migration additive de la version 2 vers la version 3 sans réinitialisation.
+
+## Validation automatisée J4.0 — 30 octobre 2026
+
+- Migration PostgreSQL `IdentityProfiles1761811200000` appliquée sur la base existante sans suppression; un profil minimal est créé pour les comptes historiques.
+- Backend : 12 tests unitaires réussissent, dont la limitation d’authentification; inscription téléphone E.164, rôle `collector`, refus générique du doublon, connexion historique par e-mail, profil isolé, photo privée, changement de mot de passe et audit sont validés par 9 scénarios E2E.
+- Frontend : lint et build réussis; les 23 tests de non-régression restent verts. Les maquettes ont guidé les écrans sans reprendre leurs identités, accréditations ou statistiques fictives.
+- Aucune vérification SMS, biométrie, récupération de compte ou accréditation n’est présentée comme opérationnelle.
+- Build Android J4.0 réussi : APK debug de 18 377 516 octets, SHA-256 `97B7F7A6951E9A69C1434E6FED6546A43064E99318DD6111D715321875F8C2A8`. Installation par mise à jour réussie sur le SM-S9180, sans désinstallation. L’activité principale démarre sans erreur native, Capacitor ou SQLite; les routes Angular connexion et inscription affichent sur appareil leurs titres, téléphone, lien d’inscription, politique de confidentialité et avertissement de rôle collecteur.
+
+## Validation automatisée J4.1–J4.3 — 30 octobre 2026
+
+- Migration additive : tables accréditations, espèces, propositions d’identification et actifs dataset appliquées sans modifier les enquêtes existantes.
+- Backend : justificatif privé et revue autorisée, permissions catalogue, proposition et décision humaine, photo dataset, déduplication SHA-256, split déterministe, manifeste et refus `503` de prédiction non disponible couverts par E2E.
+- Frontend : catalogue avec recherche et cache hors ligne, formulaire d’accréditation, file de validation et indicateurs de préparation IA compilés; aucune espèce, accréditation ou prédiction fictive n’est préchargée.
+- Validation finale : lint et build frontend/backend réussis; 23 tests frontend, 12 tests backend unitaires et 12 E2E PostgreSQL réussis. Les audits runtime frontend/backend signalent 0 vulnérabilité.
+- Les migrations `Jalon4Science1761814800000` et `Jalon4SpeciesConstraints1761818400000` sont appliquées sans suppression. La seconde impose l’unicité insensible à la casse des noms scientifiques non retirés.
+- `npm run android:build` : réussi. APK debug de 18 380 524 octets, SHA-256 `217F7F3FAB5A48553B35691E6C411E1A20647AA61A7EA34436E2AE33E196774D`.
+- `adb install -r` : réussi sur le SM-S9180. Le démarrage conserve les données locales; l’accueil indique l’API disponible. Les écrans Plantes et Analyse s’affichent, présentent respectivement le référentiel vide sans contenu inventé et l’obligation d’authentification pour une décision scientifique.
+- L’API finale redémarrée répond `200` sur `http://127.0.0.1:3000/api/health` et via le proxy téléphone `https://192.168.1.154:3443/api/health`.
+
+## Référentiel extensible J4.1 — 31 octobre 2026
+
+- Migration `ExtensibleScientificCatalog1761832800000` appliquée sur PostgreSQL existant sans suppression; testée aussi depuis un schéma E2E isolé.
+- Pilote réel : 10 noms, 10 correspondances GBIF exactes, 10 identifiants iNaturalist, 0 erreur; candidats laissés `pending`.
+- Médias : 18 candidats Wikimedia compatibles ont leurs auteur/licence/attribution/URL/miniature/métadonnées; aucun original téléchargé.
+- Bibliographie : métadonnées Europe PMC/PubMed candidates uniquement, sans texte intégral ni inférence scientifique.
+- Résilience : test unitaire du retry 429 puis succès, non-retry 403, checkpoint après chaque item, pause/reprise et empreinte idempotente implémentés.
+- Capacité réelle isolée : 100, 1 000 et 10 000 lignes dans une table PostgreSQL temporaire; recherche à 10 000 en 10,35 ms, dernière page OFFSET en 54,65 ms. Voir `catalog-capacity-plan.md`.
+- Contrats : recherche paginée et permissions import/paquets couvertes par E2E; cache sélectif IndexedDB et SQLite v4 additif.
+- Les appels réels du pilote sont séparés des tests simulés. Aucune importation mondiale et aucun test appareil n’ont été exécutés.
+- Résultat automatisé final : frontend 23/23, backend unitaire 14/14, backend E2E 14/14; lint frontend/backend et builds de production réussis.
+- `npm run android:build` : réussi; APK debug de 18 381 122 octets, SHA-256 `FEA714ABC95F3DA579A26B745AC80F31EE5710DBA512E7A57551019FF1CADC70`. Il n’a pas été installé ni testé sur appareil dans cette recette.
+
+## Navigation et session Android J4 — 30 octobre 2026
+
+- Sans session, toutes les routes fonctionnelles redirigent vers `/auth/login`; une session encore valide redirige login/inscription vers `/dashboard`.
+- Le profil est une page dédiée accessible depuis l’en-tête. La carte détaillée du profil et le formulaire de connexion secondaire ont été retirés respectivement du tableau de bord et de l’écran Synchronisation.
+- Android conserve la session via `@aparajita/capacitor-secure-storage` 8.0.1; le mot de passe n’est jamais stocké. Le navigateur utilise seulement `sessionStorage`.
+- Lint et compilation frontend réussis. Le build Android réussit et inclut le plugin de stockage sécurisé. APK : 18 380 891 octets, SHA-256 `E86D490C6CF08702CF0CD8C3F6BA7696C14CEE7E1C03C33A192E9846869B4EAE`.
+- L’APK a été installé par `adb install -r` sur le SM-S9180 afin de préserver les données, sans être ouvert ni testé automatiquement. La vérification login → dashboard → redémarrage → profil reste à effectuer par l’utilisateur.
+
+## Enrichissement scientifique J4.2 — 2 novembre 2026
+
+- Backend unitaire : 20 tests réussis. Les propositions exactes/ambiguës, champs indisponibles, absence d’images générées, déduplication bibliographique et formats `Retry-After` sont couverts.
+- Backend E2E : 16 scénarios réussis dans le schéma isolé. Le collecteur est refusé, la prévisualisation admin reste non destructive, l’acceptation reviewer est auditée et conserve le nombre d’images.
+- Frontend : 28 tests réussis; lint et build de production réussis. La section existante d’administration affiche dashboard, lot pilote borné, progression, filtres et comparaison.
+- Aucun connecteur réel, lot pilote J4.2, build Android ou test sur téléphone n’a été lancé pendant cette recette.

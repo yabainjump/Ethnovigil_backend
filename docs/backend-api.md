@@ -1,0 +1,103 @@
+# API backend — J4.0 à J4.3
+
+## Frontière HTTP
+
+Toutes les routes sont sous `/api`. La santé `GET /api/health` reste publique. Les routes métier sont versionnées sous `/api/v1`, acceptent uniquement des entrées validées et nécessitent `Authorization: Bearer <token>`, sauf l’inscription et la connexion.
+
+| Méthode | Route | Autorisation | Résultat |
+|---|---|---|---|
+| POST | `/api/v1/auth/register` | publique, limitée | compte `collector` par téléphone E.164 et jeton court |
+| POST | `/api/v1/auth/login` | publique, limitée | jeton court; réponse générique et non mise en cache |
+| GET | `/api/v1/auth/me` | utilisateur actif | identité et rôle courants |
+| GET/PATCH | `/api/v1/users/me/profile` | utilisateur actif | lit ou modifie son profil facultatif |
+| PUT/GET | `/api/v1/users/me/profile/photo` | utilisateur actif | photo privée JPEG/PNG, 5 Mo maximum |
+| POST | `/api/v1/users/me/password` | utilisateur actif | change le mot de passe après vérification de l’actuel |
+| GET/POST | `/api/v1/accreditations` | utilisateur actif | historique personnel et soumission non vérifiée |
+| PUT/GET | `/api/v1/accreditations/:id/document` | propriétaire ou relecteur autorisé | justificatif privé PDF/JPEG/PNG |
+| GET/PATCH | `/api/v1/accreditations/queue`, `/:id/review` | reviewer/admin | revue motivée sans attribution de rôle |
+| GET | `/api/v1/species` | authentifiée | catalogue filtré; collecteur limité aux espèces validées |
+| POST/PATCH | `/api/v1/species`, `/:id` | admin | catalogue versionné et import contrôlé |
+| POST/GET/PATCH | `/api/v1/identifications/...` | selon rôle | proposition, file, historique et décision motivée |
+| GET/POST/PATCH | `/api/v1/ai/readiness`, `/dataset/...` | reviewer/admin | préparation dataset, qualité et manifeste |
+| POST | `/api/v1/ai/predict` | authentifiée | `503` tant qu’aucun modèle validé n’est intégré |
+| PATCH | `/api/v1/users/:id/role` | admin | changement de rôle audité; invalide les anciens JWT |
+| GET | `/api/v1/surveys` | authentifiée | enquêtes autorisées, 200 maximum |
+| POST | `/api/v1/surveys` | collecteur/admin | crée un UUID client stable |
+| GET | `/api/v1/surveys/:id` | propriétaire, relecteur ou admin | enquête autorisée |
+| PATCH | `/api/v1/surveys/:id` | propriétaire ou admin | mise à jour si `expectedRevision` correspond |
+| GET | `/api/v1/surveys/:surveyId/observations` | accès à l’enquête | observations et relations |
+| GET | `/api/v1/surveys/:surveyId/observations/:id` | accès à l’enquête | observation et relations |
+| POST | `/api/v1/surveys/:surveyId/observations` | propriétaire ou admin | observation, usages, sources et GPS atomiques |
+| POST | `/api/v1/sync/push` | collecteur/admin | applique jusqu’à 50 opérations idempotentes |
+| GET | `/api/v1/sync/pull?cursor=0&limit=100` | authentifiée | journal autorisé et prochain curseur |
+
+Une révision obsolète renvoie `409`. Un collecteur hors périmètre reçoit `403`; une ressource inexistante `404`. Les propriétés inconnues, UUID invalides, textes hors bornes et coordonnées invalides sont rejetés avec `400`. Les erreurs `500` ne divulguent ni requête SQL ni contenu métier.
+
+### Photographies privées J3.3
+
+- `POST /api/v1/observations/:observationId/photos` enregistre idempotemment UUID, type, MIME, taille, SHA-256, date et légende.
+- `PUT /api/v1/observations/:observationId/photos/:photoId/content` accepte uniquement un corps `image/jpeg` ou `image/png` de 12 Mo maximum et confirme après vérification d’intégrité.
+- `GET .../:photoId/content` diffuse le fichier avec cache privé désactivé; `DELETE .../:photoId` applique une suppression logique puis retire l’objet privé.
+
+Toutes ces routes exigent un JWT et le droit d’accès à l’observation. `MEDIA_STORAGE_PATH` doit désigner un répertoire persistant, sauvegardé, hors racine web et inaccessible au serveur statique.
+
+Chaque résultat de `sync/push` est `accepted`, `rejected` ou `conflict`. Un rejeu du même `operationId` retourne exactement le résultat durable initial. `sync/pull` ne renvoie que les données autorisées et représente les suppressions par `action=delete` avec un instantané nul. L’inscription publique ne crée que des collecteurs non vérifiés; aucun média n’est public.
+
+## Développement local
+
+Depuis `ethnovigil_backend` :
+
+```powershell
+Copy-Item .env.example .env
+# Remplacer les trois secrets/valeurs de démonstration dans .env.
+# Démarrer le service Windows PostgreSQL 18, puis vérifier le port 5432.
+npm run db:migrate
+npm run user:create
+npm run start:dev
+```
+
+`DATABASE_URL` cible l’instance PostgreSQL 18 native sur `127.0.0.1:5432`. `npm run test:e2e` crée ses tables dans le seul schéma `ethnovigil_e2e` et refuse son nettoyage si le schéma actif ne correspond pas. Docker n’est pas utilisé.
+
+### Recette HTTPS sur téléphone dans le LAN
+
+1. Lancer le backend sur `127.0.0.1:3000`.
+2. Depuis PowerShell 7 et `ethnovigil_backend`, exécuter `./scripts/start-https-lan.ps1`. Le script choisit l’IPv4 LAN active, génère ou réutilise une autorité locale dans le magasin Windows et lance le proxy sur cette seule adresse, port `3443`.
+3. Installer manuellement et uniquement sur le téléphone de recette le fichier `.local/https/ethnovigil-local-ca.cer`. Le build debug accepte les autorités utilisateur; le build release ne les accepte pas.
+4. Installer l’APK par `adb install -r` afin de préserver SQLite, puis renseigner l’URL affichée par le script dans l’écran Synchronisation.
+5. Si le port n’est pas déjà joignable, autoriser uniquement TCP 3443 sur le profil de pare-feu privé et retirer cette règle après la recette. Ne jamais exposer PostgreSQL au téléphone.
+
+Le téléphone et l’ordinateur doivent être sur le même réseau. `localhost` désignerait le téléphone. Le HTTP clair reste interdit dans tous les variants.
+
+## Production, sauvegarde et restauration
+
+Utiliser `ethnovigil_backend/production.env.example` comme liste de variables, injectées par le gestionnaire de secrets de la plateforme. Exécuter `npm run db:migrate` comme étape contrôlée avant le démarrage; ne jamais activer `synchronize`. Terminer HTTPS au proxy/ingress, limiter les tentatives de connexion à ce niveau et restreindre PostgreSQL au réseau privé.
+
+Sauvegarde logique : `pg_dump --format=custom --file=ethnovigil.dump "$env:DATABASE_URL"`. Restaurer d’abord dans une base vide de validation avec `pg_restore --clean --if-exists --no-owner --dbname "$env:RESTORE_DATABASE_URL" ethnovigil.dump`, vérifier migrations, contraintes et comptages, puis planifier la restauration de production. Chiffrer le fichier, limiter sa rétention et tester régulièrement la procédure. Sauvegarder `MEDIA_STORAGE_PATH` séparément, en conservant les clés relatives et en vérifiant les SHA-256 PostgreSQL après restauration.
+# Référentiel scientifique J4.1
+
+- `GET /api/v1/species` : recherche et filtres famille, genre, nom local, région, source, statut, photographie et documentation; réponse `{ items, page, pageSize, total, pages }`, `pageSize` 1–100; un collecteur ne voit que les espèces validées.
+- `GET /api/v1/species/:id` et `GET /api/v1/species/:id/comparison` : fiche sourcée, fournisseurs externes explicites et comparaison prudente terrain/documentation; les candidats sont réservés aux reviewer/admin.
+- `GET /api/v1/species/coverage/report` : couverture scientifique pour reviewer/admin.
+- `POST /api/v1/scientific-imports/preview` : déduplication, estimation et contrôles licence avant lot, admin.
+- `POST /api/v1/scientific-imports` : crée un job progressif (`queued`) de noms validés, réservé à admin; la taille de transport n’est pas un plafond du catalogue.
+- `GET /api/v1/scientific-imports` et `/connectors` : progression/historique et état des adaptateurs, reviewer/admin.
+- `PATCH /api/v1/scientific-imports/:id/pause|resume` : pause et reprise au prochain checkpoint, admin.
+- `GET /api/v1/scientific-imports/items?importId=&status=&page=&pageSize=` : file paginée avec compteurs par état; `status` accepte `all`, `reviewable`, `accepted`, `rejected` ou `error`, reviewer/admin.
+- `PATCH /api/v1/scientific-imports/items/:id` : décision individuelle motivée, reviewer/admin.
+- `PATCH /api/v1/scientific-imports/items/batch-accept` : acceptation motivée de 500 correspondances exactes au plus pour un lot; crée uniquement des brouillons ou des liens vers des taxons existants, sans publication, reviewer/admin.
+
+## Enrichissement scientifique J4.2
+
+- `GET /api/v1/scientific-enrichments/dashboard` et `GET /api/v1/scientific-enrichments` : compteurs et jobs, reviewer/admin.
+- `POST /api/v1/scientific-enrichments/preview` : taxons, fournisseurs, requêtes estimées et ressources inchangées, admin.
+- `POST /api/v1/scientific-enrichments` : crée ou retrouve un job idempotent borné, admin.
+- `PATCH /api/v1/scientific-enrichments/:id/pause|resume|cancel|retry-errors` : pilotage explicite, admin.
+- `GET /api/v1/scientific-enrichments/results?jobId=&status=&page=&pageSize=` : propositions paginées et comparaison, reviewer/admin.
+- `PATCH /api/v1/scientific-enrichments/results/:id/review` : décision motivée `accepted` ou `rejected`; une proposition obsolète renvoie 409, reviewer/admin.
+- `POST /api/v1/species/:id/assertions` et routes de revue images/assertions/sources : contenu normalisé, source acceptée obligatoire et audit.
+
+Les erreurs externes sont bornées et ne renvoient ni secret ni contenu scientifique sensible. Les routes d’import ne sont jamais publiques.
+
+- `GET /api/v1/catalog-packages` : paquets publiés ciblés; admin voit aussi les brouillons.
+- `POST /api/v1/catalog-packages` et `PATCH /:id/publish` : création et matérialisation d’un paquet, admin.
+- `GET /api/v1/catalog-packages/:id/species` : contenu paginé d’un paquet publié pour cache local.

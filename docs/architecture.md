@@ -1,0 +1,81 @@
+# Architecture d’EthnoVigil
+
+## Vue d’ensemble implémentée
+
+```mermaid
+flowchart LR
+  UI[Ionic / Angular] --> STORE[SurveyStoreService]
+  STORE --> PORT[EthnobotanyRepository]
+  PORT -->|navigateur| IDB[(IndexedDB v4 + outbox)]
+  PORT -->|Android| SQL[(SQLite / SQLCipher v3 + outbox)]
+  UI --> CAMERA[Camera / Filesystem privé]
+  UI --> GPS[Geolocation]
+  UI --> SYNC[Moteur push/pull]
+  SYNC --> API[NestJS / Fastify /api/v1]
+  API --> PG[(PostgreSQL 18 natif)]
+```
+
+Le frontend reste autonome et offline-first. `main.ts` sélectionne IndexedDB dans le navigateur et SQLite chiffré sur Android. Le moteur commun vérifie réellement l’API, pousse l’outbox authentifiée, tire le journal serveur puis transfère les médias dont l’observation est synchronisée. Les originaux restent dans le stockage privé local après succès.
+
+J4.0 ajoute une identité par téléphone E.164 aux nouveaux comptes, tout en conservant l’e-mail des comptes historiques. Le compte d’authentification, le profil scientifique facultatif et le statut d’accréditation sont des notions séparées. L’inscription publique attribue exclusivement `collector`; les rôles élevés et vérifications restent administratifs. La navigation démarre sur le login sans session, ou directement sur le tableau de bord lorsqu’un JWT encore valide est restauré depuis le stockage sécurisé Android. Voir les ADR 0010 et 0012.
+
+Le parcours profil sépare désormais strictement la consultation (`/profile`, intégrée aux onglets principaux) de l’édition (`/profile/edit`, écran autonome). La consultation agrège uniquement les données réelles du profil, du stockage local, de la synchronisation et des accréditations; elle ne fabrique ni score de fiabilité ni certificat. L’édition conserve les champs réglementaires en lecture seule et renvoie vers la procédure dédiée de justificatifs.
+
+J4.1–J4.3 ajoutent un référentiel botanique versionné, des propositions distinctes des décisions scientifiques et un registre de préparation dataset. Les espèces validées peuvent être mises en cache hors ligne; aucune observation n’est convertie implicitement en taxon. Les rôles `reviewer` et `admin` motivent les décisions, tandis que seul `admin` gère le catalogue, les rôles et les actifs dataset. Aucun modèle IA n’est déclaré disponible. Voir l’ADR-0011.
+
+J4.1 est consolidé par un modèle normalisé : taxon, synonymes, noms vernaculaires contextualisés, description, images de référence, sources, assertions sourcées et lots d’import. Le pipeline GBIF/Wikimedia Commons/Europe PMC produit uniquement une file de candidats. L’acceptation du candidat crée un brouillon; chaque image, source et assertion conserve son propre état de revue, son réviseur, sa date et sa justification. La fiche distingue la bibliographie candidate des affirmations validées. Voir l’ADR-0013 et `scientific-source-policy.md`.
+
+J4.2 enrichit uniquement les taxons déjà présents. Deux tables additives séparent les jobs/checkpoints des propositions par taxon. GBIF, iNaturalist, Europe PMC, PubMed et Crossref alimentent un instantané comparatif; l’écriture métier n’intervient qu’après décision motivée et contrôle optimiste de `botanical_species.version`. Les médias, observations, assertions et dépôts IndexedDB/SQLCipher restent hors de ce flux. Voir l’ADR-0017.
+
+La file de candidats est paginée et filtrée côté serveur par lot et statut. Une acceptation groupée explicite et motivée peut traiter jusqu’à 500 correspondances exactes par transaction; les ambiguïtés restent individuelles et aucun contenu n’est validé ou publié par cette action. Voir l’ADR-0015.
+
+Pour les réviseurs et administrateurs, le catalogue rend visibles les médias et références candidates avec leur statut et leur fournisseur; les collecteurs restent limités au contenu accepté. Les miniatures utilisent l’URL média et la page source demeure un lien d’attribution distinct. La recherche principale est un champ unique avec correspondance partielle sur les différents noms taxonomiques. Voir l’ADR-0016.
+
+L’ADR-0014 retire le plafond métier historique de 50–200 espèces. Le catalogue central est paginé et indexé (`pg_trgm`), les identifiants fournisseurs et l’historique taxonomique sont normalisés, et les imports sont des jobs PostgreSQL avec checkpoint, pause/reprise, idempotence et erreurs bornées. GBIF, iNaturalist, Wikimedia, Europe PMC et PubMed sont des adaptateurs indépendants; WFO utilise ses distributions officielles, tandis que POWO/APD restent manuels sans droit d’automatisation confirmé. Les gros volumes utilisent des exports officiels, jamais un jeu mondial en mémoire.
+
+Android ne synchronise pas le catalogue central complet. `catalog_packages` publie des sous-ensembles validés par région, famille ou besoin; le client les télécharge page par page dans SQLite/SQLCipher. Ce canal de référence est indépendant de l’outbox enquêtes/observations J3.2.
+
+La projection réseau retire les clés étrangères locales redondantes des objets imbriqués (`observationId` des usages, sources et coordonnées) avant validation par l’API; le modèle SQLite/IndexedDB reste inchangé. Une opération acceptée ou en conflit conserve sa réponse idempotente. Une opération rejetée, qui n’a produit aucune mutation serveur, peut être revalidée sous le même UUID après correction du payload. L’action utilisateur « synchroniser maintenant » rend immédiatement les échecs éligibles, tandis que les reprises automatiques conservent leur backoff.
+
+## Domaine et interface
+
+- Une `Survey` possède un UUID immuable, un code lisible, des données territoriales, un statut, une révision et un état de synchronisation.
+- Une enquête contient plusieurs `BotanicalObservation`. Une observation contient plusieurs usages, sources et photographies, ainsi qu’au plus une localisation.
+- Les routes distinguent création, consultation et modification. Le formulaire botanique comporte six sections adaptées au mobile : identification, description, usages, photos, GPS, sources et notes.
+- `SurveyStoreService` orchestre les signaux Angular et le port de persistance. Les adaptateurs n’exposent aucun type de stockage à l’interface.
+- Les statistiques du tableau de bord proviennent uniquement des données locales. Une plante distincte n’est comptée que si son identification est marquée `confirmed` et possède un nom scientifique.
+- Le tableau de bord agrège le profil actif, l’état réseau/API, le résumé de synchronisation, les enquêtes et observations locales ainsi que le cache botanique. Les cartes de plantes utilisent les photographies privées déjà stockées sur l’appareil et révoquent leurs URL temporaires; aucun indicateur, alerte ou résultat d’IA fictif n’est affiché.
+- Les écrans authentification, accueil, enquêtes, observation, référentiel, analyse et profil partagent les tokens visuels issus de la maquette Figma : vert `#006851`, surfaces menthe, cartes blanches, rayons et navigation mobile cohérents. Cette couche de présentation ne modifie ni les ports de stockage, ni l’outbox, ni les contrats REST; les exemples chiffrés de la maquette ne sont jamais injectés dans les données réelles.
+
+## Persistance
+
+IndexedDB `ethnovigil-local` est en version 4 sans supprimer `survey-drafts`. Il ajoute `sync-outbox`, `sync-state`, `sync-conflicts` et les états de transfert média aux stores métier existants. SQLite/SQLCipher est en version 3 avec les mêmes responsabilités et des colonnes additives de révision serveur, propriétaire, tombstone et reprise photo.
+
+Android utilise la base `ethnovigil` et les migrations de `sqlite-migrations.ts`. Les contraintes SQL imposent clés primaires, unicité des codes, plages GPS, statuts et clés étrangères. Les écritures d’un agrégat et la migration historique sont transactionnelles.
+
+L’écriture métier et l’opération d’outbox sont atomiques. Une donnée historique sans propriétaire reste locale et n’est jamais mise en file automatiquement. Les données associées à un compte ne sont visibles que sous cette identité active. Les décisions détaillées se trouvent dans les ADR 0002 à 0007.
+
+## Photographies et GPS
+
+Camera permet la prise de vue et le choix dans la galerie. Filesystem copie les fichiers Android sous `Directory.Data`; la base conserve les métadonnées et le SHA-256. Le navigateur conserve un `Blob` séparé dans IndexedDB. Les aperçus utilisent des URL temporaires révoquées à la fermeture de l’écran.
+
+J3.3 ajoute un état média persistant et une reprise après interruption. Pour la limite de 12 Mo, le client recommence le fichier complet sous le même UUID. Le backend valide la signature JPEG/PNG, la taille et SHA-256, écrit un temporaire puis renomme atomiquement sous `MEDIA_STORAGE_PATH`. Ce répertoire n’est ni public ni versionné; PostgreSQL ne conserve que les métadonnées et la clé relative. Toute lecture ou suppression passe par l’API authentifiée et les contrôles de propriété. Voir l’ADR-0009.
+
+Geolocation ne demande la permission que lorsque l’utilisateur déclenche la capture. La saisie manuelle reste disponible, avec validation des plages latitude/longitude. Aucune carte ou API distante n’est nécessaire.
+
+## Backend et frontières de sécurité
+
+Le backend NestJS/Fastify conserve le préfixe `/api`, CORS explicite, validation globale et erreurs non sensibles. Les routes métier `/api/v1` utilisent un JWT court, vérifient l’utilisateur actif en base et appliquent propriété et rôles `collector`, `reviewer`, `admin`. `sync/push` déduplique chaque UUID d’opération dans une transaction; `sync/pull` expose un journal monotone filtré par propriétaire. L’inscription publique, limitée, crée exclusivement un collecteur non vérifié; seuls les administrateurs peuvent changer un rôle.
+
+PostgreSQL 18.3 s’exécute comme service Windows natif sur `127.0.0.1:5432`; aucun conteneur n’intervient dans l’exploitation ou les tests. PostgreSQL reprend les UUID et relations locales. Il ajoute propriété, dates serveur, tombstones, audit et contrôle optimiste de révision. TypeORM fonctionne uniquement par migrations versionnées avec `synchronize=false`. Les E2E utilisent le schéma réservé `ethnovigil_e2e`, vérifient ce schéma avant tout nettoyage et ne touchent donc pas aux tables de recette. Les détails sont dans les ADR 0006 à 0008 et `backend-api.md`.
+
+Pour la recette Android LAN, le backend reste lié à `127.0.0.1:3000`. Un proxy Node HTTPS local, lié uniquement à l’adresse Wi-Fi courante, relaie `3443` vers le backend. Son certificat serveur est signé par une autorité de recette générée dans le magasin Windows; les artefacts privés restent sous `.local/`, hors Git. Seul le variant Android debug accepte une autorité installée par l’utilisateur. Le variant release conserve les seules autorités système et le HTTP clair reste interdit.
+
+Sur Android, SQLCipher utilise un secret aléatoire conservé par le plugin, les fichiers sont privés, `allowBackup=false` et le HTTP clair est interdit. IndexedDB n’est pas chiffré par l’application. Aucun secret, contenu d’enquête ou média réel ne doit être versionné ou journalisé.
+
+## Limites
+
+- Aucun stockage public, octet photo en PostgreSQL ou reconnaissance IA. Les données métier utilisent J3.2; les médias suivent le protocole séparé J3.3.
+- Aucun service worker : le démarrage web à froid hors ligne n’est pas garanti.
+- La recette Android réelle du jalon 2 est clôturée avec les réserves manuelles consignées dans `testing.md`.
+- Android conserve le JWT court dans un stockage AES-GCM adossé au Keystore; le navigateur le limite à `sessionStorage`. Une reconnexion reste requise après expiration, faute de jeton de renouvellement révocable. Il n’existe pas encore d’export chiffré, restauration ou révocation hors ligne.

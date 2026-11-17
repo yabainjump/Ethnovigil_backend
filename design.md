@@ -1,0 +1,239 @@
+web application/stitch/projects/16736609980634558590/screens/e07de9b2f0494fbe920e45f261706b36
+# DESIGN.md — Spécification Officielle du Design System EthnoVigil
+
+> **Projet** : EthnoVigil — Recherche ethnobotanique & pharmacovigilance végétale au Cameroun  
+> **Signature** : *« De l'observation à la connaissance scientifique »*  
+> **Framework cible** : Ionic Framework v7+ / Angular v17+ / Capacitor  
+> **Référence d'ergonomie** : Material Design 3 (Android Mobile First, 390 px)
+
+---
+
+## 1. Identité Visuelle & Philosophie UX/UI
+
+### 1.1 Positionnement & Rôle Métier
+EthnoVigil est une application scientifique destinée aux médecins, pharmacologues, ethnobotanistes et enquêteurs de terrain. L'interface n'est ni un portail de télémédecine grand public, ni un tableur académique brut :
+- **Modern Scientific Healthcare UI** : Pureté visuelle, blancheur reposante, typographie hautement lisible sous forte luminosité tropicale (WCAG AAA pour les textes critiques).
+- **Crédibilité & Rigueur Pharmaceutique** : Les données empiriques locales (verbatim vernaculaire, savoir traditionnel) sont strictement distinguées de la littérature scientifique normée (MedDRA v27.0, OMS, CAMES, PubMed).
+- **Terrain & Fonctionnement Hors-ligne (Offline-First)** : L'interface garantit une ergonomie sécurisée lors des collectes en brousse ou marchés (cibles tactiles ≥ 44–48 px, feedback haptique/visuel instantané, pas de blocage réseau).
+- **Assistance IA Non-Prescriptive** : L'intelligence artificielle (NLP, normalisation terminologique) est présentée sous forme d'assistant soumis à la décision souveraine du chercheur (*Protocole de validation éthique obligatoire*).
+
+---
+
+## 2. Palette Chromatique & Rôles Sémantiques
+
+La palette est inspirée de la canopée camerounaise, des herbiers nationaux et de la signalétique médicale de pharmacovigilance.
+
+### 2.1 Couleurs Fondamentales de Marque
+| Nom de Token | Code HEX | Rôle Sémantique & Utilisation | Variable CSS Ionic proposée |
+| :--- | :--- | :--- | :--- |
+| **Vert Forêt Profond** | `#153F35` | En-têtes majeurs, barres d'action d'autorité, cartes de mission sombres, boutons primaires prioritaires | `--ion-color-forest: #153F35;` |
+| **Vert Émeraude Scientifique** | `#198368` | Couleur primaire d'interaction, validation, onglets actifs, toggles, boutons d'action principale | `--ion-color-primary: #198368;` |
+| **Vert Émeraude Sombre** | `#0f5644` | États de survol / focus / pressed sur le vert émeraude | `--ion-color-primary-shade: #0f5644;` |
+| **Vert Sauge Clair** | `#DDEBE1` | Conteneurs secondaires, badges botaniques, séparateurs adoucis, fonds de puces | `--ion-color-sage: #DDEBE1;` |
+| **Vert Menthe Pâle** | `#EBF8F2` | Fonds de cartes de réussite, conteneurs d'harmonisation IA validée | `--ion-color-mint-light: #EBF8F2;` |
+| **Blanc Ivoire / Surface** | `#F8F9F5` | Fond général de l'application (surface background non éblouissante en plein soleil) | `--ion-background-color: #F8F9F5;` |
+| **Blanc Pur** | `#FFFFFF` | Fond des cartes interactives (surface container lowest/elevated), modales et fenêtres | `--ion-color-step-0: #FFFFFF;` |
+
+### 2.2 Couleurs Neutres & Typographiques
+| Nom de Token | Code HEX | Rôle Sémantique & Utilisation | Variable CSS Ionic proposée |
+| :--- | :--- | :--- | :--- |
+| **Texte Principal / Onyx Vert** | `#23332E` | Titres, corps de texte principal, icônes principales (contraste > 7:1 sur ivoire) | `--ion-text-color: #23332E;` |
+| **Texte Secondaire / Neutre Sage** | `#586B64` | Métadonnées, sous-titres, libellés d'auteurs, légendes d'herbier | `--ion-color-medium: #586B64;` |
+| **Texte Tertiaire / Muted** | `#849690` | Placeholders de champs, mentions de pagination, horodatages passifs | `--ion-color-medium-tint: #849690;` |
+| **Bordure Douce** | `#E1EBE6` | Délimitation fine des cartes, champs d'entrée au repos | `--ion-border-color: #E1EBE6;` |
+| **Bordure Accent** | `#C2DCD2` | Bordures des conteneurs interactifs sélectionnés ou actifs | `--ion-border-active: #C2DCD2;` |
+
+### 2.3 Couleurs d'Alerte Médicale & Pharmacovigilance
+| Nom de Token | Code HEX | Rôle Sémantique & Utilisation | Variable CSS Ionic proposée |
+| :--- | :--- | :--- | :--- |
+| **Ambre Pharmacovigilance** | `#D69A42` | Alertes de vigilance, effets indésirables déclarés, fiches brouillons ou en attente d'IA | `--ion-color-warning: #D69A42;` |
+| **Fond Ambre Léger** | `#FEF6EC` | Conteneur des bannières d'alerte bibliographique et d'interactions toxiques | `--ion-color-warning-surface: #FEF6EC;` |
+| **Bordure Ambre Douce** | `#F7E2C2` | Séparateur des avertissements toxicologiques | `--ion-color-warning-border: #F7E2C2;` |
+| **Rouge Médical / Rejet** | `#D9534F` | Actions de refus/rejet d'une hypothèse IA, suppression, arrêt d'enquête critique | `--ion-color-danger: #D9534F;` |
+| **Fond Rouge Doux** | `#FDF2F2` | Bouton secondaire "Rejeter / Refuser", badges de toxicité critique | `--ion-color-danger-surface: #FDF2F2;` |
+| **Bleu Cyan Informatique** | `#1F7A8C` | Badges de géolocalisation GPS GLONASS, connectivité radio de terrain | `--ion-color-info: #1F7A8C;` |
+
+---
+
+## 3. Typographie
+
+La police officielle est **Inter** (ou à défaut la police système Android *Roboto* avec letter-spacing ajusté).
+
+### 3.1 Échelle Typographique & Rôles
+| Rôle Typo | Taille (px / rem) | Graisse (Weight) | Hauteur de ligne (Line-Height) | Letter-Spacing | Usage type dans EthnoVigil |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Display / Page Title** | 24 px (1.5rem) | 800 (Bold) | 32 px (1.33) | -0.02em | Titre d'écran principal (*« Analyse & Normalisation IA »*, *« Bonjour, Dr... »*) |
+| **Section Header (H2)** | 18 px (1.125rem) | 700 (Bold) | 26 px (1.44) | -0.01em | Noms de sections (*« Indicateurs de surveillance »*, *« Taxonomie & Signalement »*) |
+| **Card Title (H3)** | 16 px (1.0rem) | 600 (SemiBold) | 22 px (1.375) | 0 | Nom vernaculaire de plante, intitulé d'enquête, bloc verbatim |
+| **Latin Scientific Name** | 15 px (0.9375rem) | 500 (Medium) *Italic* | 20 px (1.33) | 0.01em | Binôme binomial latin obligatoire en italique (*Prunus africana*, *Voacanga africana*) |
+| **Body (Default)** | 14 px (0.875rem) | 400 (Regular) | 20 px (1.42) | 0 | Paragraphes de terrain, citations d'enquêtes, détails posologiques |
+| **Body Medium / Action** | 14 px (0.875rem) | 600 (SemiBold) | 20 px (1.42) | 0.01em | Textes de boutons, onglets, puces actives, labels de champs requis |
+| **Label / Caption (Small)** | 12 px (0.75rem) | 500 / 600 | 16 px (1.33) | +0.02em | Badges de statut, familles botaniques, identifiants d'enquêtes (*ENQ-2024-094*) |
+| **Micro / Overline** | 11 px (0.6875rem) | 700 (Bold) | 14 px (1.27) | +0.05em | Tout-en-majuscules de contexte (*« PHARMACO-NLP BIOVIGILANCE »*, *« MEDDRA V27.0 »*) |
+
+---
+
+## 4. Système d'Espacement, Formes & Élévations
+
+### 4.1 Grille d'Espacement (Système 4px / 8px)
+- **Base 4** : `4px`, `8px`, `12px`, `16px`, `20px`, `24px`, `32px`.
+- **Marge latérale mobile standard** : `16px` (padding gauche/droite de l'écran principal).
+- **Gouttière entre cartes** : `12px` ou `16px`.
+- **Padding intérieur des cartes** : `16px` (standard) / `12px` (cartes compactes d'enquêtes).
+
+### 4.2 Rayons de Courbure (Border Radius)
+EthnoVigil utilise un système adouci très moderne inspiré de Material 3 et de la pharmacopée naturelle :
+- **Petit (`rounded-md` / `8px`)** : Champs de saisie standards, boutons d'action secondaires compacts, barres de progression.
+- **Moyen (`rounded-lg` / `12px`)** : Badges d'état détaillés, vignettes photographiques d'herbier, petits blocs statistiques.
+- **Grand (`rounded-xl` / `16px`)** : Cartes d'enquêtes, conteneurs de verbatims terrain, cartes de synthèse.
+- **Extra-Grand (`rounded-2xl` / `20px` à `24px`)** : Carte Héroïque de mission, conteneur de carte géographique, modales de confirmation.
+- **Pilule (`rounded-full` / `9999px`)** : Chips de sélection d'organes végétaux, filtres d'enquêtes horizontaux, boutons flottants (FAB).
+
+### 4.3 Ombres & Élévation (Box Shadows)
+Dans un contexte médical de terrain, les ombres grasses sont proscrites au profit d'ombres très légères et de contours contrastés :
+- **Surface Level 0 (Flat)** : `border: 1px solid #E1EBE6; background: #FFFFFF;`
+- **Surface Level 1 (Card Hover / Standard)** : `box-shadow: 0 1px 3px rgba(35, 51, 46, 0.05), 0 1px 2px rgba(35, 51, 46, 0.03);`
+- **Surface Level 2 (Floating Action Button & Header)** : `box-shadow: 0 4px 12px rgba(21, 63, 53, 0.12);`
+- **Surface Level 3 (Modales & Tiroirs)** : `box-shadow: 0 10px 25px -5px rgba(21, 63, 53, 0.2);`
+
+---
+
+## 5. Composants UI & Spécifications
+
+### 5.1 En-tête Principal (Top App Bar)
+- **Hauteur** : 56 px à 64 px selon la densité d'icônes.
+- **Composants intégrés** :
+  - Logo officiel EthnoVigil à gauche (hauteur 28px).
+  - Titre de la page avec tag de pays (*CM* dans un badge émeraude léger).
+  - Statut de connectivité radio : puce verte avec icône Wi-Fi/Antenne (indique l'état synchronisé ou hors-ligne).
+  - Avatar rond du chercheur (36 px x 36 px) avec liseré blanc.
+
+### 5.2 Barre de Navigation Inférieure (Bottom Tab Bar)
+- **Disposition** : 5 onglets réguliers fixes en bas d'écran.
+- **Hauteur** : 64 px + padding zone de sécurité Android (`env(safe-area-inset-bottom)`).
+- **Fond** : `#FFFFFF` avec bordure supérieure `1px solid #E1EBE6`.
+- **Onglets** :
+  1. `Accueil` : Icône Grille / Dashboard.
+  2. `Enquêtes` : Icône Presse-papier / Formulaires.
+  3. `Plantes` : Icône Feuille / Botanique.
+  4. `Analyse` : Icône Flacon / Laboratoire NLP (état actif : surlignage émeraude `#198368` et fond pilule doux).
+  5. `Plus` : Icône Roue crantée / Paramètres & Export.
+
+### 5.3 Boutons d'Action (Buttons)
+- **Hauteur minimale tactile** : 44 px (idéal terrain : 48 px à 52 px pour les boutons primaires).
+- **Bouton Primaire Terrain** :
+  - Fond `#153F35` ou `#198368`, texte `#FFFFFF`, graisse 600, coins arrondis 12px ou 24px.
+  - Exemple : *« + Nouvelle enquête »*, *« Synchroniser »*, *« Sauvegarder dans le Registre »*.
+- **Bouton d'Action IA & Validation (Trio standard)** :
+  1. **Accepter** : Fond `#198368`, icône check, texte blanc.
+  2. **Modifier** : Fond `#FFFFFF`, bordure `1px solid #C2DCD2`, texte `#23332E`.
+  3. **Rejeter / Refuser** : Fond `#FDF2F2`, bordure `1px solid #F5C6CB`, texte `#D9534F`.
+- **Bouton Flottant (FAB)** :
+  - Fixé à 80 px du bas (au-dessus de la Tab Bar), à droite ou centré selon le cas. Fond `#153F35`, forme pilule avec label *« + Nouvelle enquête »*.
+
+### 5.4 Formulaires & Saisie de Terrain
+- **Champ texte & Recherche** :
+  - Hauteur : 44 px à 48 px. Fond blanc, bordure `#E1EBE6`, rayon 8px à 12px.
+  - Champ de recherche avec bouton de suppression claire immédiate (*croix grise*) et bouton de filtre contextuel.
+- **Sélecteurs Multiples d'Organes (Chips Botaniques)** :
+  - Disposition en grille horizontale/wrap.
+  - État non-sélectionné : Fond `#F8F9F5`, bordure `#E1EBE6`, texte `#586B64`.
+  - État sélectionné : Fond `#DDEBE1`, bordure `#198368`, coche verte apparente, texte `#153F35` (SemiBold).
+- **Indicateur de Progression (Stepper Multi-étapes)** :
+  - Étape courante affichée en haut (ex: *« Étape 2 sur 6 (35% complété) »*).
+  - Barre de progression segmentée avec ronds numérotés ou validés par un check vert.
+  - Bouton permanent *« Enregistrer comme brouillon »* avec sauvegarde automatique toutes les 30s.
+
+### 5.5 Module Photographique de Terrain
+- Obligation de photographier 3 éléments clés pour la certification botanique :
+  1. Face supérieure de la feuille.
+  2. Rameau fleuri ou inflorescence.
+  3. Tranche fraîche d'écorce ou racine.
+- Cartes carrées avec aperçu photo, badge de confirmation vert, ou bouton d'ajout photo avec icône caméra et libellé de l'organe manquant.
+
+---
+
+## 6. Règles Spécifiques : IA, Normalisation & Pharmacovigilance
+
+### 6.1 Cartes de Normalisation NLP (Assistant Bio-Vigilance)
+Toute analyse IA doit obligatoirement présenter :
+1. **Le verbatim brut de terrain** : Entre guillemets italiens, avec l'origine linguistique (ex: *« grand vertige après avoir bu la décoction et mal de cœur » (Bassa/Yaoundé)*).
+2. **L'alignement MedDRA standardisé** : Code PT (Preferred Term) et SOC (System Organ Class) avec jauge de certitude (ex: *94%*).
+3. **L'alerte de corrélation bibliographique** : Bannière ambre en cas de concordance connue avec la littérature (ex: toxicité d'alcaloïdes indoliques documentée).
+4. **La décision humaine** : Boutons *Accepter*, *Modifier*, *Rejeter*.
+
+### 6.2 Avertissement Scientifique & Juridique Légal
+Présent sur les fiches de plantes et de comparaison :
+> *« Notice scientifique & réglementaire : Les données présentées sont des observations ethnopharmacologiques recueillies en milieu traditionnel. Elles n'équivalent pas à une Autorisation de Mise sur le Marché (AMM) ni à un protocole clinique standardisé validé par le Ministère de la Santé Publique du Cameroun. »*
+
+## Référentiel extensible — J4.1
+
+La recherche du catalogue affiche un nombre total, une pagination précédente/suivante et conserve les filtres. L’administration « Sources scientifiques / Importations » regroupe, sans les confondre : état des connecteurs, prévisualisation CSV/JSON, progression/pause/reprise des lots, erreurs, puis file de validation humaine.
+
+Les statuts utilisent texte + couleur : disponible, configuration requise, manuel uniquement, en attente, en cours, en pause, partiel et erreur. Un paquet hors ligne montre clairement sa région/famille, sa version, son nombre de taxons et sa taille estimée avant téléchargement. L’interface ne promet jamais un catalogue illimité et ne masque jamais la provenance ou la licence d’un média.
+
+## Enrichissement scientifique — J4.2
+
+L’administration conserve une seule page. Le bloc d’enrichissement y ajoute quatre compteurs compacts, une sélection pilote limitée à dix taxons, une prévisualisation distincte du lancement, des barres de progression et une file paginée. La comparaison présente l’ancienne valeur barrée, la proposition, les fournisseurs et les champs indisponibles avant les actions compactes Accepter/Rejeter. Sur mobile, les compteurs passent sur deux colonnes et les taxons sur une colonne; aucune action principale ne dépasse la largeur utile.
+
+---
+
+## 7. Règles Spécifiques : Mode Hors-Ligne & Cache Local
+
+1. **Bannière d'état du cache** : Affichée en tête de liste : *« X fiches en cache local • Connexion réseau rétablie. Les protocoles de terrain sont prêts pour le téléversement crypté. »*
+2. **Badges de synchronisation sur chaque fiche** :
+   - `Synchronisé` : Pastille verte (`#198368`) avec icône double-check.
+   - `Hors-ligne` : Pastille neutre grisée avec icône nuage barré.
+   - `À valider par IA` : Pastille turquoise avec icône robot/flacon.
+   - `Brouillon local` : Pastille ambre (`#D69A42`) avec icône crayon.
+3. **Conformité Nagoya** : Mention obligatoire lors de la synchronisation : *« Données conformes au Protocole de Nagoya sur l'accès et le partage des avantages »*.
+
+---
+
+## 8. Correspondance avec Ionic Framework & Angular
+
+### 8.1 Structure de Gabarit Ionic
+- `ion-app` : Conteneur global avec `--ion-background-color: #F8F9F5`.
+- `ion-header` : Top bar personnalisée avec `ion-toolbar` sans ombre exagérée (`no-border`).
+- `ion-content` : Défilement fluide Android avec classe `.ion-padding` et espacement bas pour éviter le masquage par la tab bar.
+- `ion-tabs` & `ion-tab-bar` : Configuration à 5 `ion-tab-button` personnalisés via les variables CSS définies ci-dessous.
+
+### 8.2 Fichier `variables.scss` Recommandé pour Ionic/Angular
+```scss
+:root {
+  /* EthnoVigil Brand Palette */
+  --ion-color-primary: #198368;
+  --ion-color-primary-rgb: 25, 131, 104;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-shade: #15735b;
+  --ion-color-primary-tint: #308f77;
+
+  --ion-color-forest: #153F35;
+  --ion-color-forest-contrast: #ffffff;
+
+  --ion-color-sage: #DDEBE1;
+  --ion-color-sage-contrast: #153F35;
+
+  --ion-color-warning: #D69A42;
+  --ion-color-warning-rgb: 214, 154, 66;
+  --ion-color-warning-contrast: #ffffff;
+
+  --ion-color-danger: #D9534F;
+  --ion-color-danger-contrast: #ffffff;
+
+  /* Surfaces & Typography */
+  --ion-background-color: #F8F9F5;
+  --ion-item-background: #FFFFFF;
+  --ion-card-background: #FFFFFF;
+  --ion-text-color: #23332E;
+
+  /* Font & Dimensions */
+  --ion-font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
+  --app-card-radius: 16px;
+  --app-chip-radius: 9999px;
+  --app-button-radius: 12px;
+}
+```
+
+---
+*Document certifié conforme aux écrans haute fidélité du projet EthnoVigil générés sur Google Stitch.*

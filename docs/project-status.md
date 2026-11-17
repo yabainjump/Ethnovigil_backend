@@ -1,0 +1,98 @@
+# État du projet
+
+## Jalon courant
+
+Jalon 4.2 techniquement implémenté sans exécution réelle : enrichissement borné des taxons existants, comparaison sourcée et validation humaine. J4.0/J4.1 restent fonctionnels et aucun modèle IA n’est déclaré disponible faute de dataset scientifique réel.
+
+Le plafond pilote historique de 50–200 espèces est abandonné par l’ADR-0014. PostgreSQL dispose d’un modèle extensible, d’index de recherche, d’une pagination, de connecteurs indépendants, de jobs avec checkpoint/pause/reprise et de paquets Android sélectifs. La migration additive est appliquée. Le pilote réel de dix taxons a collecté dix candidats sur dix sans erreur et reste entièrement `pending`; aucun taxon n’a été publié automatiquement.
+
+## Progression
+
+- Phase 1, analyse ciblée : terminée.
+- Phase 2, modélisation : terminée; les quatre recommandations ont été approuvées.
+- Phase 3, stockage : terminée; IndexedDB v2 et SQLite/SQLCipher avec migrations et import historique additif.
+- Phase 4, fonctionnalités : terminée; enquêtes, observations, usages, sources, photographies et GPS.
+- Phase 5, interface : terminée; tableau de bord réel, recherche/filtres, détail, statuts et formulaire en six sections.
+- Phase 6, tests : automatisation et build terminés; recette réelle hors ligne validée pour SQLite/SQLCipher, caméra, galerie, GPS, photos multiples et persistance après redémarrage.
+- Phase 7, documentation : terminée; architecture, données, API, tests et ADR applicables actualisés.
+- Phase 8, synchronisation J3.2 : implémentation, reprise sur rejet, idempotence, recette Android HTTPS et lecture par second client validées.
+- Phase 9, photographies J3.3 : transfert privé, intégrité, reprise, idempotence et autorisations validés automatiquement et sur Android physique avec trois médias.
+- Phase 10, identité J4.0 : inscription téléphone, connexion compatible comptes historiques, profil scientifique, photo privée, tableau de bord personnel et audit implémentés.
+- Interface profil J4.0 consolidée : écran de consultation conforme à la maquette, écran d’édition séparé, compteurs locaux, synchronisation et accréditations réelles; aucun badge ou score fictif.
+- Tableau de bord mobile consolidé : accueil personnalisé, état connecté/hors ligne, indicateurs locaux, plantes récentes avec photos privées, activités de terrain, cache botanique et accès au profil depuis un avatar réel ou ses initiales. L’en-tête, les actions, le module d’analyse et les grilles s’adaptent aux écrans étroits sans couper les mots ni réduire les zones tactiles.
+- Interfaces Figma intégrées sur les parcours connexion, inscription, tableau de bord, enquêtes, collecte en six étapes, fiche plante, validation scientifique, profil et édition. Les métriques, photos et statuts restent dynamiques; aucun exemple fictif de la maquette n’est conservé.
+- L’administration du catalogue fournit des modèles JSON/CSV téléchargeables, accepte les tableaux, objets enveloppes et fragments JSON récupérables, détecte la colonne `scientificName` d’un CSV et annonce explicitement le nombre de noms chargés avant lancement du lot.
+- Les lots scientifiques actifs actualisent automatiquement leur progression toutes les 1,5 seconde et affichent une barre, le nombre d’étapes terminées, les erreurs, le pourcentage et un libellé d’état. La file de revue est rechargée à la fin du traitement.
+- Un HTTP 401 pendant le suivi d’un import arrête immédiatement l’actualisation, efface la session expirée et renvoie vers la connexion; le job backend continue indépendamment et redevient consultable après reconnexion.
+- La file scientifique est paginée par 20, filtrable par lot et état, et présente des actions compactes alignées sur la maquette. Une confirmation motivée accepte en une transaction jusqu’à 500 correspondances exactes comme brouillons; les ambiguïtés restent individuelles et rien n’est publié automatiquement (ADR-0015).
+- La projection normalisée borne le type de publication externe à la capacité PostgreSQL de 120 caractères, tout en conservant la valeur fournisseur complète dans le candidat JSON; un libellé Europe PMC plus long ne peut plus annuler une acceptation groupée.
+- Le catalogue reviewer/admin affiche désormais les miniatures et compteurs candidats, les API de provenance (GBIF, iNaturalist, Wikimedia Commons, Europe PMC, PubMed) et les liens officiels sans transformer ces éléments en contenus validés. La recherche principale est réduite à un champ automatique unique avec correspondance partielle.
+- Après ajout réussi d’une photographie à une observation déjà enregistrée, le parcours terrain revient directement au tableau de bord. Une annulation ou une erreur photo conserve le formulaire ouvert et affiche l’erreur locale.
+- Phase 11, science J4.1–J4.3 : accréditations privées, catalogue botanique contrôlé, validation humaine, cache de référence et pipeline dataset implémentés sans données inventées.
+- Phase 12, extension J4.1 : terminée techniquement; validation scientifique/juridique du pilote et autorisation d’une montée en charge encore requises.
+- Phase 13, enrichissement J4.2 : moteur, migration additive, API protégée, interface de revue, tests et documentation terminés; aucun lot réel lancé.
+
+## Vérifié
+
+- Les modules racine portent les noms explicites `ethnovigil_frontend` et `ethnovigil_backend`; les commandes npm racine et le build Android utilisent ces chemins.
+- `npm run lint`, `npm test` et `npm run build` réussissent pour l’ensemble du dépôt.
+- Les audits runtime frontend et backend signalent 0 vulnérabilité.
+- `npm run android:build` synchronise SQLite 8.1.1, Camera 8.2.6, Filesystem 8.1.5 et Geolocation 8.2.4 puis assemble l’APK debug avec succès.
+- Sur le téléphone physique, après arrêt forcé et redémarrage hors ligne : 2 enquêtes, 2 observations, 3 photos actives, 2 localisations, 3 relations photo valides et 3 fichiers privés ont été relus.
+- PostgreSQL 18.3 natif est sain sur `127.0.0.1:5432`; les migrations initiale et J3.2 sont appliquées sans Docker.
+- Les E2E PostgreSQL nettoient uniquement le schéma gardé `ethnovigil_e2e`; la base de recette n’est pas tronquée.
+- Le proxy HTTPS LAN a répondu 200 avec validation de sa chaîne locale, et le téléphone atteint son port TCP 3443.
+- L’API `/api/v1` protège les routes métier par JWT, rôles et propriété; les tests E2E valident authentification, validation stricte, enquête, conflit de révision et observation relationnelle.
+- 28 tests frontend, 20 tests backend unitaires et 16 tests backend E2E réussissent; imports, enrichissement borné et revue humaine sont couverts.
+- La consolidation visuelle du tableau de bord passe le lint, les 23 tests frontend et le build web de production; la recette visuelle Android reste volontairement manuelle.
+- L’alignement global Figma du 1er novembre 2026 passe `npm run lint`, les 23 tests frontend et `npm run build`; aucun test ni lancement sur téléphone n’a été effectué pour cette modification.
+- L’APK debug responsive du 1er novembre 2026 (18 381 199 octets, SHA-256 `D35E1A78A6D79B2193D8FBE35FB5F2CD3313CEFA0DC3BE415627078418C5A958`) a été installé par `adb install -r` sur le SM-S9180. Le paquet `cm.ethnovigil.app` est présent; l’application n’a pas été lancée automatiquement et les données SQLCipher n’ont pas été réinitialisées.
+- Le build Android debug réussit avec HTTPS obligatoire et confiance dans une autorité utilisateur uniquement pour la recette debug LAN.
+- Le dernier APK J3.2 a été installé par mise à jour sur le SM-S9180 le 29 octobre, sans désinstaller l’application ni réinitialiser SQLCipher.
+- La recette fictive Android a conservé 1 enquête et 10 observations après redémarrage hors ligne, puis les a synchronisées par HTTPS : PostgreSQL contient 11 UUID métier distincts, 11 opérations acceptées, aucun rejet et 11 changements. Un rejeu n’a modifié aucun compteur; un second client a tiré les 11 changements.
+- Deux défauts démontrés ont été corrigés : projection réseau des clés `observationId` imbriquées refusées par le DTO, puis relance manuelle immédiate des opérations en échec sans attendre le backoff automatique.
+- Trois photos Android ont été transférées avec UUID distincts, intégrité taille/SHA-256, téléchargement authentifié et rejeu sans doublon. Une coupure réseau conserve la session et rend le média relançable; seul un vrai HTTP 401 expire la session.
+- La migration PostgreSQL additive J4.0 est appliquée sans réinitialisation. Les E2E valident inscription, rôle collecteur, doublon générique, profil isolé et audit.
+- L’APK J4.0 est installée par mise à jour sur le SM-S9180; démarrage et rendu des écrans connexion/inscription vérifiés sans crash ni réinitialisation locale.
+- Les deux migrations scientifiques additives sont appliquées, y compris l’unicité insensible à la casse des noms scientifiques actifs. Les E2E valident permissions, justificatif privé, taxon contrôlé, proposition/décision, dataset sans doublon, manifeste, changement de rôle et indisponibilité explicite de l’IA.
+- L’APK J4 finale de 18 380 524 octets (`217F7F3FAB5A48553B35691E6C411E1A20647AA61A7EA34436E2AE33E196774D`) a été installée par `adb install -r` sur le SM-S9180. Accueil, API en ligne, Plantes et Analyse ont été contrôlés visuellement sans réinitialiser SQLCipher.
+- Le parcours de démarrage a ensuite été normalisé : login obligatoire sans session, redirection directe vers le dashboard avec session Android valide, profil sur une page dédiée et déconnexion explicite. Le nouvel APK est installé sans lancement; sa recette appareil est volontairement laissée à l’utilisateur.
+- `design.md` décrit maintenant la pagination, les états d’import et les paquets hors ligne J4.1, conformément à l’autorisation reçue.
+- Le pilote `30a613e0-0013-4264-8cf0-9429e17002ab` contient 10 correspondances GBIF exactes, 10 identifiants iNaturalist, 0 erreur et aucun objet publié.
+- Le benchmark temporaire mesure la recherche partielle à 10,35 ms sur 10 000 lignes; le rapport complet est dans `catalog-capacity-plan.md`.
+
+## Fonctionnalités livrées
+
+- Enquêtes UUID avec code lisible, territoire, enquêteur, objectif, notes, recherche, filtres et statuts brouillon/terminée/archivée.
+- Plusieurs observations par enquête, identification prudente, description botanique, usages déclaratifs, sources pseudonymisées et consentement.
+- Photos multiples hors ligne, miniatures, hash SHA-256 et suppression contrôlée.
+- GPS automatique à la demande et saisie manuelle validée.
+- Statistiques calculées depuis les données locales.
+- Migration additive et idempotente des anciens brouillons sans suppression du store historique.
+- PostgreSQL relationnel avec migrations explicites, contraintes, propriété, tombstones et audit technique.
+- API REST `/api/v1` avec JWT court, comptes provisionnés hors API, rôles, validation stricte et conflit de révision explicite.
+- Outbox transactionnelle IndexedDB/SQLite, reprise avec backoff, opérations serveur idempotentes et états visibles dans l’écran Synchronisation.
+- Push/pull bidirectionnel avec curseur monotone, isolation par collecteur, conflits persistants et tombstones.
+- URL API configurable sans IP de production codée en dur; JWT court protégé par le Keystore sur Android et limité à la session navigateur sur ordinateur.
+
+## Limites et risques ouverts
+
+- La modification finale d’observation après redémarrage, son incrément de révision et la consultation visuelle explicite des deux photos en plein écran restent à confirmer. L’intégrité des lignes, relations et fichiers photo est toutefois démontrée.
+- IndexedDB n’est pas chiffré applicativement; il n’existe ni authentification locale, export chiffré, restauration, révocation hors ligne ou sauvegarde utilisateur.
+- Les 5 alertes npm frontend restantes concernent l’outillage de développement (`undici` via Angular build et `uuid` via Capacitor CLI); les remédiations automatiques proposées sont incompatibles et n’ont pas été forcées.
+- Pas de service worker pour un démarrage web à froid hors ligne.
+- Logo officiel toujours absent; le monogramme temporaire reste utilisé.
+- La coupure/reprise a été exercée par création hors ligne, arrêt forcé, reconnexion et reprise d’opérations initialement rejetées; aucune donnée locale existante n’a été réinitialisée.
+- Les photos restent originales en local; J3.3 ajoute transfert privé, reprise persistante, intégrité, téléchargement autorisé et suppression coordonnée.
+
+## Hors périmètre respecté
+
+Aucune reconnaissance IA, publication de média, mise en production ou fusion automatique de conflit n’a été ajoutée.
+
+## Prochaine reprise
+
+Après autorisation explicite, appliquer la migration J4.2 sur la base de travail puis lancer depuis l’administration un pilote de dix taxons. Examiner les comparaisons et sources avec un scientifique autorisé avant toute acceptation. Les enrichissements massifs restent interdits sans validation distincte.
+
+Audit du 17 novembre 2026 (lint, 28 tests frontend, 20 unitaires et 16 E2E backend, build : réussis). Écarts majeurs avec le cahier des charges : la collecte des manifestations indésirables (terme rapporté, délai, gravité, conséquences, produits concomitants) n’est pas modélisée; préparation/voie/dose restent en texte libre; aucun export CSV/Excel ni sauvegarde de la base SQLCipher. Prochain jalon proposé, soumis à approbation : J5 manifestations indésirables (modèle additif, synchronisation, formulaire, ADR), puis J5.1 listes contrôlées, J5.2 export et sauvegarde, J6 statistiques et normalisation IA validée humainement.
+
+Publication : le code est publié en deux dépôts `ethnovigil_frontend` et `ethnovigil_backend` (ADR-0018); la documentation vit dans le dépôt backend.

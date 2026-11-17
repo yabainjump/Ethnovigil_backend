@@ -1,0 +1,76 @@
+# Données locales et synchronisation
+
+## État implémenté aux jalons 3.2, 3.3 et 4.0
+
+Le navigateur utilise IndexedDB `ethnovigil-local` version 4. Android utilise SQLite/SQLCipher `ethnovigil` version 3. Les migrations sont additives. Les deux adaptateurs implémentent `EthnobotanyRepository` et conservent le même modèle métier et le même protocole d’outbox.
+
+Chaque enquête et observation possède un UUID immuable, `createdAt`, `updatedAt`, une révision et `syncStatus`. Le code `ENQ-AAAA-XXXXXXXX` est lisible mais n’est pas une clé de synchronisation. Les photographies ont leur propre UUID et un SHA-256.
+
+## Migration des jalons 1/1.5
+
+La migration est additive :
+
+1. le store `survey-drafts` reste intact;
+2. chaque ancien brouillon produit une enquête UUID et une observation UUID;
+3. le code historique, le nom local, la localité, les dates et les notes sont conservés;
+4. une source de provenance signale l’import automatique;
+5. `migration-receipts` empêche un second import du même identifiant;
+6. les écritures liées sont réalisées dans une transaction.
+
+Sur Android, l’adaptateur lit les brouillons IndexedDB encore présents dans le WebView puis applique la même conversion dans SQLite. Aucune suppression n’est effectuée après import.
+
+## Médias et localisation
+
+Sur Android, `Directory.Data` contient les fichiers photo privés et SQLite leurs métadonnées. Sur navigateur, `botanical-photo-blobs` contient les octets et `botanical-photos` les métadonnées. Une suppression passe par `pending-deletion` afin qu’un échec fichier ne produise pas silencieusement une métadonnée active sans contenu.
+
+La localisation enregistre coordonnées, précision, altitude, horodatage, mode automatique/manuel et notes. Les coordonnées restent locales. Un futur export devra pouvoir réduire leur précision pour les ressources sensibles.
+
+## Protocole de synchronisation J3.2
+
+Chaque création, modification ou suppression synchronisable écrit la donnée locale et une opération stable dans une seule transaction. Les états sont `pending`, `syncing`, `synced`, `failed` et `conflict`. Une panne conserve l’opération avec un délai exponentiel plafonné et jitter; le redémarrage relit la même outbox. Les modifications successives encore en attente d’une même entité sont regroupées.
+
+`POST /api/v1/sync/push` accepte au plus 50 opérations. L’UUID d’opération est la clé d’idempotence : un rejeu retourne la réponse persistée sans répéter l’écriture. L’application métier, l’audit, le journal de changements et la réponse d’idempotence sont transactionnels. Une révision de base obsolète produit un conflit durable contenant les instantanés local et serveur; aucun dernier écrivain ne gagne silencieusement.
+
+`GET /api/v1/sync/pull` lit un journal à séquence monotone avec un curseur opaque persistant côté client. Les changements sont filtrés par propriétaire. Les suppressions sont des tombstones. Le client applique un changement distant seulement s’il n’existe aucune opération locale concurrente; sinon il conserve la version locale et crée un conflit à résoudre humainement.
+
+```mermaid
+flowchart LR
+  TX[Transaction locale] --> DATA[(Données + révision)]
+  TX --> OUTBOX[(Outbox persistante)]
+  OUTBOX --> API[API authentifiée et idempotente]
+  API --> PG[(PostgreSQL)]
+  API --> ACK[Accusé + révision serveur]
+  ACK --> DATA
+  API --> JOURNAL[Journal + curseur]
+  API --> CONFLICT[Conflit persistant]
+  CONFLICT --> REVIEW[Résolution humaine]
+```
+
+Les données historiques créées avant authentification n’obtiennent pas automatiquement de propriétaire et ne sont pas envoyées. Après connexion, seules les données de l’utilisateur actif sont visibles et synchronisées. Le JWT court n’est jamais écrit dans IndexedDB, SQLite ou `localStorage` : Android le conserve dans un stockage AES-GCM protégé par le Keystore, tandis que le navigateur utilise `sessionStorage`. La déconnexion ou l’expiration retire la session et l’identité active sans supprimer les données ni l’outbox; une reconnexion au même compte reprend ses opérations.
+
+L’inscription J4.0 exige le serveur. Elle crée un UUID utilisateur et un profil PostgreSQL minimal, mais ne déplace aucune donnée locale historique. Le profil scientifique et sa photo sont côté serveur et protégés par le JWT; ils ne font pas partie de l’outbox métier J3.2. Sur Android, un redémarrage restaure la session tant que le JWT n’est pas expiré; aucune authentification biométrique ou prolongation silencieuse n’est simulée.
+
+Le référentiel J4.1 utilise des paquets ciblés limités aux espèces validées et non sensibles. Le navigateur les conserve dans les stores IndexedDB `catalog-packages`/`catalog-species`; Android dans les tables SQLite/SQLCipher homonymes. Un paquet est remplacé transactionnellement par version et peut être recherché hors ligne. Aucune synchronisation automatique du catalogue mondial. Les propositions, décisions, accréditations et actifs dataset restent serveur car ils exigent une autorisation et un audit en ligne; ils ne modifient pas l’outbox J3.2.
+
+Le schéma scientifique ajoute de façon additive `species_synonyms`, `vernacular_names`, `botanical_descriptions`, `reference_images`, `scientific_sources`, `species_sources`, `documentary_assertions`, `assertion_sources`, `scientific_imports` et `scientific_import_items`. `observations.confirmed_species_id` n’est renseigné qu’après une décision d’identification humaine. La migration ne supprime ni ne réécrit les observations, enquêtes, médias, stores IndexedDB ou tables SQLite existants.
+
+L’extension J4.1 ajoute `taxon_external_identifiers`, `taxonomic_history`, `species_distributions`, `scientific_import_errors`, `catalog_packages` et `catalog_package_species`. Le job traite un nom à la fois, écrit `checkpoint.nextIndex`, puis peut reprendre sans répéter le lot grâce à son empreinte. Les médias restent hors du flux hors ligne sauf miniature explicitement incluse à l’avenir.
+
+J4.2 ajoute `scientific_enrichment_jobs` et `scientific_enrichment_results`. Le premier conserve sélection, fournisseurs, progression et checkpoint; le second conserve instantané versionné, proposition, sources, champs indisponibles et décision. Une acceptation est transactionnelle et refuse un instantané obsolète. Ces tables sont serveur uniquement et n’ajoutent aucune opération à l’outbox J3.2; IndexedDB, SQLite/SQLCipher, enquêtes, observations et médias ne sont pas migrés.
+
+Les photos et leurs chemins privés restent retirés des payloads J3.2.
+
+## Transfert des photographies J3.3
+
+Après acceptation de l’observation, le moteur enregistre les métadonnées par `POST /api/v1/observations/:observationId/photos`, puis envoie le contenu sur `PUT .../:photoId/content`. Le serveur ne confirme `uploaded` qu’après contrôle de la signature JPEG/PNG, de la taille et du SHA-256, écriture temporaire et renommage atomique. Un rejeu identique retourne le même média sans nouvelle ligne PostgreSQL.
+
+Les états locaux `pending`, `uploading`, `uploaded` et `error`, le nombre de tentatives et la prochaine date sont persistants. Un échec utilise un backoff exponentiel; l’action manuelle le rend immédiatement éligible. Les transferts sont séquentiels afin de borner la mémoire. `GET .../content` et `DELETE .../:photoId` exigent authentification et autorisation. Lors d’une suppression d’un média déjà envoyé, l’accusé serveur précède la suppression de l’original local; un échec conserve donc le fichier et la marque de reprise.
+
+## Risques restant ouverts
+
+- perte ou réinitialisation du secret local sans sauvegarde chiffrée;
+- quotas IndexedDB, espace disque insuffisant et arrêt pendant une copie média;
+- horloges clientes incorrectes;
+- politique de rétention et purge ultérieure des tombstones et conflits;
+- politique de sauvegarde et de rétention du répertoire média serveur;
+- test des futures migrations et scénarios extrêmes du chiffrement sur appareil.
