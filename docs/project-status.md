@@ -2,7 +2,7 @@
 
 ## Jalon courant
 
-Jalon 5 implémenté le 17 novembre 2026 : manifestations rapportées (J5), listes contrôlées pour usage, préparation, voie et dose (J5.1), export CSV et sauvegarde chiffrée (J5.2). Le jalon 4 est clos côté technique : la migration J4.2 est appliquée et le pilote réel de dix taxons a produit dix propositions, qui attendent la revue d’un scientifique habilité. Aucun modèle IA n’est déclaré disponible faute de dataset scientifique réel.
+Jalon 5 implémenté le 17 novembre 2026 et recetté sur téléphone le 19 novembre 2026 : manifestations rapportées (J5), listes contrôlées pour usage, préparation, voie et dose (J5.1), export CSV et sauvegarde chiffrée (J5.2). Le jalon 4 est clos côté technique : la migration J4.2 est appliquée et le pilote réel de dix taxons a produit dix propositions, qui attendent la revue d’un scientifique habilité. Aucun modèle IA n’est déclaré disponible faute de dataset scientifique réel.
 
 Le plafond pilote historique de 50–200 espèces est abandonné par l’ADR-0014. PostgreSQL dispose d’un modèle extensible, d’index de recherche, d’une pagination, de connecteurs indépendants, de jobs avec checkpoint/pause/reprise et de paquets Android sélectifs. La migration additive est appliquée. Le pilote réel de dix taxons a collecté dix candidats sur dix sans erreur et reste entièrement `pending`; aucun taxon n’a été publié automatiquement.
 
@@ -36,6 +36,7 @@ Le plafond pilote historique de 50–200 espèces est abandonné par l’ADR-001
 
 ## Vérifié
 
+- 19 novembre 2026 : recette Android J5 sur le SM-S9180 réussie (migration v4 → v5, manifestations synchronisées, CSV, sauvegarde/restauration). Corrections : connexion par e-mail, débordement du tableau de bord mobile, démarrage après rechargement de la WebView, titre du formulaire d’observation et heure locale des fichiers exportés. Frontend : lint et 45 tests réussis.
 - 17 novembre 2026 : backend 24 tests unitaires et 17 E2E, frontend 41 tests, lint, build de production et audits runtime (0 vulnérabilité) réussis. Les migrations J4.2 et J5 sont appliquées sur la base de travail après `pg_dump`, avec les données existantes intactes (3 enquêtes, 12 observations, 298 taxons).
 - Les modules racine portent les noms explicites `ethnovigil_frontend` et `ethnovigil_backend`; les commandes npm racine et le build Android utilisent ces chemins.
 - `npm run lint`, `npm test` et `npm run build` réussissent pour l’ensemble du dépôt.
@@ -82,7 +83,7 @@ Le plafond pilote historique de 50–200 espèces est abandonné par l’ADR-001
 
 - La modification finale d’observation après redémarrage, son incrément de révision et la consultation visuelle explicite des deux photos en plein écran restent à confirmer. L’intégrité des lignes, relations et fichiers photo est toutefois démontrée.
 - IndexedDB n’est pas chiffré applicativement ; il n’existe ni authentification locale ni révocation hors ligne. La sauvegarde chiffrée J5.2 exclut les octets photo et doit être déclenchée par l’utilisateur.
-- J5 n’a pas encore été validé sur le téléphone : saisie d’une manifestation, migration SQLCipher v4 → v5, écriture dans `Documents/EthnoVigil`, choix d’un fichier `.evbackup` et restauration. `design.md` n’a pas été modifié pour J5 : l’étape Manifestations et l’écran Export suivent ses règles (pastilles, ambre de pharmacovigilance), mais une mise à jour de la charte attend une autorisation explicite.
+- J5 a été validé sur le SM-S9180 le 19 novembre 2026 : migration SQLCipher v4 → v5 sans perte, saisie et synchronisation de deux manifestations, export CSV ouvert dans Excel, sauvegarde chiffrée et restauration additive (voir `testing.md`). Restent non vérifiés le sélecteur de fichiers natif pour `.evbackup` et la restauration sur un appareil vierge. `design.md` décrit les écrans J5, avec l’autorisation reçue le 19 novembre.
 - Les 5 alertes npm frontend restantes concernent l’outillage de développement (`undici` via Angular build et `uuid` via Capacitor CLI); les remédiations automatiques proposées sont incompatibles et n’ont pas été forcées.
 - Pas de service worker pour un démarrage web à froid hors ligne.
 - Logo officiel toujours absent; le monogramme temporaire reste utilisé.
@@ -95,7 +96,7 @@ Aucune reconnaissance IA, normalisation automatique de terme, inférence de caus
 
 ## Prochaine reprise
 
-1. Recette J5 sur le SM-S9180 : installer l’APK par mise à jour sans réinitialiser SQLCipher, vérifier la migration v5, saisir puis synchroniser une observation avec deux manifestations, exporter les CSV et ouvrir le fichier des manifestations dans Excel, créer puis restaurer une sauvegarde.
+1. Contrôle manuel restant de J5 : choisir un `.evbackup` avec le sélecteur de fichiers Android et le restaurer sur un appareil vierge ou réinstallé.
 2. Revue scientifique des 10 propositions J4.2 et des candidats J4.1 par un réviseur habilité.
 3. J6, soumis à approbation : statistiques descriptives (plante → manifestation, par système, préparation, voie, localité), puis normalisation assistée des termes et comparaison terrain/littérature, toujours sous validation humaine (cahier des charges § 9, 20 à 23).
 

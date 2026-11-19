@@ -176,6 +176,13 @@ Les statuts utilisent texte + couleur : disponible, configuration requise, manue
 
 L’administration conserve une seule page. Le bloc d’enrichissement y ajoute quatre compteurs compacts, une sélection pilote limitée à dix taxons, une prévisualisation distincte du lancement, des barres de progression et une file paginée. La comparaison présente l’ancienne valeur barrée, la proposition, les fournisseurs et les champs indisponibles avant les actions compactes Accepter/Rejeter. Sur mobile, les compteurs passent sur deux colonnes et les taxons sur une colonne; aucune action principale ne dépasse la largeur utile.
 
+## Phytovigilance et export — J5
+
+- **Étape « Manifestations rapportées »** : 6ᵉ étape du formulaire d’observation (7 étapes au total). Le bouton « Ajouter » et le liseré des cartes de manifestation utilisent l’Ambre Pharmacovigilance (§ 2.3). Une note en Fond Ambre Léger rappelle en permanence qu’une manifestation enregistrée n’établit ni causalité ni toxicité. Le terme rapporté reste un champ libre obligatoire, placé en tête de carte; le système/appareil est un classement manuel signalé comme tel.
+- **Listes contrôlées** : les choix uniques passent par `ion-select`; les choix multiples (préparation, voie, conséquences, produits concomitants) utilisent le composant partagé `app-choice-chips`, qui reprend les Chips Botaniques du § 5.4 (pilule, cible tactile de 44 px, coche, `aria-pressed`). Les valeurs « inconnu » ou « aucune » sont exclusives et désélectionnent les autres. La valeur « inconnu » est toujours proposée pour ne pas pousser l’enquêteur à compléter une information absente.
+- **Écran « Export et sauvegarde »** (`/data-export`, accessible depuis Synchronisation) : trois panneaux empilés : export CSV, sauvegarde chiffrée, restauration. Chaque panneau porte un sur-titre, un titre et une explication courte. Les options de confidentialité (coordonnées exclues, arrondies ou exactes; pseudonymes des répondants) sont visibles avant l’action. Un avertissement rappelle qu’un fichier exporté n’est plus chiffré. La restauration n’est qu’additive et l’annonce avant l’action. Ses résultats sont annoncés par `aria-live`.
+- **Accueil** : la tuile « Manifestations rapportées » rejoint les indicateurs en tonalité ambre. La colonne de la page est bornée (`minmax(0, 1fr)`) : le bandeau des plantes récentes défile dans sa carte sans jamais élargir l’écran.
+
 ---
 
 ## 7. Règles Spécifiques : Mode Hors-Ligne & Cache Local
