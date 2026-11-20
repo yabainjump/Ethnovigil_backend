@@ -101,13 +101,13 @@ Aucune reconnaissance IA, normalisation automatique de terme, inférence de caus
 - Ces deux ADR sont **proposés**, non acceptés. Aucun code n’a été modifié pour ces éléments.
 - **Arbitrages du 19 novembre 2026**, intégrés aux addenda et aux ADR :
   - Fiche terrain : les systèmes hépatique et digestif restent distincts. « Guérison sans séquelle » est distincte de « disparue » (épisode unique). L’âge réel est facultatif et l’étude se fait par tranche : nouveau-né, nourrisson, petit enfant, enfant, adolescent, puis par 5 ans. Les bornes sont proposées et restent à confirmer.
-  - In silico : tout utilisateur connecté peut lancer une analyse, avec des quotas. La démonstration porte sur 3 à 5 plantes bien connues. La couche IA passe par OpenRouter (modèle recommandé : Claude Opus 5.5), avec rétention nulle. L’hébergement du calcul reste à décider.
+  - In silico : tout utilisateur connecté peut lancer une analyse, avec des quotas. La démonstration porte sur 3 à 5 plantes bien connues. La couche IA passe par OpenRouter (modèle recommandé : Claude Opus 5.5), avec rétention nulle. Le 20 novembre 2026, l’hébergement du calcul a été fixé sur un VPS Hostinger (KVM 4 recommandé), à mettre en place au déploiement.
 
 ## Prochaine reprise
 
 1. Contrôle manuel restant de J5 : choisir un `.evbackup` avec le sélecteur de fichiers Android et le restaurer sur un appareil vierge ou réinstallé.
 2. Revue scientifique des 10 propositions J4.2 et des candidats J4.1 par un réviseur habilité. Elle est aussi requise pour le module in silico, qui ne rapproche que les observations à identification confirmée.
-3. Décisions à obtenir : approbation des ADR 0021 et 0022, et réponses aux points encore ouverts des deux addenda (bornes des tranches d’âge, localités, plantes citées, rôle validateur, noms des plantes de démonstration, hébergement du calcul).
+3. Décisions à obtenir : approbation des ADR 0021 et 0022, et réponses aux points encore ouverts des deux addenda (bornes des tranches d’âge, localités, plantes citées, rôle validateur, noms des plantes de démonstration, découpage J7 à J10).
 4. J5.3, après approbation de l’ADR-0021 : alignement de la saisie sur la fiche terrain (migration additive, SQLite v6, formulaire, CSV, recette sur téléphone).
 5. J6, soumis à approbation : statistiques descriptives (plante → manifestation, par système, préparation, voie, localité, profil de l’informateur et du patient), puis normalisation assistée des termes et comparaison terrain/littérature, toujours sous validation humaine (cahier des charges § 9, 20 à 23).
 6. J7 à J10, après approbation de l’ADR-0022 : moteur phytochimique (J7), prédiction toxicologique et rapports (J8), docking (J9), IA documentaire et fiche intégrée (J10).

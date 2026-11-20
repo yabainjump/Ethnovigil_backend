@@ -46,6 +46,9 @@ Le cahier des charges du module in silico (v1.0, § 2.4.12) propose des pistes :
 - Il faut un troisième composant : dépôt `ethnovigil_science` ou dossier du backend. C’est à trancher, en cohérence avec l’ADR-0018.
 - Les migrations PostgreSQL sont additives. Les tables in silico ne touchent ni les enquêtes ni le protocole de synchronisation.
 - Les nouveaux écrans demanderont une mise à jour autorisée de `design.md`.
-- Le docking exige une machine de calcul dimensionnée. Son coût et son hébergement doivent être déclarés (§ 2.4.17). OpenRouter ne couvre pas ce besoin. Proposition pour la thèse : le worker tourne sur le même serveur que l’API, avec une seule analyse lourde à la fois. Il pourra être déplacé sur une autre machine sans changer l’API.
+- Le docking exige une machine de calcul dimensionnée. Son coût et son hébergement doivent être déclarés (§ 2.4.17). OpenRouter ne couvre pas ce besoin. Décision du 20 novembre 2026 : le worker sera hébergé sur un **VPS Hostinger** sous Linux, avec 4 vCPU et 16 Go recommandés (KVM 4), mis en place au déploiement.
+  - Le worker est limité à 2 ou 3 cœurs et à une seule analyse lourde à la fois.
+  - S’il partage la machine avec l’API, il pourra être déplacé ailleurs sans changer l’API.
+  - Les offres d’hébergement web et Cloud de Hostinger sont écartées : elles n’ont pas PostgreSQL et ne permettent ni processus permanent ni requête de plus de 120 secondes.
 - La consommation OpenRouter est facturée au nombre de jetons. Elle est plafonnée par le crédit du compte et par les quotas par utilisateur.
 - Tests : chaque moteur est testé hors réseau sur des fixtures d’entrée et de sortie réelles et identifiées. La recette du § 2.4.18 s’exécute sur au moins une plante réelle et plusieurs molécules, sans aucune valeur fictive présentée comme calculée.

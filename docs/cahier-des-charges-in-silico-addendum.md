@@ -55,11 +55,12 @@ Les fonctions de la phase 3 (données de chromatographie, HPLC, LC-MS/MS, GC-MS,
 
 1. **Lancement des analyses** : ouvert à **tout utilisateur connecté**, enquêteurs compris. Des quotas par utilisateur et l’audit du lanceur encadrent ce choix (ADR-0022).
 2. **Démonstration** (§ 2.4.18) : recette sur **3 à 5 plantes bien connues** de l’équipe de recherche.
-3. **Couche IA** : via **OpenRouter**. Le modèle recommandé est Claude Opus 5.5. La règle d’envoi est inchangée : uniquement des données scientifiques publiques, avec rétention nulle imposée (ADR-0022). OpenRouter ne fournit que des modèles de langage. Il ne remplace pas le calcul de toxicologie et de docking.
+3. **Hébergement du calcul** (décision du 20 novembre 2026) : un **VPS Hostinger**, à mettre en place au moment du déploiement. Les offres d’hébergement web et Cloud ne conviennent pas : pas de PostgreSQL, pas de processus permanent, requêtes limitées à 120 secondes.
+4. **Couche IA** : via **OpenRouter**. Le modèle recommandé est Claude Opus 5.5. La règle d’envoi est inchangée : uniquement des données scientifiques publiques, avec rétention nulle imposée (ADR-0022). OpenRouter ne fournit que des modèles de langage. Il ne remplace pas le calcul de toxicologie et de docking.
 
 ## Points encore ouverts
 
 1. Validation du découpage J7 à J10, et intégration ou non du docking dès la phase 1.
 2. Rôle autorisé à **valider** (molécules, cibles, rapports). Proposition : `reviewer` et `admin`, comme pour les identifications.
 3. Noms des 3 à 5 plantes de démonstration. Chacune doit exister dans le catalogue avec une identité validée.
-4. Hébergement du calcul (RDKit, prédictions, docking). Proposition : le même serveur que l’API pour la thèse, avec une analyse lourde à la fois. Le budget OpenRouter et les coûts récurrents sont à déclarer (§ 2.4.17).
+4. Taille du VPS (KVM 4 recommandé : 4 vCPU, 16 Go) et déclaration des coûts récurrents, VPS et OpenRouter (§ 2.4.17).
