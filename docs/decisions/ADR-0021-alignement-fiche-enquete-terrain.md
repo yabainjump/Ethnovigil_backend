@@ -2,13 +2,13 @@
 
 ## Statut
 
-Proposé le 19 novembre 2026. En attente d’approbation. Les arbitrages de l’équipe de recherche du 19 novembre 2026 sont intégrés (systèmes distincts, évolution, tranches d’âge). Trois points restent ouverts dans `cahier-des-charges-fiche-terrain-addendum.md`. Rien n’est implémenté.
+Accepté le 20 novembre 2026 (proposé le 19 novembre 2026). Il intègre les arbitrages de l’équipe de recherche, détaillés dans `cahier-des-charges-fiche-terrain-addendum.md`. L’implémentation correspond au jalon J5.3.
 
 ## Contexte
 
 L’équipe de recherche a transmis la fiche papier « Fiche d’enquête ethnobotanique et de phytovigilance » (version du 10 novembre 2026). Le modèle J5/J5.1 (ADR-0019) en couvre une partie, mais il ne représente ni le profil de l’informateur, ni le lieu et la période de récolte, ni les mélanges, ni la dose au moment de l’effet, ni le profil du patient. Il ne permet pas non plus un choix multiple de systèmes touchés. Sans ces champs, la saisie numérique ne peut pas remplacer la fiche, et les statistiques J6 ne peuvent pas croiser profil, mélange, dose et gravité.
 
-## Décision proposée
+## Décision
 
 **Unité de saisie.** Une fiche correspond à une observation (un entretien, une plante) dans une enquête (la mission de terrain). Il n’y a pas de nouvelle entité synchronisée : les champs s’ajoutent aux enfants existants de l’agrégat observation, qui garde le protocole de synchronisation J3.2.
 

@@ -2,13 +2,13 @@
 
 ## Statut
 
-Proposé le 19 novembre 2026. En attente d’approbation. Il ne remplace aucune décision acceptée. S’il est accepté, il complète les ADR 0001, 0006, 0008, 0011 et 0018.
+Accepté le 20 novembre 2026 (proposé le 19 novembre 2026). Il ne remplace aucune décision acceptée. Il complète les ADR 0001, 0006, 0008, 0011 et 0018. L’implémentation correspond aux jalons J7 à J10.
 
 ## Contexte
 
 Le cahier des charges du module in silico (v1.0, § 2.4.12) propose des pistes : React ou Next.js, Python/FastAPI, Celery et Redis, stockage S3, Docker, PostGIS. Il autorise explicitement le développeur à proposer une architecture adaptée. EthnoVigil a déjà une pile acceptée et en service : Angular/Ionic, NestJS/Fastify, PostgreSQL natif sans conteneur, JWT, rôles, audit et jobs PostgreSQL avec checkpoint. Les outils scientifiques visés, en revanche, sont surtout disponibles en Python ou en exécutables natifs : RDKit, AutoDock Vina, adaptateurs de prédiction.
 
-## Décision proposée
+## Décision
 
 1. **Interface et API inchangées.** Les écrans in silico sont ajoutés au frontend Angular/Ionic existant, en rubrique « Analyse in silico » de la fiche plante. NestJS reste **la seule API publique** : authentification, rôles, propriété, validation des entrées, audit et lecture des résultats. Aucune réécriture en React ou FastAPI.
 2. **Moteur scientifique séparé, en Python.** Un service worker (`ethnovigil_science`) contient trois moteurs indépendants : phytochimique, toxicologique et modélisation moléculaire. Il n’expose **aucun port public** et ne reçoit aucune requête du navigateur ou du téléphone. Il est exécuté nativement dans un environnement Python isolé, en cohérence avec l’ADR-0008. Le conteneur reste une option de déploiement, à décider.
@@ -23,7 +23,7 @@ Le cahier des charges du module in silico (v1.0, § 2.4.12) propose des pistes :
    - `insilico_reports` et décisions de validation, auditées par UUID d’acteur.
 6. **Reproductibilité.** Chaque calcul conserve les empreintes SHA-256 de ses entrées, la version exacte de l’outil, les paramètres complets et la graine aléatoire éventuelle. Les fichiers produits (SDF, PDBQT, poses, rapports) vont dans un stockage privé hors racine web, comme les médias (ADR-0009), derrière une abstraction qui pourra viser un stockage compatible S3.
 7. **Rapports.** Ils sont générés côté serveur, en PDF, CSV et Excel, avec trois sections visuellement distinctes : documentaire, prédictif, expérimental. Les conventions CSV de J5.2 sont réutilisées.
-8. **Accès et hors ligne.** Décision du 19 novembre 2026 : **tout utilisateur connecté peut lancer une analyse**, y compris un enquêteur. Les validations (molécules, cibles, paramètres, interprétation, rapports) restent réservées aux rôles `reviewer` et `admin`, sous réserve de confirmation. Parce que le calcul et l’IA ont un coût, chaque utilisateur a un quota d’analyses simultanées et quotidiennes, réglable par l’administrateur, et toute analyse est rattachée à son lanceur dans l’audit. Le module est en ligne uniquement. Aucune donnée in silico n’est synchronisée vers SQLCipher ou IndexedDB. La collecte de terrain hors ligne n’est pas affectée.
+8. **Accès et hors ligne.** Décision du 19 novembre 2026 : **tout utilisateur connecté peut lancer une analyse**, y compris un enquêteur. Les validations (molécules, cibles, paramètres, interprétation, rapports) sont réservées aux rôles `reviewer` et `admin`. Parce que le calcul et l’IA ont un coût, chaque utilisateur a un quota d’analyses simultanées et quotidiennes, réglable par l’administrateur, et toute analyse est rattachée à son lanceur dans l’audit. Le module est en ligne uniquement. Aucune donnée in silico n’est synchronisée vers SQLCipher ou IndexedDB. La collecte de terrain hors ligne n’est pas affectée.
 9. **Sources externes et confidentialité.** Les moteurs n’envoient à des services tiers que des données publiques : nom scientifique, identifiants et structures chimiques. Aucune donnée d’enquête, verbatim ou donnée personnelle ne sort. Chaque source ou outil est activé seulement après vérification de ses conditions d’accès, de sa licence et de ses limites (`external-data-sources.md`). Un outil sans accès automatisable autorisé reste manuel, comme POWO et APD.
 10. **IA.** Le fournisseur retenu le 19 novembre 2026 est **OpenRouter**, passerelle qui donne accès à plusieurs modèles de langage par une seule API. Le modèle recommandé est Claude Opus 5.5 (`anthropic/claude-opus-5.5`).
     - OpenRouter sert **uniquement** au module 4 : recherche documentaire, extraction, résumés, comparaison et aide à la rédaction. Il ne remplace ni les moteurs phytochimique, toxicologique et de docking, ni leur hébergement. Un modèle de langage ne calcule ni prédiction toxicologique ni score de docking, et toute valeur de ce type venant de lui est rejetée.

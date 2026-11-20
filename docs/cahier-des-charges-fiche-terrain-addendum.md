@@ -1,6 +1,6 @@
 # Addendum au cahier des charges — Fiche d’enquête terrain (J5.3)
 
-Reçu le 19 novembre 2026 : « Fiche d’enquête ethnobotanique et de phytovigilance », version du 10 novembre 2026. Cet addendum complète `Cahier_des_charges_fonctionnel.docx`, qui n’est pas modifié. Il compare chaque champ de la fiche papier au modèle livré en J5/J5.1 (ADR-0019) et propose les évolutions nécessaires. La décision de modélisation proposée est l’ADR-0021. Rien de ce qui suit n’est implémenté avant son approbation.
+Reçu le 19 novembre 2026 : « Fiche d’enquête ethnobotanique et de phytovigilance », version du 10 novembre 2026. Cet addendum complète `Cahier_des_charges_fonctionnel.docx`, qui n’est pas modifié. Il compare chaque champ de la fiche papier au modèle livré en J5/J5.1 (ADR-0019) et propose les évolutions nécessaires. La décision de modélisation est l’ADR-0021, acceptée le 20 novembre 2026. Son implémentation correspond au jalon J5.3.
 
 ## Principes repris de la fiche
 
@@ -71,7 +71,7 @@ Décision du 19 novembre 2026 : l’âge réel peut être saisi, mais **l’étu
 - Pour le patient, l’âge réel s’exprime en jours, en mois ou en années, car les premières tranches se comptent en jours et en mois.
 - Les statistiques et les exports partagés utilisent la tranche. L’âge réel n’est exporté que sur choix explicite (ADR-0021).
 
-| Tranche | Bornes proposées, **à confirmer** |
+| Tranche | Bornes retenues le 20 novembre 2026 |
 |---|---|
 | Nouveau-né | 0 à 27 jours |
 | Nourrisson | 28 jours à 23 mois |
@@ -89,11 +89,13 @@ Les cinq premières bornes suivent la classification pédiatrique ICH E11, d’u
 3. **Adolescent** : ajouté, dans les tranches d’âge ci-dessus.
 4. **Âge** : âge réel facultatif, tranche d’âge pour l’étude.
 
-## Points encore ouverts
+## Points retenus par défaut le 20 novembre 2026
 
-1. **Bornes des tranches** : confirmer ou corriger le tableau ci-dessus, en particulier la première tranche adulte (18–24 ans).
-2. **Liste des localités** : les quatre localités de la fiche sont-elles fixes pour la thèse, ou faut-il une liste modifiable par l’administrateur ?
-3. **Questions de connaissance** (femme enceinte, enfant) : faut-il aussi noter les noms des plantes citées par l’informateur ?
+Ces choix ont été approuvés avec l’ADR-0021. Ils restent modifiables avant l’implémentation de J5.3.
+
+1. **Bornes des tranches** : celles du tableau ci-dessus.
+2. **Localités** : les quatre localités de la fiche (Bangangté, Bazou, Banekane, Banngoulap) sont proposées par défaut, dans une liste modifiable par l’administrateur, avec « Autre » et saisie libre.
+3. **Questions de connaissance** : si l’informateur répond « oui », les noms des plantes qu’il cite sont notés en texte borné, sans rapprochement automatique avec le catalogue.
 
 ## Hors périmètre
 

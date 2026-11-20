@@ -1,6 +1,6 @@
 # Addendum au cahier des charges — Module d’analyse in silico
 
-Reçu le 19 novembre 2026 : « Cahier des charges fonctionnel et technique — Module d’analyse in silico », version 1.0 (§ 2.4.1 à 2.4.19). Cet addendum résume les exigences, les relie à l’existant et propose un découpage en jalons. L’architecture proposée est décrite dans l’ADR-0022. Rien n’est implémenté avant approbation.
+Reçu le 19 novembre 2026 : « Cahier des charges fonctionnel et technique — Module d’analyse in silico », version 1.0 (§ 2.4.1 à 2.4.19). Cet addendum résume les exigences, les relie à l’existant et propose un découpage en jalons. L’architecture est décrite dans l’ADR-0022, acceptée le 20 novembre 2026. Son implémentation correspond aux jalons J7 à J10.
 
 ## Objectif
 
@@ -58,9 +58,14 @@ Les fonctions de la phase 3 (données de chromatographie, HPLC, LC-MS/MS, GC-MS,
 3. **Hébergement du calcul** (décision du 20 novembre 2026) : un **VPS Hostinger**, à mettre en place au moment du déploiement. Les offres d’hébergement web et Cloud ne conviennent pas : pas de PostgreSQL, pas de processus permanent, requêtes limitées à 120 secondes.
 4. **Couche IA** : via **OpenRouter**. Le modèle recommandé est Claude Opus 5.5. La règle d’envoi est inchangée : uniquement des données scientifiques publiques, avec rétention nulle imposée (ADR-0022). OpenRouter ne fournit que des modèles de langage. Il ne remplace pas le calcul de toxicologie et de docking.
 
-## Points encore ouverts
+## Points retenus par défaut le 20 novembre 2026
 
-1. Validation du découpage J7 à J10, et intégration ou non du docking dès la phase 1.
-2. Rôle autorisé à **valider** (molécules, cibles, rapports). Proposition : `reviewer` et `admin`, comme pour les identifications.
-3. Noms des 3 à 5 plantes de démonstration. Chacune doit exister dans le catalogue avec une identité validée.
-4. Taille du VPS (KVM 4 recommandé : 4 vCPU, 16 Go) et déclaration des coûts récurrents, VPS et OpenRouter (§ 2.4.17).
+Ces choix ont été approuvés avec l’ADR-0022.
+
+1. **Découpage** : J7 métabolites, J8 toxicologie et rapports, J9 docking, J10 IA documentaire et fiche intégrée. Le docking est intégré à la phase 1 s’il est faisable dans les délais de la thèse.
+2. **Validation** : réservée aux rôles `reviewer` et `admin`, comme pour les identifications.
+3. **Taille du VPS** : KVM 4 recommandé (4 vCPU, 16 Go). Les coûts récurrents, VPS et OpenRouter, sont à déclarer (§ 2.4.17).
+
+## Reste à fournir
+
+- **Noms des 3 à 5 plantes de démonstration**, avant J7. Chacune doit exister dans le catalogue avec une identité validée.
