@@ -94,10 +94,19 @@ Le plafond pilote historique de 50–200 espèces est abandonné par l’ADR-001
 
 Aucune reconnaissance IA, normalisation automatique de terme, inférence de causalité, publication de média, mise en production ou fusion automatique de conflit n’a été ajoutée.
 
+## Nouveaux éléments du besoin — 19 novembre 2026
+
+- **Fiche d’enquête ethnobotanique et de phytovigilance** (version du 10 novembre 2026). Elle couvre l’informateur, la plante et ses usages, l’effet indésirable et les facteurs de risque. Elle est comparée champ par champ au modèle J5 dans `cahier-des-charges-fiche-terrain-addendum.md`. Les écarts principaux sont : profil, sexe et âge de l’informateur ; lieu et période de récolte ; mélanges ; dose au moment de l’effet ; systèmes multiples ; délai catégorisé ; profil du patient. La modélisation proposée est l’ADR-0021.
+- **Cahier des charges du module d’analyse in silico** (v1.0) : métabolites, prédiction toxicologique, docking, IA documentaire, mise en relation avec le terrain et rapports, sous architecture hybride automatisation et validation humaine. Résumé et découpage dans `cahier-des-charges-in-silico-addendum.md`. L’architecture proposée (ADR-0022) conserve Angular/Ionic et NestJS, et ajoute un worker Python séparé.
+- Ces deux ADR sont **proposés**, non acceptés. Aucun code n’a été modifié pour ces éléments.
+
 ## Prochaine reprise
 
 1. Contrôle manuel restant de J5 : choisir un `.evbackup` avec le sélecteur de fichiers Android et le restaurer sur un appareil vierge ou réinstallé.
-2. Revue scientifique des 10 propositions J4.2 et des candidats J4.1 par un réviseur habilité.
-3. J6, soumis à approbation : statistiques descriptives (plante → manifestation, par système, préparation, voie, localité), puis normalisation assistée des termes et comparaison terrain/littérature, toujours sous validation humaine (cahier des charges § 9, 20 à 23).
+2. Revue scientifique des 10 propositions J4.2 et des candidats J4.1 par un réviseur habilité. Elle est aussi requise pour le module in silico, qui ne rapproche que les observations à identification confirmée.
+3. Décisions à obtenir : approbation des ADR 0021 et 0022, et réponses de l’équipe de recherche aux points à trancher des deux addenda.
+4. J5.3, après approbation de l’ADR-0021 : alignement de la saisie sur la fiche terrain (migration additive, SQLite v6, formulaire, CSV, recette sur téléphone).
+5. J6, soumis à approbation : statistiques descriptives (plante → manifestation, par système, préparation, voie, localité, profil de l’informateur et du patient), puis normalisation assistée des termes et comparaison terrain/littérature, toujours sous validation humaine (cahier des charges § 9, 20 à 23).
+6. J7 à J10, après approbation de l’ADR-0022 : moteur phytochimique (J7), prédiction toxicologique et rapports (J8), docking (J9), IA documentaire et fiche intégrée (J10).
 
 Publication : le code est publié en deux dépôts, `ethnovigil_frontend` et `ethnovigil_backend` (ADR-0018) ; la documentation vit dans le dépôt backend.

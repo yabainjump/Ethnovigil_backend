@@ -15,6 +15,23 @@
 | [Crossref](https://www.crossref.org/documentation/retrieve-metadata/rest-api/) | DOI, titre, auteurs, revue, année et URL officielle | public; `CROSSREF_MAILTO` recommandé | client identifié, cache et backoff; métadonnées seulement, aucun résumé recopié | public fonctionnel pour les recherches ciblées |
 | AJOL, herbiers, thèses, OMS | extension par adaptateur ou import manuel | variable | vérifier droits et accès avant activation | extension prévue, inactive |
 
+## Sources et outils envisagés pour le module in silico
+
+Liste issue du cahier des charges in silico (v1.0, § 2.4.3 à 2.4.5 et 2.4.12). **Aucun n’est intégré.** Les conditions d’accès, licences, quotas et droits d’automatisation ci-dessous sont des indications à reconfirmer sur la documentation officielle au moment de l’intégration (ADR-0022). Elles n’ont pas été vérifiées le 19 novembre 2026.
+
+| Source ou outil | Rôle prévu | Accès envisagé | Indication de licence, à reconfirmer | État EthnoVigil |
+|---|---|---|---|---|
+| LOTUS (via Wikidata) | Relations espèce–métabolite naturel et références | Export structuré ou requête documentée | Données annoncées CC0 | Envisagé, non intégré |
+| PubChem (PUG-REST) | Identifiants, formule, masse, structures | API publique avec limites de débit | Données publiques ; conditions propres à certains déposants | Envisagé, non intégré |
+| RCSB Protein Data Bank | Structures protéiques et métadonnées des cibles | API et téléchargement de fichiers | Archive annoncée CC0 | Envisagé, non intégré |
+| ProTox ou équivalent | Prédictions toxicologiques | Serveur web : accès automatisable à confirmer | Conditions d’usage à obtenir | Envisagé ; manuel tant que l’automatisation n’est pas autorisée |
+| SwissADME | Propriétés physicochimiques et pharmacocinétiques (pas de toxicité) | Serveur web : accès automatisable à confirmer | Conditions d’usage à obtenir | Envisagé ; manuel tant que l’automatisation n’est pas autorisée |
+| RDKit | Lecture, validation et préparation des structures | Bibliothèque Python dans le worker | Licence annoncée BSD | Envisagé, non intégré |
+| AutoDock Vina | Docking moléculaire | Bibliothèque ou exécutable dans le worker | Licence annoncée Apache 2.0 | Envisagé, non intégré ; compatibilité Windows à vérifier |
+| Mol* | Visualisation 3D dans l’interface | Composant web chargé à la demande | Licence annoncée MIT | Envisagé, non intégré |
+
+Règle commune : seules des données scientifiques publiques (nom scientifique, identifiants, structures) sont envoyées. Aucune donnée d’enquête, aucun verbatim et aucune donnée personnelle ne sort de la plateforme.
+
 ## Configuration
 
 Variables facultatives dans `.env`, jamais dans le frontend ni Git :

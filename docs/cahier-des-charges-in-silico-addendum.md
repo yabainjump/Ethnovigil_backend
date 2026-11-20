@@ -1,0 +1,60 @@
+# Addendum au cahier des charges — Module d’analyse in silico
+
+Reçu le 19 novembre 2026 : « Cahier des charges fonctionnel et technique — Module d’analyse in silico », version 1.0 (§ 2.4.1 à 2.4.19). Cet addendum résume les exigences, les relie à l’existant et propose un découpage en jalons. L’architecture proposée est décrite dans l’ADR-0022. Rien n’est implémenté avant approbation.
+
+## Objectif
+
+Relier, pour une plante enregistrée, les données de terrain (usages, manifestations rapportées) aux métabolites secondaires documentés, aux prédictions toxicologiques et, lorsque c’est justifié, au docking moléculaire. Ces informations sont présentées comme des **pistes d’investigation**, jamais comme des conclusions.
+
+## Exigences retenues
+
+| Module (§) | Exigence | Points d’attention |
+|---|---|---|
+| 1. Métabolites (2.4.3) | Recherche automatique des métabolites d’une plante (LOTUS, PubChem, littérature), fiche par composé (nom, famille chimique, formule, masse, CID, structures 2D/3D, partie végétale, origine, extrait, méthode, référence), sélection par le chercheur | Distinguer **rapporté**, **identifié expérimentalement** et **quantifié** ; provenance et niveau de preuve pour chaque relation plante–métabolite ; synonymes botaniques |
+| 2. Toxicologie (2.4.4) | Prédictions automatiques (toxicité aiguë, hépato-, néphro-, cytotoxicité, mutagénicité, génotoxicité, cancérogénicité) sur les molécules sélectionnées | Ne jamais inventer un score, une classe ou une confiance absents de la sortie du modèle. Afficher le modèle, sa version, la date et les limites. Une prédiction négative n’exclut pas un risque. SwissADME n’est pas un outil de toxicité |
+| 3. Docking (2.4.5) | Sélection de molécules et de cibles (RCSB PDB) justifiée par une hypothèse documentée, préparation reproductible, exécution (AutoDock Vina ou équivalent), résultats complets et visualisation 3D | Aucun choix définitif de cible sans validation humaine. Un score de docking ne prouve ni liaison, ni activité, ni toxicité. Les paramètres sont archivés |
+| 4. IA (2.4.6) | Aide documentaire, extraction, classification, résumés, comparaison terrain / in silico, hypothèses, synthèse par plante | L’IA ne calcule rien et n’invente ni publication, ni métabolite, ni score. Les références sont vérifiables, la validation humaine est obligatoire, aucune causalité n’est affirmée |
+| 5. Mise en relation (2.4.7) | Fiche intégrée par plante : ethnobotanique, phytovigilance, phytochimie, toxicologie, docking ; synthèse des concordances, discordances et données manquantes | Le module ne conclut jamais qu’un métabolite est responsable d’une manifestation |
+| Hybride (2.4.8) | Automatiser les opérations techniques ; validation humaine de l’identité botanique, des relations plante–métabolite, des molécules, des cibles, des paramètres, de l’interprétation et des rapports | Statuts d’analyse : en attente, en cours, en attente de validation, terminée, échouée, annulée. Il faut pouvoir relancer, comparer et télécharger |
+| Interface (2.4.9) | Rubrique « Analyse in silico » dans la fiche plante ; tableau de bord des compteurs ; tableaux, graphiques, fiches moléculaires, structures 2D/3D | Accessible à des chercheurs non bio-informaticiens |
+| Rapports (2.4.10) | Rapport par plante (12 rubriques), en PDF, Excel et CSV | Distinguer visuellement les données documentaires, les prédictions et les résultats expérimentaux |
+| Traçabilité (2.4.11) | Pour chaque analyse : plante, métabolite, source, structure, modèle et version, logiciel et version, paramètres, date, résultats, lanceur, validation | Les anciennes analyses restent consultables et explicables |
+| Sécurité (2.4.13) | Authentification, rôles, protection et sauvegarde, traçabilité, pseudonymisation des participants, éthique des savoirs traditionnels | Les données d’enquête ne quittent pas la plateforme vers des services tiers (voir ADR-0022) |
+| Non négociables (2.4.16) | Dix principes : aucun résultat fictif ou préenregistré présenté comme calculé, une source par molécule, modèle cité, paramètres de docking conservés, aucune toxicité déduite du docking seul, aucune causalité in silico, limites affichées, vérifiabilité, reproductibilité, séparation documentaire / prédictif / expérimental | Les mêmes principes s’appliquent déjà à EthnoVigil (ADR-0011) |
+| Recette (2.4.18) | Démonstration complète sur au moins une plante et plusieurs molécules réelles | Le jeu de démonstration est identifié comme tel (§ 2.4.17) |
+
+## Ancrage dans l’existant
+
+- **La « plante enregistrée » est un taxon du catalogue** (`botanical_species`, J4.1). Les synonymes et l’historique taxonomique y sont déjà gérés. Le module part donc d’une identité botanique validée, pas d’un nom saisi sur le terrain.
+- **Le lien avec le terrain passe par l’identification validée** : `observations.confirmed_species_id`, renseigné par une décision de réviseur (J4). Une observation seulement présumée n’alimente pas la fiche intégrée.
+- **Les jobs J4.1/J4.2** (checkpoint, reprise, erreurs bornées, propositions puis décisions motivées) sont le modèle à réutiliser pour les recherches et calculs longs.
+- **La validation humaine motivée** existe déjà pour les rôles `reviewer` et `admin`. Le module y ajoute la validation des molécules, des cibles et des rapports.
+- **ADR-0011 reste en vigueur** pour la reconnaissance d’images : aucun modèle n’est disponible. La couche IA documentaire du module 4 est un sujet distinct, qui fera l’objet de son propre ADR.
+
+## Prérequis
+
+1. J5.3 (ADR-0021) et J6 (statistiques descriptives) : la fiche intégrée a besoin des manifestations structurées par plante, système, délai et gravité.
+2. Revue scientifique des identifications : sans `confirmed_species_id`, aucune donnée de terrain ne peut être rapprochée.
+3. Vérification des conditions d’accès et des licences de chaque source et outil (`external-data-sources.md`), avant toute intégration automatisée.
+4. Choix d’hébergement du calcul : le docking demande beaucoup de CPU et ne tourne pas sur le téléphone.
+
+## Découpage proposé
+
+La phase 1 du cahier des charges (« version fonctionnelle pour la thèse ») est découpée pour livrer des résultats réels à chaque étape :
+
+| Jalon | Contenu | Correspondance |
+|---|---|---|
+| J7 | Moteur phytochimique : recherche LOTUS/PubChem, structures, familles chimiques, provenance et niveau de preuve, sélection et validation par le chercheur, archivage | Phase 1, points 1, 2, 4 et 5 |
+| J8 | Moteur toxicologique : prédictions sur les molécules validées, résultats tracés (modèle, version, paramètres), tableaux et graphiques, rapport PDF/CSV/Excel | Phase 1, points 3 et 6 |
+| J9 | Docking : cibles RCSB PDB, préparation reproductible, exécution, visualisation 3D | Phase 1 si faisable, sinon phase 2 |
+| J10 | Couche IA documentaire et synthèse assistée, sous validation humaine ; fiche intégrée complète | Module 4 et module 5, phase 2 |
+
+Les fonctions de la phase 3 (données de chromatographie, HPLC, LC-MS/MS, GC-MS, travail collaboratif) restent hors périmètre. L’architecture ne doit pas les empêcher.
+
+## Points à trancher
+
+1. Validation du découpage J7 à J10, et intégration ou non du docking dès la phase 1.
+2. Rôle autorisé à lancer et valider les analyses : `reviewer` existant, ou nouveau rôle `researcher`.
+3. Plante ou plantes de démonstration, avec l’équipe de recherche (§ 2.4.18).
+4. Fournisseur de la couche IA, et règle d’envoi de données : seules des données scientifiques publiques, jamais de contenu d’enquête sans décision explicite.
+5. Budget et hébergement du calcul (serveur universitaire, machine dédiée, cloud), et coûts récurrents à déclarer (§ 2.4.17).

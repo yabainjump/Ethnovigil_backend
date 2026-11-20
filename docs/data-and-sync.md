@@ -19,6 +19,15 @@ Une observation porte désormais `plantOrigins` et une liste ordonnée `adverseE
 
 L’écran **Plus → Export et sauvegarde** produit cinq CSV compatibles Excel, calculés hors ligne : coordonnées exclues par défaut, pseudonymes facultatifs, formules neutralisées. La sauvegarde `.evbackup` chiffre en AES-GCM, avec une clé dérivée par PBKDF2 (600 000 itérations), les fiches de l’identité courante sans les octets photo. La restauration est additive et passe par le dépôt local, donc par l’outbox. Voir l’ADR-0020.
 
+## Évolutions proposées (non implémentées)
+
+- **J5.3, fiche terrain (ADR-0021, proposé)** : les nouveaux champs se placent dans l’observation (numéro de fiche, lieu et période de récolte), la source (profil, sexe et âge de l’informateur, questions de connaissance), l’usage (mélanges, nouvelles préparations et voies) et la manifestation (systèmes multiples, délai catégorisé, dose au moment de l’effet, nombre de prises, durée du traitement, profil du patient, évolutions séquelles et décès).
+  - Migration additive : PostgreSQL, SQLite v6, IndexedDB imbriqué.
+  - Aucune nouvelle entité synchronisée.
+  - Même règle de compatibilité que J5 : une clé absente d’un client antérieur ne supprime rien. `bodySystem` reste maintenu pour les clients J5.
+  - Les champs démographiques sont exclus par défaut des exports partagés.
+- **Module in silico (ADR-0022, proposé)** : données exclusivement serveur (métabolites, preuves, analyses, prédictions, docking, rapports), reliées aux taxons du catalogue. Rien n’est synchronisé vers SQLCipher ou IndexedDB : le protocole J3.2 et les données d’enquête restent inchangés.
+
 ## Migration des jalons 1/1.5
 
 La migration est additive :

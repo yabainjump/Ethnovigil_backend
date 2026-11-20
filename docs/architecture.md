@@ -6,8 +6,8 @@
 flowchart LR
   UI[Ionic / Angular] --> STORE[SurveyStoreService]
   STORE --> PORT[EthnobotanyRepository]
-  PORT -->|navigateur| IDB[(IndexedDB v4 + outbox)]
-  PORT -->|Android| SQL[(SQLite / SQLCipher v3 + outbox)]
+  PORT -->|navigateur| IDB[(IndexedDB v5 + outbox)]
+  PORT -->|Android| SQL[(SQLite / SQLCipher v5 + outbox)]
   UI --> CAMERA[Camera / Filesystem privé]
   UI --> GPS[Geolocation]
   UI --> SYNC[Moteur push/pull]
@@ -43,7 +43,7 @@ La projection réseau retire les clés étrangères locales redondantes des obje
 
 - Une `Survey` possède un UUID immuable, un code lisible, des données territoriales, un statut, une révision et un état de synchronisation.
 - Une enquête contient plusieurs `BotanicalObservation`. Une observation contient plusieurs usages, sources et photographies, ainsi qu’au plus une localisation.
-- Les routes distinguent création, consultation et modification. Le formulaire botanique comporte six sections adaptées au mobile : identification, description, usages, photos, GPS, sources et notes.
+- Les routes distinguent création, consultation et modification. Depuis J5, le formulaire botanique comporte sept étapes adaptées au mobile : identification, description, usages, manifestations, photos, localisation, sources et notes.
 - `SurveyStoreService` orchestre les signaux Angular et le port de persistance. Les adaptateurs n’exposent aucun type de stockage à l’interface.
 - Les statistiques du tableau de bord proviennent uniquement des données locales. Une plante distincte n’est comptée que si son identification est marquée `confirmed` et possède un nom scientifique.
 - Le tableau de bord agrège le profil actif, l’état réseau/API, le résumé de synchronisation, les enquêtes et observations locales ainsi que le cache botanique. Les cartes de plantes utilisent les photographies privées déjà stockées sur l’appareil et révoquent leurs URL temporaires; aucun indicateur, alerte ou résultat d’IA fictif n’est affiché.
@@ -51,7 +51,7 @@ La projection réseau retire les clés étrangères locales redondantes des obje
 
 ## Persistance
 
-IndexedDB `ethnovigil-local` est en version 4 sans supprimer `survey-drafts`. Il ajoute `sync-outbox`, `sync-state`, `sync-conflicts` et les états de transfert média aux stores métier existants. SQLite/SQLCipher est en version 3 avec les mêmes responsabilités et des colonnes additives de révision serveur, propriétaire, tombstone et reprise photo.
+IndexedDB `ethnovigil-local` est en version 5 sans supprimer `survey-drafts`. Il ajoute `sync-outbox`, `sync-state`, `sync-conflicts` et les états de transfert média aux stores métier existants ; les manifestations J5 sont imbriquées dans la ligne d’observation. SQLite/SQLCipher est en version 5 avec les mêmes responsabilités, des colonnes additives de révision serveur, propriétaire, tombstone et reprise photo, le cache botanique (v4) et la table `adverse_events` (v5). L’ouverture réconcilie la connexion native avec le contexte JavaScript, ce qui permet un redémarrage propre après rechargement de la WebView.
 
 Android utilise la base `ethnovigil` et les migrations de `sqlite-migrations.ts`. Les contraintes SQL imposent clés primaires, unicité des codes, plages GPS, statuts et clés étrangères. Les écritures d’un agrégat et la migration historique sont transactionnelles.
 
@@ -80,4 +80,26 @@ Sur Android, SQLCipher utilise un secret aléatoire conservé par le plugin, les
 - Aucun stockage public, octet photo en PostgreSQL ou reconnaissance IA. Les données métier utilisent J3.2; les médias suivent le protocole séparé J3.3.
 - Aucun service worker : le démarrage web à froid hors ligne n’est pas garanti.
 - La recette Android réelle du jalon 2 est clôturée avec les réserves manuelles consignées dans `testing.md`.
-- Android conserve le JWT court dans un stockage AES-GCM adossé au Keystore; le navigateur le limite à `sessionStorage`. Une reconnexion reste requise après expiration, faute de jeton de renouvellement révocable. Il n’existe pas encore d’export chiffré, restauration ou révocation hors ligne.
+- Android conserve le JWT court dans un stockage AES-GCM adossé au Keystore; le navigateur le limite à `sessionStorage`. Une reconnexion reste requise après expiration, faute de jeton de renouvellement révocable. La sauvegarde chiffrée et la restauration additive existent depuis J5.2 (ADR-0020) ; il n’existe pas de révocation hors ligne.
+
+## Évolutions proposées (non implémentées)
+
+Deux documents reçus le 19 novembre 2026 complètent le besoin. Les décisions correspondantes sont **proposées** et attendent approbation.
+
+### Saisie alignée sur la fiche terrain — J5.3
+
+La fiche papier « ethnobotanique et phytovigilance » ajoute le profil de l’informateur, le lieu et la période de récolte, les mélanges, la dose au moment de l’effet, des systèmes touchés multiples, le délai catégorisé et le profil du patient. L’ADR-0021 propose de les ajouter aux enfants existants de l’agrégat observation (observation, source, usage, manifestation), sans nouvelle entité synchronisée. Le stockage est additif sur les trois bases (SQLite v6), avec la même compatibilité que l’ADR-0019 et une protection renforcée des données démographiques et de santé. La correspondance champ par champ est dans `cahier-des-charges-fiche-terrain-addendum.md`.
+
+### Module d’analyse in silico — J7 à J10
+
+```mermaid
+flowchart LR
+  UI[Ionic / Angular<br/>rubrique « Analyse in silico »] -->|JWT| API[NestJS /api/v1<br/>auth, rôles, audit]
+  API --> PG[(PostgreSQL<br/>catalogue + tables in silico + jobs)]
+  W[Worker Python ethnovigil_science<br/>phytochimie · toxicologie · docking] -->|prend les jobs, écrit résultats| PG
+  W --> FS[(Stockage privé<br/>structures, poses, rapports)]
+  W -->|données publiques uniquement| EXT[LOTUS · PubChem · RCSB PDB · outils de prédiction]
+  APP[Collecte terrain hors ligne] -. inchangée .-> API
+```
+
+L’ADR-0022 propose de garder l’interface Angular/Ionic et NestJS comme seule API publique, et d’ajouter un worker Python sans port public pour RDKit, AutoDock Vina et les adaptateurs de prédiction. Les tâches longues passent par des jobs PostgreSQL, sur le modèle J4.1/J4.2, sans Redis ni Celery en phase 1. La plante analysée est un taxon validé du catalogue. Les données de terrain n’y sont rapprochées que par une identification confirmée (`confirmed_species_id`). Chaque résultat conserve sa source, son niveau de preuve, l’outil, la version, les paramètres et la validation humaine. Aucun score n’est inventé et aucune causalité n’est conclue. Le module est en ligne uniquement et ne modifie pas la synchronisation des enquêtes. Les exigences sont résumées dans `cahier-des-charges-in-silico-addendum.md`.
