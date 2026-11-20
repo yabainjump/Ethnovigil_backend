@@ -29,6 +29,7 @@ Liste issue du cahier des charges in silico (v1.0, § 2.4.3 à 2.4.5 et 2.4.12).
 | RDKit | Lecture, validation et préparation des structures | Bibliothèque Python dans le worker | Licence annoncée BSD | Envisagé, non intégré |
 | AutoDock Vina | Docking moléculaire | Bibliothèque ou exécutable dans le worker | Licence annoncée Apache 2.0 | Envisagé, non intégré ; compatibilité Windows à vérifier |
 | Mol* | Visualisation 3D dans l’interface | Composant web chargé à la demande | Licence annoncée MIT | Envisagé, non intégré |
+| [OpenRouter](https://openrouter.ai/docs/guides/privacy/zdr) | Couche IA documentaire (module 4) uniquement, modèle recommandé `anthropic/claude-opus-5.5` | API depuis le backend, clé `OPENROUTER_API_KEY` | Payant au jeton. Imposer la rétention nulle (ZDR), au niveau du compte et de chaque requête, et laisser la journalisation des prompts désactivée. Vérifié le 19 novembre 2026 : la ZDR ne couvre que l’inférence chez le fournisseur, pas les outils ni les plugins | Retenu le 19 novembre 2026, non intégré (J10) |
 
 Règle commune : seules des données scientifiques publiques (nom scientifique, identifiants, structures) sont envoyées. Aucune donnée d’enquête, aucun verbatim et aucune donnée personnelle ne sort de la plateforme.
 

@@ -23,9 +23,16 @@ Le cahier des charges du module in silico (v1.0, § 2.4.12) propose des pistes :
    - `insilico_reports` et décisions de validation, auditées par UUID d’acteur.
 6. **Reproductibilité.** Chaque calcul conserve les empreintes SHA-256 de ses entrées, la version exacte de l’outil, les paramètres complets et la graine aléatoire éventuelle. Les fichiers produits (SDF, PDBQT, poses, rapports) vont dans un stockage privé hors racine web, comme les médias (ADR-0009), derrière une abstraction qui pourra viser un stockage compatible S3.
 7. **Rapports.** Ils sont générés côté serveur, en PDF, CSV et Excel, avec trois sections visuellement distinctes : documentaire, prédictif, expérimental. Les conventions CSV de J5.2 sont réutilisées.
-8. **Hors ligne.** Le module est en ligne uniquement et réservé aux rôles scientifiques. Aucune donnée in silico n’est synchronisée vers SQLCipher ou IndexedDB. La collecte de terrain hors ligne n’est pas affectée.
+8. **Accès et hors ligne.** Décision du 19 novembre 2026 : **tout utilisateur connecté peut lancer une analyse**, y compris un enquêteur. Les validations (molécules, cibles, paramètres, interprétation, rapports) restent réservées aux rôles `reviewer` et `admin`, sous réserve de confirmation. Parce que le calcul et l’IA ont un coût, chaque utilisateur a un quota d’analyses simultanées et quotidiennes, réglable par l’administrateur, et toute analyse est rattachée à son lanceur dans l’audit. Le module est en ligne uniquement. Aucune donnée in silico n’est synchronisée vers SQLCipher ou IndexedDB. La collecte de terrain hors ligne n’est pas affectée.
 9. **Sources externes et confidentialité.** Les moteurs n’envoient à des services tiers que des données publiques : nom scientifique, identifiants et structures chimiques. Aucune donnée d’enquête, verbatim ou donnée personnelle ne sort. Chaque source ou outil est activé seulement après vérification de ses conditions d’accès, de sa licence et de ses limites (`external-data-sources.md`). Un outil sans accès automatisable autorisé reste manuel, comme POWO et APD.
-10. **IA.** La couche IA documentaire (module 4) fera l’objet d’un ADR dédié : fournisseur, données envoyées, citations vérifiables, validation humaine. Tant qu’il n’est pas accepté, aucune synthèse IA n’est produite, et l’interface l’indique, comme pour l’ADR-0011.
+10. **IA.** Le fournisseur retenu le 19 novembre 2026 est **OpenRouter**, passerelle qui donne accès à plusieurs modèles de langage par une seule API. Le modèle recommandé est Claude Opus 5.5 (`anthropic/claude-opus-5.5`).
+    - OpenRouter sert **uniquement** au module 4 : recherche documentaire, extraction, résumés, comparaison et aide à la rédaction. Il ne remplace ni les moteurs phytochimique, toxicologique et de docking, ni leur hébergement. Un modèle de langage ne calcule ni prédiction toxicologique ni score de docking, et toute valeur de ce type venant de lui est rejetée.
+    - L’appel part du backend seulement. La clé `OPENROUTER_API_KEY` reste dans l’environnement du serveur, jamais dans le frontend ni dans Git.
+    - Le compte impose le routage vers des fournisseurs à **rétention nulle** (ZDR), et la journalisation des prompts reste désactivée.
+    - Seules des données scientifiques publiques sont envoyées, jamais un verbatim, une donnée d’enquête ou une donnée personnelle.
+    - Chaque réponse est archivée avec le modèle exact, la date, le prompt et les références citées. Une référence est vérifiée dans PubMed, Europe PMC ou Crossref avant affichage, et la validation humaine reste obligatoire.
+
+    Un ADR dédié, rédigé à J10, fixera les prompts, le format de sortie, les coûts et la procédure de changement de modèle. D’ici là, aucune synthèse IA n’est produite, et l’interface l’indique, comme pour l’ADR-0011.
 
 ## Alternatives écartées
 
@@ -39,5 +46,6 @@ Le cahier des charges du module in silico (v1.0, § 2.4.12) propose des pistes :
 - Il faut un troisième composant : dépôt `ethnovigil_science` ou dossier du backend. C’est à trancher, en cohérence avec l’ADR-0018.
 - Les migrations PostgreSQL sont additives. Les tables in silico ne touchent ni les enquêtes ni le protocole de synchronisation.
 - Les nouveaux écrans demanderont une mise à jour autorisée de `design.md`.
-- Le docking exige une machine de calcul dimensionnée. Son coût et son hébergement doivent être déclarés (§ 2.4.17).
+- Le docking exige une machine de calcul dimensionnée. Son coût et son hébergement doivent être déclarés (§ 2.4.17). OpenRouter ne couvre pas ce besoin. Proposition pour la thèse : le worker tourne sur le même serveur que l’API, avec une seule analyse lourde à la fois. Il pourra être déplacé sur une autre machine sans changer l’API.
+- La consommation OpenRouter est facturée au nombre de jetons. Elle est plafonnée par le crédit du compte et par les quotas par utilisateur.
 - Tests : chaque moteur est testé hors réseau sur des fixtures d’entrée et de sortie réelles et identifiées. La recette du § 2.4.18 s’exécute sur au moins une plante réelle et plusieurs molécules, sans aucune valeur fictive présentée comme calculée.

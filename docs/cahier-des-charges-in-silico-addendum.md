@@ -36,7 +36,7 @@ Relier, pour une plante enregistrée, les données de terrain (usages, manifesta
 1. J5.3 (ADR-0021) et J6 (statistiques descriptives) : la fiche intégrée a besoin des manifestations structurées par plante, système, délai et gravité.
 2. Revue scientifique des identifications : sans `confirmed_species_id`, aucune donnée de terrain ne peut être rapprochée.
 3. Vérification des conditions d’accès et des licences de chaque source et outil (`external-data-sources.md`), avant toute intégration automatisée.
-4. Choix d’hébergement du calcul : le docking demande beaucoup de CPU et ne tourne pas sur le téléphone.
+4. Choix d’hébergement du calcul : le docking demande beaucoup de CPU et ne tourne pas sur le téléphone. OpenRouter, retenu pour l’IA, ne l’exécute pas.
 
 ## Découpage proposé
 
@@ -51,10 +51,15 @@ La phase 1 du cahier des charges (« version fonctionnelle pour la thèse ») es
 
 Les fonctions de la phase 3 (données de chromatographie, HPLC, LC-MS/MS, GC-MS, travail collaboratif) restent hors périmètre. L’architecture ne doit pas les empêcher.
 
-## Points à trancher
+## Points tranchés le 19 novembre 2026
+
+1. **Lancement des analyses** : ouvert à **tout utilisateur connecté**, enquêteurs compris. Des quotas par utilisateur et l’audit du lanceur encadrent ce choix (ADR-0022).
+2. **Démonstration** (§ 2.4.18) : recette sur **3 à 5 plantes bien connues** de l’équipe de recherche.
+3. **Couche IA** : via **OpenRouter**. Le modèle recommandé est Claude Opus 5.5. La règle d’envoi est inchangée : uniquement des données scientifiques publiques, avec rétention nulle imposée (ADR-0022). OpenRouter ne fournit que des modèles de langage. Il ne remplace pas le calcul de toxicologie et de docking.
+
+## Points encore ouverts
 
 1. Validation du découpage J7 à J10, et intégration ou non du docking dès la phase 1.
-2. Rôle autorisé à lancer et valider les analyses : `reviewer` existant, ou nouveau rôle `researcher`.
-3. Plante ou plantes de démonstration, avec l’équipe de recherche (§ 2.4.18).
-4. Fournisseur de la couche IA, et règle d’envoi de données : seules des données scientifiques publiques, jamais de contenu d’enquête sans décision explicite.
-5. Budget et hébergement du calcul (serveur universitaire, machine dédiée, cloud), et coûts récurrents à déclarer (§ 2.4.17).
+2. Rôle autorisé à **valider** (molécules, cibles, rapports). Proposition : `reviewer` et `admin`, comme pour les identifications.
+3. Noms des 3 à 5 plantes de démonstration. Chacune doit exister dans le catalogue avec une identité validée.
+4. Hébergement du calcul (RDKit, prédictions, docking). Proposition : le même serveur que l’API pour la thèse, avec une analyse lourde à la fois. Le budget OpenRouter et les coûts récurrents sont à déclarer (§ 2.4.17).

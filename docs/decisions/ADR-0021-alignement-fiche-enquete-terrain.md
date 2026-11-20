@@ -2,7 +2,7 @@
 
 ## Statut
 
-Proposé le 19 novembre 2026. En attente d’approbation et des arbitrages de l’équipe de recherche listés dans `cahier-des-charges-fiche-terrain-addendum.md`. Rien n’est implémenté.
+Proposé le 19 novembre 2026. En attente d’approbation. Les arbitrages de l’équipe de recherche du 19 novembre 2026 sont intégrés (systèmes distincts, évolution, tranches d’âge). Trois points restent ouverts dans `cahier-des-charges-fiche-terrain-addendum.md`. Rien n’est implémenté.
 
 ## Contexte
 
@@ -13,9 +13,11 @@ L’équipe de recherche a transmis la fiche papier « Fiche d’enquête ethnob
 **Unité de saisie.** Une fiche correspond à une observation (un entretien, une plante) dans une enquête (la mission de terrain). Il n’y a pas de nouvelle entité synchronisée : les champs s’ajoutent aux enfants existants de l’agrégat observation, qui garde le protocole de synchronisation J3.2.
 
 - **Observation** : numéro de fiche facultatif (unique dans l’enquête), lieux de récolte (choix multiple), village ou lieu-dit, saison et mois de récolte.
-- **Source (informateur)** : profil de l’informateur, sexe, âge en années (facultatif, borné de 0 à 120), réponses « plantes déconseillées chez la femme enceinte » et « chez l’enfant » (oui, non, ne sait pas, non abordé).
+- **Source (informateur)** : profil de l’informateur, sexe, âge réel en années (facultatif, borné de 0 à 120), tranche d’âge, réponses « plantes déconseillées chez la femme enceinte » et « chez l’enfant » (oui, non, ne sait pas, non abordé).
 - **Usage** : statut de mélange (seule, avec d’autres plantes, avec d’autres substances), noms des plantes associées (texte borné), substances (miel, sel, citron, alcool, autre), fréquence du mélange (toujours, souvent, parfois, inconnue). Valeurs ajoutées aux listes existantes : macération à froid dans l’eau, macération alcoolique, voies rectale et auriculaire.
-- **Manifestation** : `bodySystems` en choix multiple, catégorie de délai (immédiat, précoce, tardif, inconnu), quantité prise au moment de l’effet, comparaison à la dose habituelle, nombre de prises avant l’effet, durée du traitement en jours, groupe du patient, grossesse (mois facultatif) et allaitement. Valeurs ajoutées à l’évolution : séquelles, décès.
+- **Manifestation** : `bodySystems` en choix multiple, catégorie de délai (immédiat, précoce, tardif, inconnu), quantité prise au moment de l’effet, comparaison à la dose habituelle, nombre de prises avant l’effet, durée du traitement en jours, âge réel du patient (facultatif, valeur et unité jours, mois ou années), tranche d’âge du patient, grossesse (mois facultatif) et allaitement. Valeurs ajoutées à l’évolution : guérison sans séquelle, séquelles, décès. « Disparue » reste une valeur distincte : épisode unique, qui ne s’est plus reproduit. Les systèmes hépatique et digestif restent séparés.
+
+**Tranches d’âge.** Une seule liste sert à l’informateur et au patient : nouveau-né, nourrisson, petit enfant, enfant, adolescent, puis des tranches de 5 ans, et inconnue. Les bornes figurent dans l’addendum, en attente de confirmation. Si l’âge réel est saisi, la tranche en est déduite par un calcul déterministe, partagé entre frontend et backend, et l’API refuse une tranche incohérente avec l’âge. Les statistiques J6 utilisent uniquement la tranche.
 
 **Listes.** Les nouvelles listes suivent la convention J5.1 : valeurs stables en anglais côté données, libellés français, « inconnu » par défaut, et une seule source commune entre `field-vocabulary.ts` frontend et backend. Une valeur existante n’est ni supprimée ni renommée côté données : seuls les libellés peuvent évoluer.
 
@@ -24,7 +26,7 @@ L’équipe de recherche a transmis la fiche papier « Fiche d’enquête ethnob
 **Protection des données.** Sexe, âge, grossesse et allaitement sont des données de santé ou d’identification indirecte.
 
 - Aucun nom de personne n’est collecté : l’informateur reste désigné par son pseudonyme.
-- L’export CSV propose, comme pour le GPS, l’âge exact, la tranche d’âge ou l’exclusion. Les champs démographiques sont exclus par défaut des jeux partagés.
+- L’export CSV propose, comme pour le GPS, la tranche d’âge, l’âge réel ou l’exclusion. Par défaut, seule la tranche est exportée, et l’âge réel n’apparaît que sur choix explicite. Sexe, grossesse et allaitement sont exclus par défaut des jeux partagés.
 - Ces champs ne sont jamais journalisés. Ils restent chiffrés sur Android (SQLCipher) et dans la sauvegarde J5.2.
 
 ## Alternatives écartées
