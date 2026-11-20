@@ -228,3 +228,26 @@ Appareil : SM-S9180 (Android 17), application installée le 27 octobre, dernièr
 - Corrections mineures : le titre du formulaire d’observation affiche « Nouvelle observation », et les noms de fichiers exportés utilisent l’heure locale de l’appareil au lieu de l’heure UTC.
 - Frontend : lint et 45 tests réussis, build Android réussi. Les fichiers exportés et la sauvegarde de recette ont été supprimés du téléphone après vérification.
 - Non vérifié : sélection d’un `.evbackup` par le sélecteur de fichiers natif et restauration sur un appareil vierge. Reste aussi la valeur longue « Autres produits rapportés », tronquée dans son `ion-select`.
+
+## Jalon J5.3, fiche terrain — 20 novembre 2026
+
+Vérifications automatisées (lancées depuis un chemin `D:\…` : avec un chemin `d:\…` en minuscule, Vitest échoue à charger son exécuteur, sans rapport avec le code) :
+
+- `npm run lint` : réussi, frontend et backend.
+- Frontend `npm test -- --watch=false` : 13 fichiers, 56 tests réussis. Ils couvrent les tranches d’âge, la normalisation des fiches J5, la colonne SQLite `fiche_details`, la migration v6, l’export (tranche par défaut, âge réel et données sensibles sur option, un en-tête par cellule), et la restauration d’une sauvegarde de contenu version 1.
+- Backend `npm test` : 7 fichiers, 28 tests réussis (règles de cohérence J5.3, conservation des valeurs pour un client J5).
+- Backend `npm run test:e2e` (PostgreSQL) : 18 tests réussis. Au premier passage, lancé juste après les tests unitaires, deux tests sans rapport avec J5.3 (import scientifique et synchronisation de dix observations) avaient dépassé la limite de 5 s ; ils ont réussi au second passage. Le nouveau test couvre synchronisation, conservation pour un client J5, huit rejets de cohérence et l’unicité du numéro de fiche.
+- `npm run build` : réussi, sans dépassement de budget après réduction des styles du formulaire.
+- `npm run db:migrate` : migration `FieldSheet1763600000000` appliquée sur la base locale ; les deux manifestations J5 existantes ont reçu `body_systems` à partir de `body_system`.
+
+Recette Android sur SM-S9180 (USB, API par le proxy HTTPS LAN, compte collecteur fictif, données fictives) :
+
+- Avant mise à jour : copie de `ethnovigilSQLite.db` hors dépôt (225 280 octets, SHA-256 `A78DF66A…`).
+- `adb install -r` : migration v5 → v6 appliquée au démarrage ; colonnes `fiche_details` présentes sur les quatre tables ; comptes conservés (6 enquêtes, 15 observations, 15 sources, 2 localisations, 6 photos, 2 manifestations, 21 opérations `synced`).
+- Saisie par le formulaire réel : numéro de fiche, suggestion « Medumba », lieux de récolte, village, saison et mois ; macération à froid, voie rectale, mélange (plantes, miel et citron, souvent) ; systèmes Digestif et Hépatique, délai précoce, dose supérieure, 3 prises, 4 jours, âge réel 8 mois (tranche « Nourrisson » déduite et signalée), guérison sans séquelle ; informatrice tradipraticienne de 47 ans (tranche 45–49 déduite), plantes déconseillées chez la femme enceinte citées. « Non classé » n’est pas proposé en pastille ; le mois de grossesse reste masqué tant que la grossesse n’est pas « Oui ».
+- Stockage local, puis synchronisation acceptée (outbox `synced`). PostgreSQL contient toutes les valeurs, avec `body_system = digestive` maintenu pour les clients J5.
+- Réouverture de la fiche : toutes les valeurs sont restituées.
+- Numéro de fiche en double (casse différente) : enregistrement refusé, retour à l’étape 1 et message sous le champ. Ce message ne s’affichait pas dans la première version, parce que l’erreur posée sur le contrôle était recalculée au changement d’étape ; corrigé, puis revérifié sur l’appareil.
+- Export CSV par défaut : la tranche d’âge est présente ; l’âge réel, le sexe, la grossesse et l’allaitement sont absents ; colonne « Digestif | Hépatique ». Les fichiers ont été supprimés du téléphone après contrôle.
+
+Non vérifié sur l’appareil : export avec âges réels et données sensibles (couvert par les tests), restauration d’une sauvegarde J5.2 (couverte par les tests). Limite d’affichage connue : le libellé long de la tranche d’âge est tronqué dans la liste déroulante fermée, comme « Autres produits rapportés » en J5.

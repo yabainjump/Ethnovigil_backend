@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { UseEntity } from '../database/entities.js';
-import { aggregateReferenceError, adverseEventRows, useRows } from './observation-aggregate.js';
-import type { AdverseEventDto, UseDto } from './observation.dto.js';
+import type { AdverseEventEntity, ObservationEntity, SourceEntity, UseEntity } from '../database/entities.js';
+import { ageGroupConsistent, ageGroupsFor } from './age-groups.js';
+import { aggregateReferenceError, adverseEventRows, fieldSheetError, observationFieldSheet, sourceRows, useRows } from './observation-aggregate.js';
+import type { AdverseEventDto, SourceDto, UseDto } from './observation.dto.js';
 
 const use = (id: string, extra: Partial<UseDto> = {}): UseDto => ({
   id, category: 'medicinal', reportedIndication: '', plantPart: '', reportedPreparation: '', reportedAdministration: '',
@@ -39,5 +40,52 @@ describe('observation aggregate rules', () => {
   it('keeps the verbatim reported term and the entry order', () => {
     const rows = adverseEventRows([event({ id: 'a', reportedTerm: '« ça gratte »' }), event({ id: 'b' })], 'o1');
     expect(rows.map((row) => [row.id, row.position, row.reportedTerm])).toEqual([['a', 0, '« ça gratte »'], ['b', 1, 'vertiges']]);
+  });
+});
+
+const source = (extra: Partial<SourceDto> = {}): SourceDto => ({
+  id: 's1', type: 'interview', respondentAlias: 'R-1', collectedAt: '2026-11-20T10:00:00.000Z', consent: 'obtained', provenanceNotes: '', ...extra,
+});
+
+describe('field-sheet rules (J5.3, ADR-0021)', () => {
+  it('derives age groups like the frontend and accepts unknown only for an ambiguous age', () => {
+    expect(ageGroupsFor(17, 'years')).toEqual(['adolescent']);
+    expect(ageGroupsFor(18, 'years')).toEqual(['18-24']);
+    expect(ageGroupsFor(27, 'days')).toEqual(['newborn']);
+    expect(ageGroupConsistent(0, 'years', 'unknown')).toBe(true);
+    expect(ageGroupConsistent(30, 'years', 'unknown')).toBe(false);
+    expect(ageGroupConsistent(null, 'years', 'adolescent')).toBe(true);
+  });
+
+  it('only checks keys that are present, so a J5 payload is never rejected for them', () => {
+    expect(fieldSheetError({ uses: [use('u1')], sources: [source()], adverseEvents: [event()] })).toBeNull();
+    expect(fieldSheetError({ uses: [], sources: [source({ informantAgeYears: 47, informantAgeGroup: '45-49' })],
+      adverseEvents: [event({ bodySystem: 'digestive', bodySystems: ['digestive', 'hepatic'], patientAgeValue: 3, patientAgeUnit: 'months', patientAgeGroup: 'infant' })] })).toBeNull();
+  });
+
+  it('rejects contradictory field-sheet combinations', () => {
+    const check = (input: Partial<Parameters<typeof fieldSheetError>[0]>) => fieldSheetError({ uses: [], sources: [], adverseEvents: [], ...input });
+    expect(check({ adverseEvents: [event({ bodySystems: ['unclassified', 'hepatic'], bodySystem: 'unclassified' })] })).toBe('contradictory_body_systems');
+    expect(check({ adverseEvents: [event({ bodySystems: [], bodySystem: 'digestive' })] })).toBe('inconsistent_body_system');
+    expect(check({ adverseEvents: [event({ patientAgeValue: 200, patientAgeUnit: 'years' })] })).toBe('invalid_patient_age');
+    expect(check({ adverseEvents: [event({ patientAgeValue: 70, patientAgeGroup: 'child' })] })).toBe('inconsistent_age_group');
+    expect(check({ adverseEvents: [event({ pregnancy: 'no', pregnancyMonth: 3 })] })).toBe('pregnancy_month_without_pregnancy');
+    expect(check({ uses: [use('u1', { mixtureStatus: 'single', mixtureSubstances: ['salt'] })] })).toBe('mixture_details_without_mixture');
+    expect(check({ sources: [source({ childAdvice: 'not-asked', childAdvicePlants: 'x' })] })).toBe('advice_plants_without_yes');
+  });
+
+  it('keeps server field-sheet values for keys a J5 client omits', () => {
+    const current = { formNumber: 'F-1', harvestPlaces: ['forest'], harvestVillage: 'Bazou', harvestSeason: 'dry-season', harvestMonth: 2 } as ObservationEntity;
+    expect(observationFieldSheet({}, current)).toMatchObject({ formNumber: 'F-1', harvestPlaces: ['forest'], harvestMonth: 2 });
+    expect(observationFieldSheet({ harvestMonth: null, formNumber: '  F-2 ' }, current)).toMatchObject({ formNumber: 'F-2', harvestMonth: null, harvestVillage: 'Bazou' });
+    const priorSource = { id: 's1', informantProfile: 'market-vendor', informantAgeYears: 33, informantAgeGroup: '30-34' } as SourceEntity;
+    expect(sourceRows([source()], [priorSource], 'o1')[0]).toMatchObject({ informantProfile: 'market-vendor', informantAgeYears: 33, observationId: 'o1' });
+    expect(sourceRows([source({ id: 's2' })], [priorSource], 'o1')[0]).toMatchObject({ informantProfile: 'unknown', informantAgeYears: null });
+    const priorEvent = { id: 'e1', bodySystem: 'neurological', bodySystems: ['neurological', 'general'], patientAgeGroup: 'child', onsetCategory: 'late' } as AdverseEventEntity;
+    expect(adverseEventRows([event()], 'o1', [priorEvent])[0]).toMatchObject({ bodySystems: ['neurological', 'general'], patientAgeGroup: 'child', onsetCategory: 'late' });
+    expect(adverseEventRows([event({ bodySystem: 'cutaneous' })], 'o1', [priorEvent])[0]).toMatchObject({ bodySystems: ['cutaneous'] });
+    expect(adverseEventRows([event({ bodySystem: 'unclassified' })], 'o1')[0]).toMatchObject({ bodySystems: [] });
+    const priorUse = { id: 'u1', mixtureStatus: 'mixture', mixturePlants: 'citronnelle', mixtureSubstances: ['honey'] } as UseEntity;
+    expect(useRows([use('u1')], [priorUse], 'o1')[0]).toMatchObject({ mixtureStatus: 'mixture', mixtureSubstances: ['honey'] });
   });
 });

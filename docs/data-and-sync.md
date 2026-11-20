@@ -1,8 +1,8 @@
 # Données locales et synchronisation
 
-## État implémenté aux jalons 3.2 à 5
+## État implémenté aux jalons 3.2 à 5.3
 
-Le navigateur utilise IndexedDB `ethnovigil-local` version 5. Android utilise SQLite/SQLCipher `ethnovigil` version 5. Les migrations sont additives. Les deux adaptateurs implémentent `EthnobotanyRepository` et conservent le même modèle métier et le même protocole d’outbox.
+Le navigateur utilise IndexedDB `ethnovigil-local` version 5. Android utilise SQLite/SQLCipher `ethnovigil` version 6. Les migrations sont additives. Les deux adaptateurs implémentent `EthnobotanyRepository` et conservent le même modèle métier et le même protocole d’outbox.
 
 Chaque enquête et observation possède un UUID immuable, `createdAt`, `updatedAt`, une révision et `syncStatus`. Le code `ENQ-AAAA-XXXXXXXX` est lisible mais n’est pas une clé de synchronisation. Les photographies ont leur propre UUID et un SHA-256.
 
@@ -19,13 +19,31 @@ Une observation porte désormais `plantOrigins` et une liste ordonnée `adverseE
 
 L’écran **Plus → Export et sauvegarde** produit cinq CSV compatibles Excel, calculés hors ligne : coordonnées exclues par défaut, pseudonymes facultatifs, formules neutralisées. La sauvegarde `.evbackup` chiffre en AES-GCM, avec une clé dérivée par PBKDF2 (600 000 itérations), les fiches de l’identité courante sans les octets photo. La restauration est additive et passe par le dépôt local, donc par l’outbox. Voir l’ADR-0020.
 
-## Évolutions proposées (non implémentées)
+## Fiche d’enquête terrain — J5.3
 
-- **J5.3, fiche terrain (ADR-0021, accepté)** : les nouveaux champs se placent dans l’observation (numéro de fiche, lieu et période de récolte), la source (profil, sexe et âge de l’informateur, questions de connaissance), l’usage (mélanges, nouvelles préparations et voies) et la manifestation (systèmes multiples, délai catégorisé, dose au moment de l’effet, nombre de prises, durée du traitement, profil du patient, évolutions séquelles et décès).
-  - Migration additive : PostgreSQL, SQLite v6, IndexedDB imbriqué.
-  - Aucune nouvelle entité synchronisée.
-  - Même règle de compatibilité que J5 : une clé absente d’un client antérieur ne supprime rien. `bodySystem` reste maintenu pour les clients J5.
-  - Les champs démographiques sont exclus par défaut des exports partagés.
+Les champs de la fiche papier (ADR-0021) se placent dans les enfants existants de l’observation :
+
+- **Observation** : numéro de fiche (facultatif, unique dans l’enquête sans tenir compte de la casse), lieux, village, saison et mois de récolte.
+- **Source** : profil, sexe, âge réel et tranche d’âge de l’informateur, questions « plantes déconseillées » chez la femme enceinte et chez l’enfant, avec les plantes citées.
+- **Usage** : plante seule ou en mélange, plantes et substances associées, fréquence du mélange. Nouvelles préparations (macérations à froid et alcoolique) et voies (rectale, auriculaire).
+- **Manifestation** : `bodySystems` en choix multiple, délai catégorisé, dose au moment de l’effet comparée à la dose habituelle, nombre de prises, durée du traitement, âge réel (jours, mois ou années) et tranche d’âge du patient, grossesse avec mois facultatif, allaitement. Évolutions ajoutées : guérison sans séquelle, séquelles, décès. « Disparue » signifie désormais « épisode unique, ne s’est plus reproduit ».
+
+Stockage, toujours additif :
+
+- **IndexedDB** : version inchangée; les champs sont imbriqués dans les objets existants et complétés à la lecture par des valeurs neutres.
+- **SQLite/SQLCipher v6** : une colonne JSON `fiche_details` (défaut `'{}'`) sur `observations`, `ethnobotanical_uses`, `information_sources` et `adverse_events`. Une colonne unique évite une migration native par champ ; ces valeurs sont locales et validées à la lecture.
+- **PostgreSQL** : migration `FieldSheet1763600000000`, avec colonnes typées, contraintes `CHECK`, index partiel unique du numéro de fiche et index GIN sur `body_systems`. Les manifestations J5 reçoivent `body_systems = [body_system]`; `body_system` est conservé.
+
+Règles de cohérence, appliquées par le store avant l’outbox puis vérifiées par l’API :
+
+- la tranche d’âge est déduite de l’âge réel quand il est saisi; elle reste « inconnue » seulement si l’âge est ambigu (0 an ou 0 mois);
+- `bodySystem` est le premier élément de `bodySystems`;
+- les détails du mélange, les plantes citées et le mois de grossesse n’existent que si la réponse parente est « en mélange » ou « oui ».
+
+Compatibilité : un client J5 qui n’envoie pas ces clés ne les efface pas. S’il change le système unique, la liste devient ce seul système. La sauvegarde chiffrée passe en version de contenu 2; une sauvegarde J5.2 (version 1) reste restaurable.
+
+## Évolution acceptée, non implémentée
+
 - **Module in silico (ADR-0022, accepté)** : données exclusivement serveur (métabolites, preuves, analyses, prédictions, docking, rapports), reliées aux taxons du catalogue. Rien n’est synchronisé vers SQLCipher ou IndexedDB : le protocole J3.2 et les données d’enquête restent inchangés.
 
 ## Migration des jalons 1/1.5

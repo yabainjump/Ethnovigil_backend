@@ -40,3 +40,13 @@ L’équipe de recherche a transmis la fiche papier « Fiche d’enquête ethnob
 - Le formulaire et les écrans concernés demanderont une mise à jour de `design.md`, à autoriser au moment de l’implémentation.
 - Les CSV J5.2 gagneront des colonnes, et la sauvegarde chiffrée incrémentera sa version de contenu.
 - J6 pourra produire les répartitions par profil d’informateur, groupe de patient, mélange, délai, dose et gravité.
+
+## Mise en œuvre — 20 novembre 2026
+
+Implémenté au jalon J5.3, conformément à la décision, avec ces précisions :
+
+- **SQLite v6** : les champs de la fiche sont regroupés dans une colonne JSON `fiche_details` par table d'agrégat plutôt qu'en colonnes séparées. La migration native reste minimale, et les valeurs sont bornées à la lecture par les mêmes fonctions de normalisation que l'IndexedDB. PostgreSQL garde des colonnes typées avec contraintes `CHECK`.
+- **Valeur « guérison sans séquelle »** : stockée `recovered`, pour tenir dans la colonne `evolution` existante (`varchar(16)`) sans en changer le type.
+- **Localités** : les quatre localités de la fiche sont proposées en suggestion dans le formulaire d'enquête, avec saisie libre conservée. La liste n'est pas encore modifiable par l'administrateur : il faudrait une ressource d'API dédiée, non créée à ce jalon.
+- **Définitions de la gravité** : leur texte exact n'a pas été reporté dans l'application, faute de disposer du libellé de la fiche. Les trois niveaux restent proposés sans aide contextuelle.
+- **Numéro de fiche** : unicité vérifiée dans le store local, par l'API (`duplicate_form_number`) et par un index partiel PostgreSQL, sans tenir compte de la casse.

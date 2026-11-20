@@ -1,10 +1,16 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayUnique, IsArray, IsIn, IsISO8601, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsIn, IsInt, IsISO8601, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { AGE_GROUPS, AGE_LIMITS, AGE_UNITS } from './age-groups.js';
 import {
   ADMINISTRATION_ROUTES, BODY_SYSTEMS, CONCOMITANT_STATUSES, CONCOMITANT_TYPES, DOSE_STATUSES, EVENT_CONSEQUENCES, EVENT_EVOLUTIONS,
   MAX_ADVERSE_EVENTS, MAX_CONCOMITANT_PRODUCTS, PLANT_CONTINUATIONS, PLANT_ORIGINS, PLANT_PARTS, PREPARATION_METHODS,
-  RECHALLENGE_OUTCOMES, SEVERITIES,
+  RECHALLENGE_OUTCOMES, SEVERITIES, DOSE_COMPARISONS, HARVEST_PLACES, HARVEST_SEASONS, INFORMANT_PROFILES, KNOWLEDGE_ANSWERS,
+  MAX_FORM_NUMBER_LENGTH, MAX_INTAKES, MAX_TREATMENT_DAYS, MIXTURE_FREQUENCIES, MIXTURE_STATUSES, MIXTURE_SUBSTANCES, ONSET_CATEGORIES,
+  SEXES, YES_NO_UNKNOWN,
 } from './field-vocabulary.js';
+
+// J5.3 (ADR-0021) : tous les champs de la fiche terrain sont facultatifs. Une clé absente (client J5) conserve la
+// valeur serveur; `null` efface explicitement un nombre.
 
 export class UseDto {
   @IsUUID() id: string;
@@ -25,6 +31,10 @@ export class UseDto {
   @IsOptional() @IsString() @MaxLength(200) administeredQuantity?: string;
   @IsOptional() @IsString() @MaxLength(200) useDuration?: string;
   @IsOptional() @IsIn(DOSE_STATUSES) doseStatus?: string;
+  @IsOptional() @IsIn(MIXTURE_STATUSES) mixtureStatus?: string;
+  @IsOptional() @IsString() @MaxLength(500) mixturePlants?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(MIXTURE_SUBSTANCES.length) @ArrayUnique() @IsIn(MIXTURE_SUBSTANCES, { each: true }) mixtureSubstances?: string[];
+  @IsOptional() @IsIn(MIXTURE_FREQUENCIES) mixtureFrequency?: string;
 }
 
 export class ConcomitantProductDto {
@@ -53,15 +63,35 @@ export class AdverseEventDto {
   @IsArray() @ArrayMaxSize(MAX_CONCOMITANT_PRODUCTS) @ValidateNested({ each: true }) @Type(() => ConcomitantProductDto) concomitantProducts: ConcomitantProductDto[];
   @IsString() @MaxLength(2000) otherFactors: string;
   @IsString() @MaxLength(2000) notes: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(BODY_SYSTEMS.length) @ArrayUnique() @IsIn(BODY_SYSTEMS, { each: true }) bodySystems?: string[];
+  @IsOptional() @IsIn(ONSET_CATEGORIES) onsetCategory?: string;
+  @IsOptional() @IsString() @MaxLength(200) doseAtEvent?: string;
+  @IsOptional() @IsIn(DOSE_COMPARISONS) doseComparison?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(MAX_INTAKES) intakesBeforeEvent?: number | null;
+  @IsOptional() @IsInt() @Min(0) @Max(MAX_TREATMENT_DAYS) treatmentDurationDays?: number | null;
+  @IsOptional() @IsInt() @Min(0) @Max(Math.max(...Object.values(AGE_LIMITS))) patientAgeValue?: number | null;
+  @IsOptional() @IsIn(AGE_UNITS) patientAgeUnit?: string;
+  @IsOptional() @IsIn(AGE_GROUPS) patientAgeGroup?: string;
+  @IsOptional() @IsIn(YES_NO_UNKNOWN) pregnancy?: string;
+  @IsOptional() @IsInt() @Min(1) @Max(9) pregnancyMonth?: number | null;
+  @IsOptional() @IsIn(YES_NO_UNKNOWN) breastfeeding?: string;
 }
 
-class SourceDto {
+export class SourceDto {
   @IsUUID() id: string;
   @IsIn(['direct-observation', 'interview', 'literature', 'other']) type: string;
   @IsString() @MaxLength(120) respondentAlias: string;
   @IsISO8601({ strict: true }) collectedAt: string;
   @IsIn(['not-applicable', 'obtained', 'refused', 'not-documented']) consent: string;
   @IsString() @MaxLength(4000) provenanceNotes: string;
+  @IsOptional() @IsIn(INFORMANT_PROFILES) informantProfile?: string;
+  @IsOptional() @IsIn(SEXES) informantSex?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(AGE_LIMITS.years) informantAgeYears?: number | null;
+  @IsOptional() @IsIn(AGE_GROUPS) informantAgeGroup?: string;
+  @IsOptional() @IsIn(KNOWLEDGE_ANSWERS) pregnancyAdvice?: string;
+  @IsOptional() @IsString() @MaxLength(500) pregnancyAdvicePlants?: string;
+  @IsOptional() @IsIn(KNOWLEDGE_ANSWERS) childAdvice?: string;
+  @IsOptional() @IsString() @MaxLength(500) childAdvicePlants?: string;
 }
 
 class LocationDto {
@@ -102,4 +132,9 @@ export class CreateObservationDto {
   @IsOptional() @ValidateNested() @Type(() => LocationDto) location?: LocationDto;
   @IsOptional() @IsArray() @ArrayMaxSize(PLANT_ORIGINS.length) @ArrayUnique() @IsIn(PLANT_ORIGINS, { each: true }) plantOrigins?: string[];
   @IsOptional() @IsArray() @ArrayMaxSize(MAX_ADVERSE_EVENTS) @ValidateNested({ each: true }) @Type(() => AdverseEventDto) adverseEvents?: AdverseEventDto[];
+  @IsOptional() @IsString() @MaxLength(MAX_FORM_NUMBER_LENGTH) formNumber?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(HARVEST_PLACES.length) @ArrayUnique() @IsIn(HARVEST_PLACES, { each: true }) harvestPlaces?: string[];
+  @IsOptional() @IsString() @MaxLength(200) harvestVillage?: string;
+  @IsOptional() @IsIn(HARVEST_SEASONS) harvestSeason?: string;
+  @IsOptional() @IsInt() @Min(1) @Max(12) harvestMonth?: number | null;
 }

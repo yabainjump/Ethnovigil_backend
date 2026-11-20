@@ -2,7 +2,7 @@
 
 ## Jalon courant
 
-Jalon 5 implémenté le 17 novembre 2026 et recetté sur téléphone le 19 novembre 2026 : manifestations rapportées (J5), listes contrôlées pour usage, préparation, voie et dose (J5.1), export CSV et sauvegarde chiffrée (J5.2). Le jalon 4 est clos côté technique : la migration J4.2 est appliquée et le pilote réel de dix taxons a produit dix propositions, qui attendent la revue d’un scientifique habilité. Aucun modèle IA n’est déclaré disponible faute de dataset scientifique réel.
+Jalon 5 implémenté le 17 novembre 2026 et recetté sur téléphone le 19 novembre 2026 : manifestations rapportées (J5), listes contrôlées pour usage, préparation, voie et dose (J5.1), export CSV et sauvegarde chiffrée (J5.2). J5.3, l’alignement de la saisie sur la fiche d’enquête terrain (ADR-0021), est implémenté et recetté sur téléphone le 20 novembre 2026 : SQLite v6, migration PostgreSQL additive, tranches d’âge, export protégé. Le jalon 4 est clos côté technique : la migration J4.2 est appliquée et le pilote réel de dix taxons a produit dix propositions, qui attendent la revue d’un scientifique habilité. Aucun modèle IA n’est déclaré disponible faute de dataset scientifique réel.
 
 Le plafond pilote historique de 50–200 espèces est abandonné par l’ADR-0014. PostgreSQL dispose d’un modèle extensible, d’index de recherche, d’une pagination, de connecteurs indépendants, de jobs avec checkpoint/pause/reprise et de paquets Android sélectifs. La migration additive est appliquée. Le pilote réel de dix taxons a collecté dix candidats sur dix sans erreur et reste entièrement `pending`; aucun taxon n’a été publié automatiquement.
 
@@ -78,6 +78,7 @@ Le plafond pilote historique de 50–200 espèces est abandonné par l’ADR-001
 - Outbox transactionnelle IndexedDB/SQLite, reprise avec backoff, opérations serveur idempotentes et états visibles dans l’écran Synchronisation.
 - Push/pull bidirectionnel avec curseur monotone, isolation par collecteur, conflits persistants et tombstones.
 - URL API configurable sans IP de production codée en dur; JWT court protégé par le Keystore sur Android et limité à la session navigateur sur ordinateur.
+- Fiche d’enquête terrain J5.3 : numéro de fiche unique par enquête, récolte, mélanges, profil de l’informateur, systèmes multiples, délai catégorisé, dose au moment de l’effet, profil du patient avec âge réel facultatif et tranche d’âge, export avec tranche par défaut et données sensibles sur option.
 
 ## Limites et risques ouverts
 
@@ -108,7 +109,7 @@ Aucune reconnaissance IA, normalisation automatique de terme, inférence de caus
 1. Contrôle manuel restant de J5 : choisir un `.evbackup` avec le sélecteur de fichiers Android et le restaurer sur un appareil vierge ou réinstallé.
 2. Revue scientifique des 10 propositions J4.2 et des candidats J4.1 par un réviseur habilité. Elle est aussi requise pour le module in silico, qui ne rapproche que les observations à identification confirmée.
 3. À fournir avant J7 : les noms des 3 à 5 plantes de démonstration. Les autres points des addenda ont été retenus par défaut le 20 novembre 2026.
-4. J5.3 (ADR-0021 accepté), sous réserve de l’autorisation de mettre à jour `design.md` : alignement de la saisie sur la fiche terrain (migration additive, SQLite v6, formulaire, CSV, recette sur téléphone).
+4. Suite de J5.3, si l’équipe le souhaite : liste de localités modifiable par l’administrateur (nouvelle ressource d’API) et texte exact des définitions de la gravité de la fiche, à fournir pour l’aide à la saisie.
 5. J6, soumis à approbation : statistiques descriptives (plante → manifestation, par système, préparation, voie, localité, profil de l’informateur et du patient), puis normalisation assistée des termes et comparaison terrain/littérature, toujours sous validation humaine (cahier des charges § 9, 20 à 23).
 6. J7 à J10 (ADR-0022 accepté) : moteur phytochimique (J7), prédiction toxicologique et rapports (J8), docking (J9), IA documentaire et fiche intégrée (J10).
 

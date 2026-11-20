@@ -183,6 +183,17 @@ L’administration conserve une seule page. Le bloc d’enrichissement y ajoute 
 - **Écran « Export et sauvegarde »** (`/data-export`, accessible depuis Synchronisation) : trois panneaux empilés : export CSV, sauvegarde chiffrée, restauration. Chaque panneau porte un sur-titre, un titre et une explication courte. Les options de confidentialité (coordonnées exclues, arrondies ou exactes; pseudonymes des répondants) sont visibles avant l’action. Un avertissement rappelle qu’un fichier exporté n’est plus chiffré. La restauration n’est qu’additive et l’annonce avant l’action. Ses résultats sont annoncés par `aria-live`.
 - **Accueil** : la tuile « Manifestations rapportées » rejoint les indicateurs en tonalité ambre. La colonne de la page est bornée (`minmax(0, 1fr)`) : le bandeau des plantes récentes défile dans sa carte sans jamais élargir l’écran.
 
+## Fiche d’enquête terrain — J5.3
+
+Le formulaire garde ses 7 étapes. Les champs de la fiche papier s’insèrent dans les étapes existantes, dans l’ordre de la fiche, pour que l’enquêteur la reconnaisse (ADR-0021).
+
+- **Sous-blocs** : chaque groupe de la fiche est un `fieldset` à bordure fine et légende Vert Forêt, comme le bloc « Quantité et dose » de J5 : Récolte, Plante seule ou en mélange, Dose au moment de l’effet, Personne ayant présenté l’effet, Connaissances de l’informateur. Un détail qui dépend d’une réponse (plantes du mélange, mois de grossesse, plantes citées) n’apparaît qu’après cette réponse.
+- **Choix multiples** : lieu de récolte, substances du mélange et systèmes touchés utilisent `app-choice-chips`. Pour les systèmes, aucune pastille cochée signifie « Non classé » : cette valeur n’est donc pas proposée comme pastille. Hépatique et Digestif restent deux pastilles distinctes.
+- **Âge** : l’âge réel est un champ numérique facultatif, suivi de la tranche d’âge en `ion-select`. Quand l’âge réel suffit à fixer la tranche, celle-ci se remplit seule et une indication « Tranche déduite de l’âge réel » s’affiche. Pour la personne ayant présenté l’effet, l’âge s’accompagne d’une unité (ans, mois, jours). Une indication rappelle que l’informateur et cette personne peuvent être différents et qu’aucun nom n’est demandé.
+- **Suggestions de saisie** : sous un champ libre vide, des pastilles proposent les valeurs de la fiche : Medumba pour la langue, les quatre localités pour l’enquête. Elles reprennent le gabarit des Chips Botaniques (44 px, `focus-visible`) et ne remplacent jamais la saisie libre.
+- **Numéro de fiche** : premier champ de l’étape Identification, facultatif. Un numéro déjà utilisé dans l’enquête ramène à cette étape avec un message d’erreur sous le champ.
+- **Export** : deux réglages s’ajoutent avant l’action : « Âges » (tranches, tranches et âges réels, exclus) et « Inclure sexe, grossesse et allaitement », désactivé par défaut. Une indication en texte secondaire rappelle le risque de réidentification.
+
 ---
 
 ## 7. Règles Spécifiques : Mode Hors-Ligne & Cache Local

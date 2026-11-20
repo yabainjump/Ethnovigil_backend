@@ -172,6 +172,12 @@ export class ObservationEntity {
   @Column('text', { name: 'plant_condition', default: '' }) plantCondition: string;
   @Column('text', { name: 'additional_notes', default: '' }) additionalNotes: string;
   @Column('text', { name: 'plant_origins', array: true, default: () => "'{}'" }) plantOrigins: string[];
+  // J5.3 (ADR-0021) : fiche d'enquête terrain.
+  @Column({ name: 'form_number', length: 40, default: '' }) formNumber: string;
+  @Column('text', { name: 'harvest_places', array: true, default: () => "'{}'" }) harvestPlaces: string[];
+  @Column({ name: 'harvest_village', length: 200, default: '' }) harvestVillage: string;
+  @Column({ name: 'harvest_season', length: 16, default: 'unknown' }) harvestSeason: string;
+  @Column('smallint', { name: 'harvest_month', nullable: true }) harvestMonth: number | null;
   @Column('integer', { default: 1 }) revision: number;
   @Column({ name: 'legacy_id', type: 'varchar', length: 64, nullable: true }) legacyId: string | null;
   @Column({ name: 'client_created_at', type: 'timestamptz' }) clientCreatedAt: Date;
@@ -211,6 +217,19 @@ export class AdverseEventEntity {
   @Column('text', { name: 'other_factors', default: '' }) otherFactors: string;
   @Column('text', { default: '' }) notes: string;
   @Column('integer', { default: 0 }) position: number;
+  // J5.3 (ADR-0021) : systèmes multiples, délai catégorisé, dose au moment de l'effet et profil du patient.
+  @Column('text', { name: 'body_systems', array: true, default: () => "'{}'" }) bodySystems: string[];
+  @Column({ name: 'onset_category', length: 16, default: 'unknown' }) onsetCategory: string;
+  @Column({ name: 'dose_at_event', length: 200, default: '' }) doseAtEvent: string;
+  @Column({ name: 'dose_comparison', length: 16, default: 'unknown' }) doseComparison: string;
+  @Column('integer', { name: 'intakes_before_event', nullable: true }) intakesBeforeEvent: number | null;
+  @Column('integer', { name: 'treatment_duration_days', nullable: true }) treatmentDurationDays: number | null;
+  @Column('integer', { name: 'patient_age_value', nullable: true }) patientAgeValue: number | null;
+  @Column({ name: 'patient_age_unit', length: 8, default: 'years' }) patientAgeUnit: string;
+  @Column({ name: 'patient_age_group', length: 16, default: 'unknown' }) patientAgeGroup: string;
+  @Column({ length: 16, default: 'unknown' }) pregnancy: string;
+  @Column('smallint', { name: 'pregnancy_month', nullable: true }) pregnancyMonth: number | null;
+  @Column({ length: 16, default: 'unknown' }) breastfeeding: string;
 }
 
 @Entity('ethnobotanical_uses')
@@ -234,6 +253,10 @@ export class UseEntity {
   @Column({ name: 'administered_quantity', length: 200, default: '' }) administeredQuantity: string;
   @Column({ name: 'use_duration', length: 200, default: '' }) useDuration: string;
   @Column({ name: 'dose_status', length: 16, default: 'not-asked' }) doseStatus: string;
+  @Column({ name: 'mixture_status', length: 16, default: 'unknown' }) mixtureStatus: string;
+  @Column({ name: 'mixture_plants', length: 500, default: '' }) mixturePlants: string;
+  @Column('text', { name: 'mixture_substances', array: true, default: () => "'{}'" }) mixtureSubstances: string[];
+  @Column({ name: 'mixture_frequency', length: 16, default: 'unknown' }) mixtureFrequency: string;
 }
 
 @Entity('information_sources')
@@ -246,6 +269,15 @@ export class SourceEntity {
   @Column({ name: 'collected_at', type: 'timestamptz' }) collectedAt: Date;
   @Column({ length: 24 }) consent: string;
   @Column('text', { name: 'provenance_notes', default: '' }) provenanceNotes: string;
+  // J5.3 (ADR-0021) : profil de l'informateur, jamais journalisé.
+  @Column({ name: 'informant_profile', length: 24, default: 'unknown' }) informantProfile: string;
+  @Column({ name: 'informant_sex', length: 16, default: 'unknown' }) informantSex: string;
+  @Column('smallint', { name: 'informant_age_years', nullable: true }) informantAgeYears: number | null;
+  @Column({ name: 'informant_age_group', length: 16, default: 'unknown' }) informantAgeGroup: string;
+  @Column({ name: 'pregnancy_advice', length: 16, default: 'not-asked' }) pregnancyAdvice: string;
+  @Column({ name: 'pregnancy_advice_plants', length: 500, default: '' }) pregnancyAdvicePlants: string;
+  @Column({ name: 'child_advice', length: 16, default: 'not-asked' }) childAdvice: string;
+  @Column({ name: 'child_advice_plants', length: 500, default: '' }) childAdvicePlants: string;
 }
 
 @Entity('observation_locations')

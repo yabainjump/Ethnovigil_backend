@@ -1,12 +1,12 @@
 // Listes fermées J5/J5.1 (ADR-0019). Toute modification doit rester alignée avec le frontend.
 export const PLANT_PARTS = ['leaf', 'root', 'bark', 'stem', 'fruit', 'seed', 'flower', 'bulb', 'rhizome', 'whole-plant', 'other', 'unknown'] as const;
-export const PREPARATION_METHODS = ['infusion', 'decoction', 'maceration', 'powder', 'juice', 'poultice', 'direct-application', 'inhalation', 'other', 'unknown'] as const;
-export const ADMINISTRATION_ROUTES = ['oral', 'cutaneous', 'ocular', 'nasal', 'inhaled', 'other', 'unknown'] as const;
+export const PREPARATION_METHODS = ['infusion', 'decoction', 'maceration', 'cold-water-maceration', 'alcohol-maceration', 'powder', 'juice', 'poultice', 'direct-application', 'inhalation', 'other', 'unknown'] as const;
+export const ADMINISTRATION_ROUTES = ['oral', 'cutaneous', 'rectal', 'ocular', 'auricular', 'nasal', 'inhaled', 'other', 'unknown'] as const;
 export const DOSE_STATUSES = ['not-asked', 'reported', 'partial', 'unknown'] as const;
 export const PLANT_ORIGINS = ['wild', 'cultivated', 'purchased', 'self-harvested', 'other', 'unknown'] as const;
 
 export const BODY_SYSTEMS = ['digestive', 'neurological', 'cutaneous', 'cardiovascular', 'respiratory', 'hepatic', 'renal-urinary', 'hematological', 'immunological-allergic', 'reproductive', 'general', 'other', 'unclassified'] as const;
-export const EVENT_EVOLUTIONS = ['resolved', 'improving', 'persisting', 'worsening', 'unknown'] as const;
+export const EVENT_EVOLUTIONS = ['recovered', 'resolved', 'improving', 'persisting', 'worsening', 'sequelae', 'death', 'unknown'] as const;
 export const PLANT_CONTINUATIONS = ['stopped', 'reduced', 'continued', 'unknown'] as const;
 export const RECHALLENGE_OUTCOMES = ['recurred', 'not-recurred', 'not-retaken', 'unknown'] as const;
 export const SEVERITIES = ['mild', 'moderate', 'severe', 'unknown'] as const;
@@ -14,6 +14,22 @@ export const EVENT_CONSEQUENCES = ['none', 'plant-stopped', 'medical-consultatio
 export const CONCOMITANT_STATUSES = ['none', 'reported', 'unknown'] as const;
 export const CONCOMITANT_TYPES = ['medication', 'other-plant', 'supplement', 'food', 'alcohol-substance', 'other'] as const;
 
+// Fiche d'enquête terrain — J5.3 (ADR-0021).
+export const HARVEST_PLACES = ['forest', 'field-garden', 'roadside-fallow', 'market', 'other', 'unknown'] as const;
+export const HARVEST_SEASONS = ['dry-season', 'rainy-season', 'all-year', 'unknown'] as const;
+export const INFORMANT_PROFILES = ['traditional-healer', 'market-vendor', 'patient-household', 'health-professional', 'other', 'unknown'] as const;
+export const SEXES = ['male', 'female', 'unknown'] as const;
+export const KNOWLEDGE_ANSWERS = ['yes', 'no', 'dont-know', 'not-asked'] as const;
+export const MIXTURE_STATUSES = ['single', 'mixture', 'unknown'] as const;
+export const MIXTURE_SUBSTANCES = ['honey', 'salt', 'lemon', 'alcohol', 'other'] as const;
+export const MIXTURE_FREQUENCIES = ['always', 'often', 'sometimes', 'unknown'] as const;
+export const ONSET_CATEGORIES = ['immediate', 'early', 'late', 'unknown'] as const;
+export const DOSE_COMPARISONS = ['same', 'higher', 'lower', 'unknown'] as const;
+export const YES_NO_UNKNOWN = ['yes', 'no', 'unknown'] as const;
+
+export const MAX_FORM_NUMBER_LENGTH = 40;
+export const MAX_INTAKES = 1000;
+export const MAX_TREATMENT_DAYS = 3650;
 export const MAX_ADVERSE_EVENTS = 50;
 export const MAX_CONCOMITANT_PRODUCTS = 20;
 

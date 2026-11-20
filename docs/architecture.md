@@ -7,7 +7,7 @@ flowchart LR
   UI[Ionic / Angular] --> STORE[SurveyStoreService]
   STORE --> PORT[EthnobotanyRepository]
   PORT -->|navigateur| IDB[(IndexedDB v5 + outbox)]
-  PORT -->|Android| SQL[(SQLite / SQLCipher v5 + outbox)]
+  PORT -->|Android| SQL[(SQLite / SQLCipher v6 + outbox)]
   UI --> CAMERA[Camera / Filesystem privé]
   UI --> GPS[Geolocation]
   UI --> SYNC[Moteur push/pull]
@@ -51,7 +51,7 @@ La projection réseau retire les clés étrangères locales redondantes des obje
 
 ## Persistance
 
-IndexedDB `ethnovigil-local` est en version 5 sans supprimer `survey-drafts`. Il ajoute `sync-outbox`, `sync-state`, `sync-conflicts` et les états de transfert média aux stores métier existants ; les manifestations J5 sont imbriquées dans la ligne d’observation. SQLite/SQLCipher est en version 5 avec les mêmes responsabilités, des colonnes additives de révision serveur, propriétaire, tombstone et reprise photo, le cache botanique (v4) et la table `adverse_events` (v5). L’ouverture réconcilie la connexion native avec le contexte JavaScript, ce qui permet un redémarrage propre après rechargement de la WebView.
+IndexedDB `ethnovigil-local` est en version 5 sans supprimer `survey-drafts`. Il ajoute `sync-outbox`, `sync-state`, `sync-conflicts` et les états de transfert média aux stores métier existants ; les manifestations J5 sont imbriquées dans la ligne d’observation. SQLite/SQLCipher est en version 6 avec les mêmes responsabilités, des colonnes additives de révision serveur, propriétaire, tombstone et reprise photo, le cache botanique (v4), la table `adverse_events` (v5) et une colonne JSON `fiche_details` par table d’agrégat pour les champs de la fiche terrain (v6). L’ouverture réconcilie la connexion native avec le contexte JavaScript, ce qui permet un redémarrage propre après rechargement de la WebView.
 
 Android utilise la base `ethnovigil` et les migrations de `sqlite-migrations.ts`. Les contraintes SQL imposent clés primaires, unicité des codes, plages GPS, statuts et clés étrangères. Les écritures d’un agrégat et la migration historique sont transactionnelles.
 
@@ -82,15 +82,18 @@ Sur Android, SQLCipher utilise un secret aléatoire conservé par le plugin, les
 - La recette Android réelle du jalon 2 est clôturée avec les réserves manuelles consignées dans `testing.md`.
 - Android conserve le JWT court dans un stockage AES-GCM adossé au Keystore; le navigateur le limite à `sessionStorage`. Une reconnexion reste requise après expiration, faute de jeton de renouvellement révocable. La sauvegarde chiffrée et la restauration additive existent depuis J5.2 (ADR-0020) ; il n’existe pas de révocation hors ligne.
 
-## Évolutions proposées (non implémentées)
+## Saisie alignée sur la fiche terrain — J5.3
 
-Deux documents reçus le 19 novembre 2026 complètent le besoin. Les décisions correspondantes sont **proposées** et attendent approbation.
+La fiche papier « ethnobotanique et phytovigilance » ajoute le profil de l’informateur, le lieu et la période de récolte, les mélanges, la dose au moment de l’effet, des systèmes touchés multiples, le délai catégorisé et le profil du patient. L’ADR-0021 les range dans les enfants existants de l’agrégat observation (observation, source, usage, manifestation), sans nouvelle entité synchronisée.
 
-### Saisie alignée sur la fiche terrain — J5.3
+- Stockage additif : migration PostgreSQL `FieldSheet1763600000000` (colonnes typées et contraintes `CHECK`), SQLite v6 (colonne JSON `fiche_details`), IndexedDB inchangé (objets imbriqués).
+- Une seule définition des tranches d’âge, copiée côte à côte (`age-groups.ts` frontend et backend) : la tranche se déduit de l’âge réel quand il est saisi, et l’API refuse une tranche incohérente.
+- Compatibilité J5 : une clé absente conserve la valeur serveur; `bodySystem` reste le premier élément de `bodySystems`.
+- Export : tranche d’âge par défaut; âge réel, sexe, grossesse et allaitement seulement sur choix explicite.
 
-La fiche papier « ethnobotanique et phytovigilance » ajoute le profil de l’informateur, le lieu et la période de récolte, les mélanges, la dose au moment de l’effet, des systèmes touchés multiples, le délai catégorisé et le profil du patient. L’ADR-0021, accepté le 20 novembre 2026, les ajoute aux enfants existants de l’agrégat observation (observation, source, usage, manifestation), sans nouvelle entité synchronisée. Le stockage est additif sur les trois bases (SQLite v6), avec la même compatibilité que l’ADR-0019 et une protection renforcée des données démographiques et de santé. La correspondance champ par champ est dans `cahier-des-charges-fiche-terrain-addendum.md`.
+La correspondance champ par champ est dans `cahier-des-charges-fiche-terrain-addendum.md`.
 
-### Module d’analyse in silico — J7 à J10
+## Évolution acceptée, non implémentée : module d’analyse in silico — J7 à J10
 
 ```mermaid
 flowchart LR

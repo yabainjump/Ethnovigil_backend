@@ -1,6 +1,6 @@
 # Addendum au cahier des charges — Fiche d’enquête terrain (J5.3)
 
-Reçu le 19 novembre 2026 : « Fiche d’enquête ethnobotanique et de phytovigilance », version du 10 novembre 2026. Cet addendum complète `Cahier_des_charges_fonctionnel.docx`, qui n’est pas modifié. Il compare chaque champ de la fiche papier au modèle livré en J5/J5.1 (ADR-0019) et propose les évolutions nécessaires. La décision de modélisation est l’ADR-0021, acceptée le 20 novembre 2026. Son implémentation correspond au jalon J5.3.
+Reçu le 19 novembre 2026 : « Fiche d’enquête ethnobotanique et de phytovigilance », version du 10 novembre 2026. Cet addendum complète `Cahier_des_charges_fonctionnel.docx`, qui n’est pas modifié. Il compare chaque champ de la fiche papier au modèle livré en J5/J5.1 (ADR-0019) et propose les évolutions nécessaires. La décision de modélisation est l’ADR-0021, acceptée le 20 novembre 2026. Elle est implémentée au jalon J5.3 (20 novembre 2026) : les champs « Manquant » et « Partiel » ci-dessous sont désormais saisis, sauf la liste de localités modifiable par l’administrateur et les définitions de la gravité (voir « Mise en œuvre » dans l’ADR-0021). Les tableaux décrivent l’écart constaté avant J5.3.
 
 ## Principes repris de la fiche
 

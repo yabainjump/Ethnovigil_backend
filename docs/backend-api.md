@@ -33,6 +33,17 @@ Toutes les routes sont sous `/api`. La santé `GET /api/health` reste publique. 
 
 **J5 (ADR-0019)** : une observation (REST ou `sync/push`) accepte les champs facultatifs `plantOrigins` et `adverseEvents`, et pour chaque usage `plantParts`, `preparationMethods`, `administrationRoutes`, `plantQuantity`, `preparedQuantity`, `administeredQuantity`, `useDuration` et `doseStatus`. Les valeurs hors des listes fermées sont refusées. En synchronisation, une incohérence renvoie `rejected` avec l’un des codes `unknown_related_use`, `duplicate_use_id`, `duplicate_adverse_event_id`, `concomitant_products_without_report` ou `contradictory_consequences` ; en REST, elle renvoie `400`. Une clé absente conserve la valeur existante, et une liste vide efface. Les instantanés de synchronisation et les lectures REST incluent ces champs.
 
+**J5.3 (ADR-0021)** : champs facultatifs supplémentaires, avec la même règle « clé absente = valeur conservée » (`null` efface un nombre).
+
+| Niveau | Champs |
+|---|---|
+| Observation | `formNumber`, `harvestPlaces`, `harvestVillage`, `harvestSeason`, `harvestMonth` |
+| Source | `informantProfile`, `informantSex`, `informantAgeYears`, `informantAgeGroup`, `pregnancyAdvice`, `pregnancyAdvicePlants`, `childAdvice`, `childAdvicePlants` |
+| Usage | `mixtureStatus`, `mixturePlants`, `mixtureSubstances`, `mixtureFrequency` |
+| Manifestation | `bodySystems`, `onsetCategory`, `doseAtEvent`, `doseComparison`, `intakesBeforeEvent`, `treatmentDurationDays`, `patientAgeValue`, `patientAgeUnit`, `patientAgeGroup`, `pregnancy`, `pregnancyMonth`, `breastfeeding` |
+
+En synchronisation, une incohérence renvoie `rejected` avec l’un des codes suivants : `inconsistent_age_group`, `invalid_patient_age`, `pregnancy_month_without_pregnancy`, `contradictory_body_systems`, `inconsistent_body_system` (`bodySystem` doit être le premier élément de `bodySystems`), `mixture_details_without_mixture`, `advice_plants_without_yes` ou `duplicate_form_number` (numéro de fiche déjà utilisé dans l’enquête, sans tenir compte de la casse). En REST, elle renvoie `400`, ou `409` pour un numéro de fiche en double.
+
 Une révision obsolète renvoie `409`. Un collecteur hors périmètre reçoit `403`; une ressource inexistante `404`. Les propriétés inconnues, UUID invalides, textes hors bornes et coordonnées invalides sont rejetés avec `400`. Les erreurs `500` ne divulguent ni requête SQL ni contenu métier.
 
 ### Photographies privées J3.3

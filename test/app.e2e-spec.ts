@@ -1345,6 +1345,86 @@ describe('EthnoVigil API (e2e)', () => {
       });
   });
 
+  it('synchronizes the field-sheet details, keeps them for J5 clients and enforces their consistency (J5.3)', async () => {
+    const surveyId = randomUUID(); const observationId = randomUUID(); const useId = randomUUID(); const sourceId = randomUUID(); const eventId = randomUUID();
+    const push = (operations: unknown[]) =>
+      request(app.getHttpServer()).post('/api/v1/sync/push').set('Authorization', `Bearer ${token}`).send({ operations }).expect(201);
+    await push([{ operationId: randomUUID(), entityType: 'survey', entityId: surveyId, action: 'upsert', baseRevision: 0,
+      payload: { id: surveyId, code: 'ENQ-2026-J5300001', title: 'Fiche terrain', investigatorName: 'Collector Test', region: 'Ouest', department: 'Ndé',
+        subdivision: '', locality: 'Bazou', objective: '', generalNotes: '', status: 'draft', revision: 1, createdAt: now, updatedAt: now } }]);
+    const j5Use = { id: useId, category: 'medicinal', reportedIndication: 'paludisme', plantPart: '', reportedPreparation: '', reportedAdministration: '',
+      reportedFrequency: '', reportedPrecautions: '', notes: '', plantParts: ['leaf'], preparationMethods: ['decoction'], administrationRoutes: ['oral'],
+      plantQuantity: '', preparedQuantity: '', administeredQuantity: '', useDuration: '', doseStatus: 'not-asked' };
+    const j5Source = { id: sourceId, type: 'interview', respondentAlias: 'R-12', collectedAt: now, consent: 'obtained', provenanceNotes: '' };
+    const j5Event = { id: eventId, relatedUseId: useId, reportedTerm: 'brûlures au ventre', bodySystem: 'digestive', onsetPeriod: '', onsetDelay: '',
+      duration: '', perceivedIntensity: '', evolution: 'resolved', plantContinuation: 'stopped', rechallenge: 'unknown', severity: 'mild', consequences: [],
+      consequenceNotes: '', concomitantStatus: 'none', concomitantProducts: [], otherFactors: '', notes: '' };
+    const j5Payload = {
+      id: observationId, surveyId, revision: 1, createdAt: now, updatedAt: now, localName: 'Ndolé', localNameLanguage: 'Medumba', presumedScientificName: '',
+      botanicalFamily: '', otherLocalNames: [], identificationCertainty: 'unknown', identificationStatus: 'unknown', identificationNotes: '', lifeForm: 'unknown',
+      generalDescription: '', leavesDescription: '', flowersDescription: '', fruitsDescription: '', barkOrStemDescription: '', rootsDescription: '',
+      observedHabitat: '', plantCondition: '', additionalNotes: '', plantOrigins: ['wild'], uses: [j5Use], sources: [j5Source], adverseEvents: [j5Event],
+    };
+    const fieldSheet = {
+      ...j5Payload, formNumber: 'F-031', harvestPlaces: ['forest', 'market'], harvestVillage: 'Bazou centre', harvestSeason: 'rainy-season', harvestMonth: 9,
+      uses: [{ ...j5Use, mixtureStatus: 'mixture', mixturePlants: 'citronnelle', mixtureSubstances: ['honey'], mixtureFrequency: 'often' }],
+      sources: [{ ...j5Source, informantProfile: 'traditional-healer', informantSex: 'female', informantAgeYears: 47, informantAgeGroup: '45-49',
+        pregnancyAdvice: 'yes', pregnancyAdvicePlants: 'écorce amère', childAdvice: 'dont-know', childAdvicePlants: '' }],
+      adverseEvents: [{ ...j5Event, bodySystems: ['digestive', 'hepatic'], onsetCategory: 'early', doseAtEvent: '2 verres', doseComparison: 'higher',
+        intakesBeforeEvent: 3, treatmentDurationDays: 4, patientAgeValue: 8, patientAgeUnit: 'months', patientAgeGroup: 'infant', pregnancy: 'no',
+        pregnancyMonth: null, breastfeeding: 'unknown', evolution: 'recovered' }],
+    };
+    const created = await push([{ operationId: randomUUID(), entityType: 'observation', entityId: observationId, action: 'upsert', baseRevision: 0, payload: fieldSheet }]);
+    expect(created.body.results[0]).toMatchObject({ status: 'accepted', serverRevision: 1 });
+    const snapshot = created.body.results[0].serverSnapshot;
+    expect(snapshot).toMatchObject({ formNumber: 'F-031', harvestPlaces: ['forest', 'market'], harvestSeason: 'rainy-season', harvestMonth: 9 });
+    expect(snapshot.uses[0]).toMatchObject({ mixtureStatus: 'mixture', mixtureSubstances: ['honey'], mixtureFrequency: 'often' });
+    expect(snapshot.sources[0]).toMatchObject({ informantProfile: 'traditional-healer', informantAgeYears: 47, informantAgeGroup: '45-49', pregnancyAdvicePlants: 'écorce amère' });
+    expect(snapshot.adverseEvents[0]).toMatchObject({ bodySystem: 'digestive', bodySystems: ['digestive', 'hepatic'], onsetCategory: 'early', intakesBeforeEvent: 3,
+      patientAgeValue: 8, patientAgeUnit: 'months', patientAgeGroup: 'infant', evolution: 'recovered' });
+
+    // Un client J5 renvoie la fiche sans les champs J5.3 : ils sont conservés.
+    const j5Update = await push([{ operationId: randomUUID(), entityType: 'observation', entityId: observationId, action: 'upsert', baseRevision: 1,
+      payload: { ...j5Payload, revision: 2, additionalNotes: 'modifié par un client J5' } }]);
+    expect(j5Update.body.results[0]).toMatchObject({ status: 'accepted', serverRevision: 2 });
+    const kept = j5Update.body.results[0].serverSnapshot;
+    expect(kept).toMatchObject({ formNumber: 'F-031', harvestVillage: 'Bazou centre', additionalNotes: 'modifié par un client J5' });
+    expect(kept.sources[0]).toMatchObject({ informantProfile: 'traditional-healer', informantAgeGroup: '45-49' });
+    expect(kept.uses[0]).toMatchObject({ mixtureStatus: 'mixture', mixturePlants: 'citronnelle' });
+    expect(kept.adverseEvents[0]).toMatchObject({ bodySystems: ['digestive', 'hepatic'], patientAgeGroup: 'infant', doseComparison: 'higher' });
+    // Un client J5 qui change le système unique remplace la liste par ce seul système.
+    const j5System = await push([{ operationId: randomUUID(), entityType: 'observation', entityId: observationId, action: 'upsert', baseRevision: 2,
+      payload: { ...j5Payload, revision: 3, adverseEvents: [{ ...j5Event, bodySystem: 'cutaneous' }] } }]);
+    expect(j5System.body.results[0].serverSnapshot.adverseEvents[0]).toMatchObject({ bodySystem: 'cutaneous', bodySystems: ['cutaneous'], patientAgeGroup: 'infant' });
+
+    const invalid = (payload: Record<string, unknown>) => ({ operationId: randomUUID(), entityType: 'observation', entityId: observationId, action: 'upsert',
+      baseRevision: 3, payload: { ...fieldSheet, revision: 4, ...payload } });
+    const event = fieldSheet.adverseEvents[0]; const source = fieldSheet.sources[0]; const use = fieldSheet.uses[0];
+    const rejected = await push([
+      invalid({ adverseEvents: [{ ...event, patientAgeGroup: 'child' }] }),
+      invalid({ sources: [{ ...source, informantAgeGroup: '18-24' }] }),
+      invalid({ adverseEvents: [{ ...event, pregnancy: 'unknown', pregnancyMonth: 5 }] }),
+      invalid({ adverseEvents: [{ ...event, bodySystem: 'hepatic' }] }),
+      invalid({ uses: [{ ...use, mixtureStatus: 'single' }] }),
+      invalid({ sources: [{ ...source, pregnancyAdvice: 'no' }] }),
+      invalid({ harvestMonth: 13 }),
+      invalid({ adverseEvents: [{ ...event, evolution: 'toxic' }] }),
+    ]);
+    expect(rejected.body.results.map((item: { status: string; code: string }) => `${item.status}:${item.code}`)).toEqual([
+      'rejected:inconsistent_age_group', 'rejected:inconsistent_age_group', 'rejected:pregnancy_month_without_pregnancy', 'rejected:inconsistent_body_system',
+      'rejected:mixture_details_without_mixture', 'rejected:advice_plants_without_yes', 'rejected:invalid_payload', 'rejected:invalid_payload',
+    ]);
+
+    // Le numéro de fiche est unique dans l'enquête, sans tenir compte de la casse.
+    const otherId = randomUUID();
+    const duplicate = await push([{ operationId: randomUUID(), entityType: 'observation', entityId: otherId, action: 'upsert', baseRevision: 0,
+      payload: { ...j5Payload, id: otherId, formNumber: 'f-031', uses: [], sources: [], adverseEvents: [] } }]);
+    expect(duplicate.body.results[0]).toMatchObject({ status: 'rejected', code: 'duplicate_form_number' });
+    const stored = await dataSource.query<Array<{ body_systems: string[]; informant_age_group: string }>>(
+      `SELECT a.body_systems, s.informant_age_group FROM adverse_events a JOIN information_sources s ON s.observation_id = a.observation_id WHERE a.observation_id = $1`, [observationId]);
+    expect(stored[0]).toMatchObject({ body_systems: ['cutaneous'], informant_age_group: '45-49' });
+  });
+
   it('restricts role changes to administrators and invalidates stale-role tokens', async () => {
     await request(app.getHttpServer())
       .patch(`/api/v1/users/${otherUserId}/role`)
