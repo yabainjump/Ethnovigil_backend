@@ -192,6 +192,9 @@ Le formulaire garde ses 7 étapes. Les champs de la fiche papier s’insèrent d
 - **Âge** : l’âge réel est un champ numérique facultatif, suivi de la tranche d’âge en `ion-select`. Quand l’âge réel suffit à fixer la tranche, celle-ci se remplit seule et une indication « Tranche déduite de l’âge réel » s’affiche. Pour la personne ayant présenté l’effet, l’âge s’accompagne d’une unité (ans, mois, jours). Une indication rappelle que l’informateur et cette personne peuvent être différents et qu’aucun nom n’est demandé.
 - **Suggestions de saisie** : sous un champ libre vide, des pastilles proposent les valeurs de la fiche : Medumba pour la langue, les quatre localités pour l’enquête. Elles reprennent le gabarit des Chips Botaniques (44 px, `focus-visible`) et ne remplacent jamais la saisie libre.
 - **Numéro de fiche** : premier champ de l’étape Identification, facultatif. Un numéro déjà utilisé dans l’enquête ramène à cette étape avec un message d’erreur sous le champ.
+- **Localités** : écran `/localities-admin`, accessible à l’administrateur depuis « Plus ». Un panneau unique contient le champ d’ajout et la liste. Chaque ligne porte le nom, deux boutons ↑ ↓ de 44 px pour l’ordre, et un interrupteur « proposée ». Une localité désactivée est barrée en texte secondaire. Il n’y a pas de suppression.
+- **Choix longs** : la valeur affichée d’un `ion-select` passe à la ligne au lieu d’être tronquée (style global).
+- **Restauration** : une indication rappelle de choisir le fichier avec le bouton de l’application (Documents › EthnoVigil), et non depuis l’application Fichiers du téléphone.
 - **Export** : deux réglages s’ajoutent avant l’action : « Âges » (tranches, tranches et âges réels, exclus) et « Inclure sexe, grossesse et allaitement », désactivé par défaut. Une indication en texte secondaire rappelle le risque de réidentification.
 
 ---

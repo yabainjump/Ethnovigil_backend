@@ -114,3 +114,5 @@ Les erreurs externes sont bornées et ne renvoient ni secret ni contenu scientif
 - `GET /api/v1/catalog-packages` : paquets publiés ciblés; admin voit aussi les brouillons.
 - `POST /api/v1/catalog-packages` et `PATCH /:id/publish` : création et matérialisation d’un paquet, admin.
 - `GET /api/v1/catalog-packages/:id/species` : contenu paginé d’un paquet publié pour cache local.
+
+**Localités proposées (J5.3, ADR-0021)** : `GET /api/v1/localities` renvoie les localités actives à tout compte connecté, triées par position. Les routes suivantes sont réservées à l’administrateur : `GET /api/v1/localities/all` (actives et désactivées), `POST /api/v1/localities` (`name` de 1 à 160 caractères visibles, `position` facultative de 0 à 10 000) et `PATCH /api/v1/localities/:id` (`name`, `position`, `active`). Un nom déjà présent, casse ignorée, renvoie `409`. Il n’y a pas de suppression : une localité est désactivée. Chaque écriture est auditée (`entity_type = locality`). La localité d’une enquête reste un texte libre, sans lien vers cette table.

@@ -359,4 +359,15 @@ export class SyncConflictEntity {
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;
 }
 
-export const DATABASE_ENTITIES = [UserEntity, UserProfileEntity, AccreditationEntity, BotanicalSpeciesEntity, IdentificationProposalEntity, AiDatasetAssetEntity, SurveyEntity, ObservationEntity, UseEntity, SourceEntity, LocationEntity, PhotoEntity, AdverseEventEntity, AuditEventEntity, SyncOperationEntity, SyncChangeEntity, SyncConflictEntity];
+/** Localités proposées à la saisie d'une enquête (ADR-0021) : liste de référence modifiable par l'administrateur. */
+@Entity('localities')
+export class LocalityEntity {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Column({ length: 160 }) name: string;
+  @Column('integer', { default: 0 }) position: number;
+  @Column({ default: true }) active: boolean;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt: Date;
+}
+
+export const DATABASE_ENTITIES = [LocalityEntity,UserEntity, UserProfileEntity, AccreditationEntity, BotanicalSpeciesEntity, IdentificationProposalEntity, AiDatasetAssetEntity, SurveyEntity, ObservationEntity, UseEntity, SourceEntity, LocationEntity, PhotoEntity, AdverseEventEntity, AuditEventEntity, SyncOperationEntity, SyncChangeEntity, SyncConflictEntity];

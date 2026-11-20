@@ -2,7 +2,7 @@
 
 ## Jalon courant
 
-Jalon 5 implémenté le 17 novembre 2026 et recetté sur téléphone le 19 novembre 2026 : manifestations rapportées (J5), listes contrôlées pour usage, préparation, voie et dose (J5.1), export CSV et sauvegarde chiffrée (J5.2). J5.3, l’alignement de la saisie sur la fiche d’enquête terrain (ADR-0021), est implémenté et recetté sur téléphone le 20 novembre 2026 : SQLite v6, migration PostgreSQL additive, tranches d’âge, export protégé. Le jalon 4 est clos côté technique : la migration J4.2 est appliquée et le pilote réel de dix taxons a produit dix propositions, qui attendent la revue d’un scientifique habilité. Aucun modèle IA n’est déclaré disponible faute de dataset scientifique réel.
+Jalon 5 implémenté le 17 novembre 2026 et recetté sur téléphone le 19 novembre 2026 : manifestations rapportées (J5), listes contrôlées pour usage, préparation, voie et dose (J5.1), export CSV et sauvegarde chiffrée (J5.2). J5.3, l’alignement de la saisie sur la fiche d’enquête terrain (ADR-0021), est implémenté et recetté sur téléphone le 20 novembre 2026 : SQLite v6, migration PostgreSQL additive, tranches d’âge, export protégé, liste de localités modifiable par l’administrateur. **Le jalon 5 est clos le 20 novembre 2026** : la restauration par le sélecteur de fichiers Android et sur un appareil vierge est vérifiée. Le jalon 4 est clos côté technique : la migration J4.2 est appliquée et le pilote réel de dix taxons a produit dix propositions, qui attendent la revue d’un scientifique habilité. Aucun modèle IA n’est déclaré disponible faute de dataset scientifique réel.
 
 Le plafond pilote historique de 50–200 espèces est abandonné par l’ADR-0014. PostgreSQL dispose d’un modèle extensible, d’index de recherche, d’une pagination, de connecteurs indépendants, de jobs avec checkpoint/pause/reprise et de paquets Android sélectifs. La migration additive est appliquée. Le pilote réel de dix taxons a collecté dix candidats sur dix sans erreur et reste entièrement `pending`; aucun taxon n’a été publié automatiquement.
 
@@ -106,11 +106,11 @@ Aucune reconnaissance IA, normalisation automatique de terme, inférence de caus
 
 ## Prochaine reprise
 
-1. Contrôle manuel restant de J5 : choisir un `.evbackup` avec le sélecteur de fichiers Android et le restaurer sur un appareil vierge ou réinstallé.
-2. Revue scientifique des 10 propositions J4.2 et des candidats J4.1 par un réviseur habilité. Elle est aussi requise pour le module in silico, qui ne rapproche que les observations à identification confirmée.
-3. À fournir avant J7 : les noms des 3 à 5 plantes de démonstration. Les autres points des addenda ont été retenus par défaut le 20 novembre 2026.
-4. Suite de J5.3, si l’équipe le souhaite : liste de localités modifiable par l’administrateur (nouvelle ressource d’API) et texte exact des définitions de la gravité de la fiche, à fournir pour l’aide à la saisie.
-5. J6, soumis à approbation : statistiques descriptives (plante → manifestation, par système, préparation, voie, localité, profil de l’informateur et du patient), puis normalisation assistée des termes et comparaison terrain/littérature, toujours sous validation humaine (cahier des charges § 9, 20 à 23).
+1. J6, lancé le 20 novembre 2026 : statistiques descriptives et associations plante–manifestation, sans IA. Elles sont calculées sur le serveur pour les chercheurs (toute l’étude) et sur le téléphone pour l’enquêteur (ses propres fiches, hors ligne). Le tableau de bord chercheur et l’export suivent (cahier des charges § 21, 25 et 31).
+2. J6.1 : normalisation assistée des termes rapportés et détection des doublons de noms, avec validation humaine (§ 9, 10 et 23).
+3. J6.2 : comparaison terrain/littérature et liste de pistes à investiguer, sans conclusion de causalité (§ 20 et 22).
+4. Revue scientifique des 10 propositions J4.2 et des candidats J4.1 par un réviseur habilité. Elle est aussi requise pour le module in silico, qui ne rapproche que les observations à identification confirmée.
+5. À fournir avant J7 : les noms des 3 à 5 plantes de démonstration. Les autres points des addenda ont été retenus par défaut le 20 novembre 2026.
 6. J7 à J10 (ADR-0022 accepté) : moteur phytochimique (J7), prédiction toxicologique et rapports (J8), docking (J9), IA documentaire et fiche intégrée (J10).
 
 Publication : le code est publié en deux dépôts, `ethnovigil_frontend` et `ethnovigil_backend` (ADR-0018) ; la documentation vit dans le dépôt backend.

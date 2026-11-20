@@ -40,6 +40,8 @@ Règles de cohérence, appliquées par le store avant l’outbox puis vérifiée
 - `bodySystem` est le premier élément de `bodySystems`;
 - les détails du mélange, les plantes citées et le mois de grossesse n’existent que si la réponse parente est « en mélange » ou « oui ».
 
+Localités proposées : table serveur `localities` (migration `Localities1763700000000`, initialisée avec les quatre localités de la fiche), modifiable par l’administrateur. Le téléphone garde la dernière liste reçue dans `localStorage` (`ethnovigil-localities`). Ce sont des noms de lieux publics, sans donnée d’enquête, et ils restent proposés hors ligne. Sans liste reçue, les quatre localités de la fiche sont proposées.
+
 Compatibilité : un client J5 qui n’envoie pas ces clés ne les efface pas. S’il change le système unique, la liste devient ce seul système. La sauvegarde chiffrée passe en version de contenu 2; une sauvegarde J5.2 (version 1) reste restaurable.
 
 ## Évolution acceptée, non implémentée

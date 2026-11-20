@@ -1425,6 +1425,27 @@ describe('EthnoVigil API (e2e)', () => {
     expect(stored[0]).toMatchObject({ body_systems: ['cutaneous'], informant_age_group: '45-49' });
   });
 
+  it('serves the field-sheet localities to everyone and lets only an administrator change them', async () => {
+    const server = app.getHttpServer();
+    const names = (body: Array<{ name: string }>) => body.map((item) => item.name);
+    const initial = await request(server).get('/api/v1/localities').set('Authorization', `Bearer ${token}`).expect(200);
+    expect(names(initial.body)).toEqual(['Bangangté', 'Bazou', 'Banekane', 'Banngoulap']);
+    await request(server).get('/api/v1/localities').expect(401);
+    await request(server).post('/api/v1/localities').set('Authorization', `Bearer ${token}`).send({ name: 'Bamena' }).expect(403);
+    await request(server).get('/api/v1/localities/all').set('Authorization', `Bearer ${reviewerToken}`).expect(403);
+    const created = await request(server).post('/api/v1/localities').set('Authorization', `Bearer ${adminToken}`).send({ name: '  Bamena ', position: 4 }).expect(201);
+    expect(created.body).toMatchObject({ name: 'Bamena', position: 4, active: true });
+    await request(server).post('/api/v1/localities').set('Authorization', `Bearer ${adminToken}`).send({ name: 'bamena' }).expect(409);
+    await request(server).post('/api/v1/localities').set('Authorization', `Bearer ${adminToken}`).send({ name: '   ' }).expect(400);
+    await request(server).patch(`/api/v1/localities/${created.body.id}`).set('Authorization', `Bearer ${adminToken}`).send({ active: false }).expect(200);
+    const visible = await request(server).get('/api/v1/localities').set('Authorization', `Bearer ${token}`).expect(200);
+    expect(names(visible.body)).not.toContain('Bamena');
+    const all = await request(server).get('/api/v1/localities/all').set('Authorization', `Bearer ${adminToken}`).expect(200);
+    expect(all.body.find((item: { name: string }) => item.name === 'Bamena')).toMatchObject({ active: false });
+    const audit = await dataSource.query<Array<{ count: number }>>(`SELECT count(*)::int AS count FROM audit_events WHERE entity_type = 'locality' AND entity_id = $1`, [created.body.id]);
+    expect(audit[0].count).toBe(2);
+  });
+
   it('restricts role changes to administrators and invalidates stale-role tokens', async () => {
     await request(app.getHttpServer())
       .patch(`/api/v1/users/${otherUserId}/role`)

@@ -251,3 +251,30 @@ Recette Android sur SM-S9180 (USB, API par le proxy HTTPS LAN, compte collecteur
 - Export CSV par défaut : la tranche d’âge est présente ; l’âge réel, le sexe, la grossesse et l’allaitement sont absents ; colonne « Digestif | Hépatique ». Les fichiers ont été supprimés du téléphone après contrôle.
 
 Non vérifié sur l’appareil : export avec âges réels et données sensibles (couvert par les tests), restauration d’une sauvegarde J5.2 (couverte par les tests). Limite d’affichage connue : le libellé long de la tranche d’âge est tronqué dans la liste déroulante fermée, comme « Autres produits rapportés » en J5.
+
+## Clôture du jalon 5 — 20 novembre 2026
+
+- Liste de localités modifiable par l’administrateur :
+  - E2E PostgreSQL (19 tests réussis) : lecture par un collecteur, `401` sans session, `403` pour l’écriture par un collecteur et pour la liste complète par un réviseur, création, doublon `409` casse ignorée, nom vide `400`, désactivation et audit.
+  - Frontend : 14 fichiers, 59 tests réussis, dont la liste de repli, le cache hors ligne et l’absence d’appel sans session.
+- Téléphone SM-S9180 :
+  - une localité ajoutée par l’administrateur apparaît dans les suggestions du formulaire d’enquête, puis disparaît après sa désactivation ;
+  - le cache local est mis à jour.
+- Écran d’administration (navigateur, 384 px, compte admin) :
+  - lien « Gérer les localités » visible dans Plus ;
+  - liste ordonnée, localité désactivée barrée ;
+  - doublon refusé avec « Cette localité existe déjà. » ;
+  - aucun débordement horizontal.
+  - Défaut trouvé et corrigé : le formulaire d’ajout, sans `[formGroup]`, rechargeait la page.
+  - Défaut toujours présent sur le téléphone : l’APK installé ce jour contient encore ce défaut. La correction n’y sera visible qu’avec la prochaine compilation.
+- Restauration avec le sélecteur de fichiers natif d’Android (contrôle manuel resté ouvert en J5) :
+  - sauvegarde créée sur le téléphone (1 enquête, 2 observations, contenu version 2) ;
+  - le sélecteur s’ouvre par un vrai toucher et le fichier est choisi par l’utilisateur ;
+  - déchiffrement et restauration additive réussis : 3 éléments déjà présents, rien d’écrasé ;
+  - toucher le fichier depuis l’application « Mes fichiers » de Samsung affiche « aucune application ne peut ouvrir ce type de fichier ». Une indication est ajoutée à l’écran.
+- Restauration sur appareil vierge :
+  - application web, Chrome headless avec un profil neuf (IndexedDB vide), synchronisation bloquée pour ne rien télécharger du serveur ;
+  - 1 enquête et 2 observations restaurées, avec numéro de fiche, mélange et tranche d’âge de l’informateur.
+  - Un premier essai sans blocage avait d’abord téléchargé les fiches par la synchronisation : il ne testait donc pas un appareil vierge.
+- Fichiers de sauvegarde et profils de navigateur de test supprimés après contrôle. La localité de test « Bamena » reste désactivée dans la base locale.
+- La valeur longue d’un `ion-select` passe désormais à la ligne (style global), au lieu d’être tronquée.
