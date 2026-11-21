@@ -1428,22 +1428,63 @@ describe('EthnoVigil API (e2e)', () => {
   it('serves the field-sheet localities to everyone and lets only an administrator change them', async () => {
     const server = app.getHttpServer();
     const names = (body: Array<{ name: string }>) => body.map((item) => item.name);
+    // La base E2E est conservée entre deux passages : le nom ajouté doit être unique.
+    const added = `Bamena ${randomUUID().slice(0, 8)}`;
     const initial = await request(server).get('/api/v1/localities').set('Authorization', `Bearer ${token}`).expect(200);
-    expect(names(initial.body)).toEqual(['Bangangté', 'Bazou', 'Banekane', 'Banngoulap']);
+    expect(names(initial.body).slice(0, 4)).toEqual(['Bangangté', 'Bazou', 'Banekane', 'Banngoulap']);
     await request(server).get('/api/v1/localities').expect(401);
-    await request(server).post('/api/v1/localities').set('Authorization', `Bearer ${token}`).send({ name: 'Bamena' }).expect(403);
+    await request(server).post('/api/v1/localities').set('Authorization', `Bearer ${token}`).send({ name: added }).expect(403);
     await request(server).get('/api/v1/localities/all').set('Authorization', `Bearer ${reviewerToken}`).expect(403);
-    const created = await request(server).post('/api/v1/localities').set('Authorization', `Bearer ${adminToken}`).send({ name: '  Bamena ', position: 4 }).expect(201);
-    expect(created.body).toMatchObject({ name: 'Bamena', position: 4, active: true });
-    await request(server).post('/api/v1/localities').set('Authorization', `Bearer ${adminToken}`).send({ name: 'bamena' }).expect(409);
+    const created = await request(server).post('/api/v1/localities').set('Authorization', `Bearer ${adminToken}`).send({ name: `  ${added} `, position: 4 }).expect(201);
+    expect(created.body).toMatchObject({ name: added, position: 4, active: true });
+    await request(server).post('/api/v1/localities').set('Authorization', `Bearer ${adminToken}`).send({ name: added.toUpperCase() }).expect(409);
     await request(server).post('/api/v1/localities').set('Authorization', `Bearer ${adminToken}`).send({ name: '   ' }).expect(400);
     await request(server).patch(`/api/v1/localities/${created.body.id}`).set('Authorization', `Bearer ${adminToken}`).send({ active: false }).expect(200);
     const visible = await request(server).get('/api/v1/localities').set('Authorization', `Bearer ${token}`).expect(200);
-    expect(names(visible.body)).not.toContain('Bamena');
+    expect(names(visible.body)).not.toContain(added);
     const all = await request(server).get('/api/v1/localities/all').set('Authorization', `Bearer ${adminToken}`).expect(200);
-    expect(all.body.find((item: { name: string }) => item.name === 'Bamena')).toMatchObject({ active: false });
+    expect(all.body.find((item: { name: string }) => item.name === added)).toMatchObject({ active: false });
     const audit = await dataSource.query<Array<{ count: number }>>(`SELECT count(*)::int AS count FROM audit_events WHERE entity_type = 'locality' AND entity_id = $1`, [created.body.id]);
     expect(audit[0].count).toBe(2);
+  });
+
+  it('computes descriptive statistics scoped by role and matching the stored data (J6)', async () => {
+    const server = app.getHttpServer();
+    const [{ owner_id: collectorId }] = await dataSource.query<Array<{ owner_id: string }>>(`SELECT owner_id FROM surveys WHERE code = 'ENQ-2026-J5300001'`);
+    const countSql = (where: string, values: unknown[] = []) => dataSource.query<Array<{ count: number }>>(
+      `SELECT count(*)::int AS count FROM observations o JOIN surveys s ON s.id = o.survey_id WHERE o.deleted_at IS NULL AND s.deleted_at IS NULL ${where}`, values).then((rows) => rows[0].count);
+
+    await request(server).get('/api/v1/statistics').expect(401);
+    const own = await request(server).get('/api/v1/statistics').set('Authorization', `Bearer ${token}`).expect(200);
+    expect(own.body.scope).toBe('own');
+    expect(own.body.totals.observations).toBe(await countSql('AND s.owner_id = $1', [collectorId]));
+    const study = await request(server).get('/api/v1/statistics').set('Authorization', `Bearer ${reviewerToken}`).expect(200);
+    expect(study.body.scope).toBe('study');
+    expect(study.body.totals.observations).toBe(await countSql(''));
+    expect(study.body.totals.observations).toBeGreaterThanOrEqual(own.body.totals.observations);
+
+    const [{ count: storedEvents }] = await dataSource.query<Array<{ count: number }>>(
+      `SELECT count(*)::int AS count FROM adverse_events a JOIN observations o ON o.id = a.observation_id JOIN surveys s ON s.id = o.survey_id
+       WHERE o.deleted_at IS NULL AND s.deleted_at IS NULL AND s.owner_id = $1`, [collectorId]);
+    expect(own.body.totals.manifestations).toBe(storedEvents);
+    expect(own.body.totals.manifestations).toBeGreaterThan(0);
+    const [{ count: hepatic }] = await dataSource.query<Array<{ count: number }>>(
+      `SELECT count(*)::int AS count FROM adverse_events a JOIN observations o ON o.id = a.observation_id JOIN surveys s ON s.id = o.survey_id
+       WHERE o.deleted_at IS NULL AND s.deleted_at IS NULL AND s.owner_id = $1 AND (CASE WHEN cardinality(a.body_systems) > 0 THEN 'hepatic' = ANY(a.body_systems) ELSE a.body_system = 'hepatic' END)`, [collectorId]);
+    const filtered = await request(server).get('/api/v1/statistics').query({ bodySystem: 'hepatic' }).set('Authorization', `Bearer ${token}`).expect(200);
+    expect(filtered.body.totals.manifestations).toBe(hepatic);
+    expect(filtered.body.frequencies.bodySystems.find((item: { value: string }) => item.value === 'hepatic')?.count ?? 0).toBe(hepatic);
+    expect(filtered.body.options.terms.length).toBe(own.body.options.terms.length);
+
+    const plant = own.body.plants[0];
+    const byPlant = await request(server).get('/api/v1/statistics').query({ plant: plant.key }).set('Authorization', `Bearer ${token}`).expect(200);
+    expect(byPlant.body.totals).toMatchObject({ plants: 1, observations: plant.observations, manifestations: plant.manifestations });
+    const term = own.body.frequencies.terms[0];
+    const byTerm = await request(server).get('/api/v1/statistics').query({ term: term.value }).set('Authorization', `Bearer ${token}`).expect(200);
+    expect(byTerm.body.totals.manifestations).toBe(term.count);
+
+    await request(server).get('/api/v1/statistics').query({ bodySystem: 'toxic' }).set('Authorization', `Bearer ${token}`).expect(400);
+    await request(server).get('/api/v1/statistics').query({ unknown: '1' }).set('Authorization', `Bearer ${token}`).expect(400);
   });
 
   it('restricts role changes to administrators and invalidates stale-role tokens', async () => {

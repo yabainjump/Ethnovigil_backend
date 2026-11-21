@@ -93,6 +93,15 @@ La fiche papier « ethnobotanique et phytovigilance » ajoute le profil de l’i
 
 La correspondance champ par champ est dans `cahier-des-charges-fiche-terrain-addendum.md`.
 
+## Statistiques descriptives — J6
+
+L’ADR-0023 définit un calcul unique, `computeFieldStatistics`, copié côte à côte dans le frontend (`core/statistics`) et le backend (`src/statistics`) :
+
+- le téléphone l’applique hors ligne aux fiches de l’identité connectée (« Mes fiches ») ;
+- l’API l’applique aux données synchronisées (`GET /api/v1/statistics`), pour toute l’étude ou pour le seul collecteur selon le rôle.
+
+Rien n’est stocké ni synchronisé. L’écran `/statistics` est ouvert depuis l’onglet Analyse. Il présente des totaux, des tableaux de fréquence en barres, les plantes classées, les associations plante–manifestation, les filtres du cahier des charges § 21 et un export CSV au format long.
+
 ## Évolution acceptée, non implémentée : module d’analyse in silico — J7 à J10
 
 ```mermaid

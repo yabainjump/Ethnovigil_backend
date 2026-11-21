@@ -12,8 +12,9 @@ import { SpeciesModule } from './species/species.module.js';
 import { ValidationModule } from './validation/validation.module.js';
 import { AiModule } from './ai/ai.module.js';
 import { LocalitiesModule } from './localities/localities.module.js';
+import { StatisticsModule } from './statistics/statistics.module.js';
 
 @Module({
-  imports: [DatabaseModule, HealthModule, AuthModule, UsersModule, AccreditationsModule, SpeciesModule, ValidationModule, AiModule, LocalitiesModule, SurveysModule, ObservationsModule, SyncModule, PhotosModule],
+  imports: [DatabaseModule, HealthModule, AuthModule, UsersModule, AccreditationsModule, SpeciesModule, ValidationModule, AiModule, LocalitiesModule, StatisticsModule, SurveysModule, ObservationsModule, SyncModule, PhotosModule],
 })
 export class AppModule {}

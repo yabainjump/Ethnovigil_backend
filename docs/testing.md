@@ -278,3 +278,27 @@ Non vérifié sur l’appareil : export avec âges réels et données sensibles 
   - Un premier essai sans blocage avait d’abord téléchargé les fiches par la synchronisation : il ne testait donc pas un appareil vierge.
 - Fichiers de sauvegarde et profils de navigateur de test supprimés après contrôle. La localité de test « Bamena » reste désactivée dans la base locale.
 - La valeur longue d’un `ion-select` passe désormais à la ligne (style global), au lieu d’être tronquée.
+
+## Jalon J6, statistiques descriptives — 20 et 21 novembre 2026
+
+- `npm run lint` : réussi, frontend et backend.
+- Frontend `npm test -- --watch=false` : 17 fichiers, 69 tests réussis. Ils couvrent :
+  - les définitions de comptage (regroupement des textes, plante par nom scientifique présumé ou nom local, répondants, dénominateurs, choix multiples, « non classé ») ;
+  - les filtres du § 21 ;
+  - le calcul local « Mes fiches » ;
+  - l’appel serveur avec les seuls filtres renseignés ;
+  - les trois CSV ;
+  - les nombres au format français.
+- Backend `npm test` : 8 fichiers, 29 tests réussis, dont la copie serveur du module.
+- Backend `npm run test:e2e` (PostgreSQL) : 20 tests réussis.
+  - Le nouveau test vérifie `401` sans session, le périmètre `own`/`study` selon le rôle, et des totaux identiques aux comptages SQL (observations, manifestations, filtre « hépatique »). Il vérifie aussi les filtres par plante et par terme, et le refus `400` d’une valeur hors liste ou d’un paramètre inconnu.
+  - Défaut trouvé et corrigé au passage : le test des localités n’était pas rejouable sur la base E2E conservée ; le nom ajouté est désormais unique à chaque passage.
+- `npm run build` : réussi, sans dépassement de budget.
+- Navigateur (Chrome headless, profil neuf, 384 et 320 px), avec un compte collecteur puis l’administrateur :
+  - entrée « Ouvrir les statistiques » visible dans Analyse ;
+  - collecteur : 1 enquête, 2 observations, 3 manifestations, 3 associations, sans sélecteur « Toute l’étude » ; le filtre « Hépatique » ramène à 1 observation et 1 manifestation ;
+  - administrateur : les vues « Mes fiches » et « Toute l’étude » donnent les mêmes totaux (4 enquêtes, 14 observations), avec la tuile « Espèces validées » côté serveur ;
+  - aucun débordement horizontal.
+  - Défaut trouvé et corrigé : libellé « Toute l’étude » tronqué dans le sélecteur.
+- Téléphone SM-S9180, serveur rendu injoignable (proxy arrêté) : l’écran calcule hors ligne les mêmes totaux que le navigateur, et le tableau des systèmes indique son dénominateur.
+  - Défaut trouvé : pourcentages au format anglais (`66.7%`). Corrigé (`66,7 %`) et couvert par un test ; la correction n’a pas été revérifiée sur le téléphone.

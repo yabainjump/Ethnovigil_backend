@@ -116,3 +116,12 @@ Les erreurs externes sont bornées et ne renvoient ni secret ni contenu scientif
 - `GET /api/v1/catalog-packages/:id/species` : contenu paginé d’un paquet publié pour cache local.
 
 **Localités proposées (J5.3, ADR-0021)** : `GET /api/v1/localities` renvoie les localités actives à tout compte connecté, triées par position. Les routes suivantes sont réservées à l’administrateur : `GET /api/v1/localities/all` (actives et désactivées), `POST /api/v1/localities` (`name` de 1 à 160 caractères visibles, `position` facultative de 0 à 10 000) et `PATCH /api/v1/localities/:id` (`name`, `position`, `active`). Un nom déjà présent, casse ignorée, renvoie `409`. Il n’y a pas de suppression : une localité est désactivée. Chaque écriture est auditée (`entity_type = locality`). La localité d’une enquête reste un texte libre, sans lien vers cette table.
+
+**Statistiques descriptives (J6, ADR-0023)** : `GET /api/v1/statistics` exige une session. Le périmètre dépend du rôle : toute l’étude pour un réviseur ou l’administrateur (`scope: "study"`), ses propres enquêtes pour un collecteur (`scope: "own"`). Le client ne peut pas le choisir.
+
+- **Filtres facultatifs** : `plant`, `locality`, `term` (clés renvoyées dans `options`), `bodySystem`, `plantPart`, `preparation`, `route` (valeurs des listes contrôlées). Une valeur hors liste ou un paramètre inconnu renvoie `400`.
+- **Réponse** :
+  - `totals` : enquêtes, observations, plantes, espèces identifiées sur la fiche, espèces validées par un réviseur, répondants, manifestations, observations avec manifestation, associations plante–terme ;
+  - `denominators` et `frequencies` : 13 tableaux, avec effectif et part ;
+  - `plants` (classement), `systemAssociations`, `termAssociations` et `options`.
+- **Calcul** : en mémoire avec le module partagé, sans stockage, au plus 50 000 observations (`413` au-delà).

@@ -44,6 +44,15 @@ Localités proposées : table serveur `localities` (migration `Localities1763700
 
 Compatibilité : un client J5 qui n’envoie pas ces clés ne les efface pas. S’il change le système unique, la liste devient ce seul système. La sauvegarde chiffrée passe en version de contenu 2; une sauvegarde J5.2 (version 1) reste restaurable.
 
+## Statistiques — J6
+
+Les statistiques (ADR-0023) n’ajoutent ni table, ni store, ni migration, ni opération d’outbox. Elles sont recalculées à chaque affichage :
+
+- sur l’appareil, à partir des fiches locales de l’identité connectée, donc aussi hors ligne ;
+- sur le serveur, à partir des données synchronisées.
+
+Les CSV produits ne contiennent ni pseudonyme, ni âge réel, ni sexe.
+
 ## Évolution acceptée, non implémentée
 
 - **Module in silico (ADR-0022, accepté)** : données exclusivement serveur (métabolites, preuves, analyses, prédictions, docking, rapports), reliées aux taxons du catalogue. Rien n’est synchronisé vers SQLCipher ou IndexedDB : le protocole J3.2 et les données d’enquête restent inchangés.

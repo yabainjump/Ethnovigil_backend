@@ -197,6 +197,20 @@ Le formulaire garde ses 7 étapes. Les champs de la fiche papier s’insèrent d
 - **Restauration** : une indication rappelle de choisir le fichier avec le bouton de l’application (Documents › EthnoVigil), et non depuis l’application Fichiers du téléphone.
 - **Export** : deux réglages s’ajoutent avant l’action : « Âges » (tranches, tranches et âges réels, exclus) et « Inclure sexe, grossesse et allaitement », désactivé par défaut. Une indication en texte secondaire rappelle le risque de réidentification.
 
+
+## Statistiques — J6
+
+Écran `/statistics`, ouvert depuis l’onglet Analyse par la carte « Statistiques de terrain » (ADR-0023).
+
+- **Périmètre** : pour un réviseur ou l’administrateur, un `ion-segment` en tête bascule entre « Mes fiches » (calcul hors ligne) et « Toute l’étude » (serveur). Les libellés passent à la ligne plutôt que d’être tronqués. Une phrase en texte secondaire rappelle d’où viennent les chiffres. L’enquêteur ne voit que « Mes fiches », sans segment.
+- **Avertissement** : une note en Fond Ambre Léger (§ 2.3) reste visible en tête. Elle rappelle que les effectifs décrivent des déclarations, sans causalité ni toxicité, que les termes ne sont pas normalisés, et qu’un effectif inférieur à 5 demande de la prudence.
+- **Filtres** : un panneau de `ion-select` (plante, manifestation, système, localité, partie, préparation, voie) avec « Appliquer » et « Effacer ». Plante et manifestation s’ouvrent en feuille d’actions, car leurs listes sont longues.
+- **Tuiles de totaux** : petits blocs statistiques (`12px`, § 4.2) en grille auto-adaptative. Chiffre en Vert Forêt, libellé en texte secondaire. Les tuiles de manifestations utilisent le Fond Ambre Léger.
+- **Tableaux de fréquence** : composant partagé `app-frequency-bars`. Chaque ligne affiche libellé, effectif et part en texte, puis une barre décorative (`aria-hidden`) de 8 px, en Vert Émeraude ou en Ambre Pharmacovigilance pour les manifestations. La longueur est relative au plus grand effectif du tableau. Le dénominateur est indiqué sous le titre, avec la mention « plusieurs choix possibles » quand c’est le cas. Les 8 premières lignes s’affichent, la suite par un bouton texte de 44 px.
+- **Plantes** : tableau accessible (`th scope`), 15 premières lignes. La base du nom (scientifique présumé ou local) est rappelée sous chaque plante. Le tableau défile horizontalement dans sa carte si besoin, sans élargir l’écran.
+- **Graphiques** : barres seulement, sans diagramme circulaire, par décision du 20 novembre 2026.
+- **Export** : un panneau final « Exporter ces tableaux » propose un bouton contour pleine largeur et annonce les fichiers produits par `aria-live`.
+
 ---
 
 ## 7. Règles Spécifiques : Mode Hors-Ligne & Cache Local
