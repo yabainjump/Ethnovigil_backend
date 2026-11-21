@@ -125,3 +125,10 @@ Les erreurs externes sont bornées et ne renvoient ni secret ni contenu scientif
   - `denominators` et `frequencies` : 13 tableaux, avec effectif et part ;
   - `plants` (classement), `systemAssociations`, `termAssociations` et `options`.
 - **Calcul** : en mémoire avec le module partagé, sans stockage, au plus 50 000 observations (`413` au-delà).
+
+**Normalisation assistée (J6.1, ADR-0024)** :
+
+- **Dictionnaire** : `GET /api/v1/normalized-terms` renvoie les termes actifs (`id`, `label`, `bodySystem`, `synonyms`, `active`, `reviewed`) à tout compte connecté. Routes réservées à l’administrateur : `GET /api/v1/normalized-terms/all`, `POST /api/v1/normalized-terms` (`label`, `bodySystem`, `synonyms` facultatifs, 50 au plus, 120 caractères chacun) et `PATCH /api/v1/normalized-terms/:id` (`label`, `bodySystem`, `synonyms`, `active`, `reviewed`). Un libellé en double, casse ignorée, renvoie `409`. Il n’y a pas de suppression, et les écritures sont auditées.
+- **Décision par manifestation** : champs facultatifs `proposedTerm`, `normalizedTerm`, `normalizedTermId`, `normalizationStatus` (`pending`, `accepted`, `modified`, `refused`) et `normalizationBy` (`none`, `collector`, `reviewer`). Une clé absente conserve la valeur serveur. En synchronisation, une incohérence renvoie `inconsistent_normalization`, et un terme inconnu `unknown_normalized_term` (`400` en REST).
+- **Harmonisation** (réviseur, administrateur) : `GET /api/v1/normalization/terms` liste les termes rapportés de l’étude, regroupés comme dans les statistiques, avec effectifs, décisions et proposition du dictionnaire. `POST /api/v1/normalization/apply` (`termKey`, `normalizedTermId` ou `null` pour « aucun terme ») met à jour toutes les manifestations de ce terme. Chaque observation touchée change de révision et entre dans le journal `sync/pull`. Un terme inconnu ou inactif renvoie `400`, et un terme absent de l’étude `404`.
+- `GET /api/v1/statistics` ajoute le tableau `frequencies.normalizedTerms` et la liste `duplicates` (doublons possibles de noms de plantes).

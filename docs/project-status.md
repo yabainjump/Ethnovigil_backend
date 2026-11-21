@@ -2,6 +2,8 @@
 
 ## Jalon courant
 
+**J6.1 (normalisation assistée et doublons, ADR-0024) est implémenté et vérifié le 21 novembre 2026** : dictionnaire local de 40 termes « à valider », proposition hors ligne sur la fiche, harmonisation par un réviseur transmise par la synchronisation, termes normalisés et doublons possibles dans les statistiques, sans IA ni envoi de parole de répondant.
+
 **J6 (statistiques descriptives, ADR-0023) est implémenté et vérifié le 21 novembre 2026.** L’écran Statistiques est calculé hors ligne sur les fiches de l’enquêteur, et sur le serveur pour toute l’étude (réviseurs, administrateur). Il présente totaux, fréquences, plantes classées, associations plante–manifestation, filtres du § 21 et export CSV, sans IA ni conclusion de causalité. Suivent J6.1 (normalisation des termes, doublons) et J6.2 (comparaison terrain/littérature).
 
 Jalon 5 implémenté le 17 novembre 2026 et recetté sur téléphone le 19 novembre 2026 : manifestations rapportées (J5), listes contrôlées pour usage, préparation, voie et dose (J5.1), export CSV et sauvegarde chiffrée (J5.2). J5.3, l’alignement de la saisie sur la fiche d’enquête terrain (ADR-0021), est implémenté et recetté sur téléphone le 20 novembre 2026 : SQLite v6, migration PostgreSQL additive, tranches d’âge, export protégé, liste de localités modifiable par l’administrateur. **Le jalon 5 est clos le 20 novembre 2026** : la restauration par le sélecteur de fichiers Android et sur un appareil vierge est vérifiée. Le jalon 4 est clos côté technique : la migration J4.2 est appliquée et le pilote réel de dix taxons a produit dix propositions, qui attendent la revue d’un scientifique habilité. Aucun modèle IA n’est déclaré disponible faute de dataset scientifique réel.
@@ -80,6 +82,7 @@ Le plafond pilote historique de 50–200 espèces est abandonné par l’ADR-001
 - Outbox transactionnelle IndexedDB/SQLite, reprise avec backoff, opérations serveur idempotentes et états visibles dans l’écran Synchronisation.
 - Push/pull bidirectionnel avec curseur monotone, isolation par collecteur, conflits persistants et tombstones.
 - URL API configurable sans IP de production codée en dur; JWT court protégé par le Keystore sur Android et limité à la session navigateur sur ordinateur.
+- Normalisation J6.1 : proposition du dictionnaire sur chaque manifestation (accepter, choisir un autre terme, refuser), hors ligne; harmonisation de toute l’étude par un réviseur; dictionnaire administré; doublons possibles de noms de plantes.
 - Statistiques J6 : totaux du tableau de bord chercheur, 13 tableaux de fréquence avec dénominateur explicite, plantes associées au plus grand nombre de manifestations, associations plante–système et plante–terme, filtres plante, terme, système, localité, partie, préparation et voie, export CSV au format long; hors ligne pour l’enquêteur, toute l’étude pour les chercheurs.
 - Fiche d’enquête terrain J5.3 : numéro de fiche unique par enquête, récolte, mélanges, profil de l’informateur, systèmes multiples, délai catégorisé, dose au moment de l’effet, profil du patient avec âge réel facultatif et tranche d’âge, export avec tranche par défaut et données sensibles sur option.
 
@@ -110,7 +113,7 @@ Aucune reconnaissance IA, normalisation automatique de terme, inférence de caus
 ## Prochaine reprise
 
 1. Relecture des définitions de comptage de l’ADR-0023 par l’équipe de recherche avant l’analyse finale.
-2. J6.1 : normalisation assistée des termes rapportés et détection des doublons de noms, avec validation humaine (§ 9, 10 et 23).
+2. Relecture de la liste de départ des termes normalisés (40 termes, synonymes, systèmes) par l’équipe de recherche, depuis « Plus → Gérer le dictionnaire ».
 3. J6.2 : comparaison terrain/littérature et liste de pistes à investiguer, sans conclusion de causalité (§ 20 et 22).
 4. Revue scientifique des 10 propositions J4.2 et des candidats J4.1 par un réviseur habilité. Elle est aussi requise pour le module in silico, qui ne rapproche que les observations à identification confirmée.
 5. À fournir avant J7 : les noms des 3 à 5 plantes de démonstration. Les autres points des addenda ont été retenus par défaut le 20 novembre 2026.

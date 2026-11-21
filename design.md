@@ -211,6 +211,24 @@ Le formulaire garde ses 7 étapes. Les champs de la fiche papier s’insèrent d
 - **Graphiques** : barres seulement, sans diagramme circulaire, par décision du 20 novembre 2026.
 - **Export** : un panneau final « Exporter ces tableaux » propose un bouton contour pleine largeur et annonce les fichiers produits par `aria-live`.
 
+
+## Normalisation — J6.1
+
+- **Bloc « Terme normalisé »** : `fieldset` à légende Vert Forêt, placé dans chaque carte de manifestation juste sous le terme rapporté.
+  - À examiner : la proposition apparaît en gras, suivie de son système et de la mention « à valider par l’équipe » en texte secondaire, avec deux boutons de 44 px, « Accepter » (plein) et « Refuser » (contour).
+  - Terme retenu : le terme est en gras, suivi de « proposition acceptée », « terme corrigé » ou « harmonisé par un réviseur », et d’un lien texte « Revoir ». Si le système du terme n’est pas coché, un bouton contour propose de l’ajouter.
+  - Un `ion-select` en feuille d’actions permet de choisir un autre terme du dictionnaire.
+  - Une indication rappelle que le terme rapporté reste la référence.
+- **Dictionnaire des termes** (`/terms-admin`, administrateur, depuis « Plus ») : même gabarit que les localités.
+  - Le formulaire d’ajout et de modification s’ouvre en tête : terme, système, synonymes un par ligne.
+  - Chaque ligne affiche le terme, puis en texte secondaire le système, « validé » ou « à valider » et les synonymes. Elle porte un bouton « Modifier » et deux interrupteurs : terme validé, terme proposé.
+  - Une ligne désactivée est barrée.
+- **Harmoniser les termes** (`/normalization`, réviseur et administrateur, depuis Analyse) :
+  - deux boutons de filtre, « À examiner » et « Tous les termes » ;
+  - une carte par terme rapporté, affiché tel quel, avec ses effectifs, les décisions actuelles, la proposition du dictionnaire, un `ion-select` du terme, puis « Appliquer à n » et « Aucun terme » ;
+  - le résultat est annoncé par `aria-live`.
+- **Statistiques** : le tableau « Termes normalisés » suit celui des termes rapportés. Une section « Doublons possibles » liste les dénominations à vérifier : noms en gras, explication et effectif en texte secondaire. Elle rappelle que rien n’est fusionné.
+
 ---
 
 ## 7. Règles Spécifiques : Mode Hors-Ligne & Cache Local

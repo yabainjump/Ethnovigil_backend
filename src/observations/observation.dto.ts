@@ -6,7 +6,7 @@ import {
   MAX_ADVERSE_EVENTS, MAX_CONCOMITANT_PRODUCTS, PLANT_CONTINUATIONS, PLANT_ORIGINS, PLANT_PARTS, PREPARATION_METHODS,
   RECHALLENGE_OUTCOMES, SEVERITIES, DOSE_COMPARISONS, HARVEST_PLACES, HARVEST_SEASONS, INFORMANT_PROFILES, KNOWLEDGE_ANSWERS,
   MAX_FORM_NUMBER_LENGTH, MAX_INTAKES, MAX_TREATMENT_DAYS, MIXTURE_FREQUENCIES, MIXTURE_STATUSES, MIXTURE_SUBSTANCES, ONSET_CATEGORIES,
-  SEXES, YES_NO_UNKNOWN,
+  SEXES, YES_NO_UNKNOWN, MAX_NORMALIZED_TERM_LENGTH, NORMALIZATION_ACTORS, NORMALIZATION_STATUSES,
 } from './field-vocabulary.js';
 
 // J5.3 (ADR-0021) : tous les champs de la fiche terrain sont facultatifs. Une clé absente (client J5) conserve la
@@ -75,6 +75,12 @@ export class AdverseEventDto {
   @IsOptional() @IsIn(YES_NO_UNKNOWN) pregnancy?: string;
   @IsOptional() @IsInt() @Min(1) @Max(9) pregnancyMonth?: number | null;
   @IsOptional() @IsIn(YES_NO_UNKNOWN) breastfeeding?: string;
+  // J6.1 (ADR-0024) : décision de normalisation; le terme rapporté reste inchangé.
+  @IsOptional() @IsString() @MaxLength(MAX_NORMALIZED_TERM_LENGTH) proposedTerm?: string;
+  @IsOptional() @IsString() @MaxLength(MAX_NORMALIZED_TERM_LENGTH) normalizedTerm?: string;
+  @IsOptional() @IsUUID() normalizedTermId?: string | null;
+  @IsOptional() @IsIn(NORMALIZATION_STATUSES) normalizationStatus?: string;
+  @IsOptional() @IsIn(NORMALIZATION_ACTORS) normalizationBy?: string;
 }
 
 export class SourceDto {

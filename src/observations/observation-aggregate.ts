@@ -38,8 +38,25 @@ export function fieldSheetError(input: Pick<CreateObservationDto, 'uses' | 'sour
     if (event.patientAgeValue !== undefined && event.patientAgeValue !== null && event.patientAgeValue > AGE_LIMITS[unit]) return 'invalid_patient_age';
     if (event.patientAgeGroup !== undefined && !ageGroupConsistent(event.patientAgeValue, unit, event.patientAgeGroup)) return 'inconsistent_age_group';
     if (event.pregnancyMonth !== undefined && event.pregnancyMonth !== null && event.pregnancy !== 'yes') return 'pregnancy_month_without_pregnancy';
+    if (event.normalizationStatus !== undefined && !normalizationConsistent(event)) return 'inconsistent_normalization';
   }
   return null;
+}
+
+/** Mêmes règles que la contrainte `adverse_events_normalization_consistency` (ADR-0024). */
+function normalizationConsistent(event: AdverseEventDto): boolean {
+  const term = (event.normalizedTerm ?? '').trim(); const id = event.normalizedTermId ?? null; const actor = event.normalizationBy ?? 'none';
+  if (event.normalizationStatus === 'pending') return !term && !id && actor === 'none';
+  if (event.normalizationStatus === 'refused') return !term && !id && actor !== 'none';
+  return Boolean(term) && actor !== 'none';
+}
+
+/** Identifiants de termes normalisés inconnus du dictionnaire, vérifiés avant écriture pour renvoyer un rejet explicite. */
+export async function unknownNormalizedTerm(manager: EntityManager, events: AdverseEventDto[] | undefined): Promise<boolean> {
+  const ids = [...new Set((events ?? []).map((event) => event.normalizedTermId).filter((id): id is string => Boolean(id)))];
+  if (!ids.length) return false;
+  const rows = await manager.query('SELECT count(*)::int AS count FROM normalized_terms WHERE id = ANY($1::uuid[])', [ids]) as Array<{ count: number }>;
+  return rows[0].count !== ids.length;
 }
 
 /** Valeur reçue, sinon valeur serveur existante, sinon valeur neutre : une clé absente n’efface rien. */
@@ -149,6 +166,11 @@ export function adverseEventRows(input: AdverseEventDto[], observationId: string
     pregnancy: kept(item.pregnancy, prior?.pregnancy, 'unknown'),
     pregnancyMonth: kept(item.pregnancyMonth, prior?.pregnancyMonth, null),
     breastfeeding: kept(item.breastfeeding, prior?.breastfeeding, 'unknown'),
+    proposedTerm: kept(item.proposedTerm?.trim(), prior?.proposedTerm, ''),
+    normalizedTerm: kept(item.normalizedTerm?.trim(), prior?.normalizedTerm, ''),
+    normalizedTermId: kept(item.normalizedTermId, prior?.normalizedTermId, null),
+    normalizationStatus: kept(item.normalizationStatus, prior?.normalizationStatus, 'pending'),
+    normalizationBy: kept(item.normalizationBy, prior?.normalizationBy, 'none'),
     };
   });
 }
@@ -210,6 +232,8 @@ export function adverseEventSnapshot(item: AdverseEventEntity): Record<string, u
     treatmentDurationDays: item.treatmentDurationDays ?? null, patientAgeValue: item.patientAgeValue ?? null,
     patientAgeUnit: item.patientAgeUnit ?? 'years', patientAgeGroup: item.patientAgeGroup ?? 'unknown', pregnancy: item.pregnancy ?? 'unknown',
     pregnancyMonth: item.pregnancyMonth ?? null, breastfeeding: item.breastfeeding ?? 'unknown',
+    proposedTerm: item.proposedTerm ?? '', normalizedTerm: item.normalizedTerm ?? '', normalizedTermId: item.normalizedTermId ?? null,
+    normalizationStatus: item.normalizationStatus ?? 'pending', normalizationBy: item.normalizationBy ?? 'none',
   };
 }
 

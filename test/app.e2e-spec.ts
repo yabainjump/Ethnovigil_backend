@@ -1487,6 +1487,71 @@ describe('EthnoVigil API (e2e)', () => {
     await request(server).get('/api/v1/statistics').query({ unknown: '1' }).set('Authorization', `Bearer ${token}`).expect(400);
   });
 
+  it('keeps the normalized-term dictionary, the per-manifestation decision and the reviewer harmonization consistent (J6.1)', async () => {
+    const server = app.getHttpServer();
+    const auth = (value: string) => ({ Authorization: `Bearer ${value}` });
+    const dictionary = await request(server).get('/api/v1/normalized-terms').set(auth(token)).expect(200);
+    const abdominal = dictionary.body.find((term: { label: string }) => term.label === 'Douleur abdominale');
+    expect(abdominal).toMatchObject({ bodySystem: 'digestive', active: true, reviewed: false });
+    expect(dictionary.body.length).toBeGreaterThanOrEqual(40);
+    await request(server).post('/api/v1/normalized-terms').set(auth(token)).send({ label: 'Test', bodySystem: 'general' }).expect(403);
+    const label = `Terme E2E ${randomUUID().slice(0, 8)}`;
+    const created = await request(server).post('/api/v1/normalized-terms').set(auth(adminToken))
+      .send({ label, bodySystem: 'digestive', synonyms: [' ventre qui crie ', 'ventre qui crie'] }).expect(201);
+    expect(created.body).toMatchObject({ label, synonyms: ['ventre qui crie'], reviewed: false });
+    await request(server).post('/api/v1/normalized-terms').set(auth(adminToken)).send({ label: label.toUpperCase(), bodySystem: 'digestive' }).expect(409);
+    await request(server).post('/api/v1/normalized-terms').set(auth(adminToken)).send({ label: 'X', bodySystem: 'toxic' }).expect(400);
+
+    // Décision de l'enquêteur synchronisée avec la manifestation.
+    const surveyId = randomUUID(); const observationId = randomUUID(); const verbatim = `ventre qui crie ${randomUUID().slice(0, 6)}`;
+    const push = (operations: unknown[]) => request(server).post('/api/v1/sync/push').set(auth(token)).send({ operations }).expect(201);
+    await push([{ operationId: randomUUID(), entityType: 'survey', entityId: surveyId, action: 'upsert', baseRevision: 0,
+      payload: { id: surveyId, code: `ENQ-2026-${randomUUID().slice(0, 8).toUpperCase()}`, title: 'Normalisation', investigatorName: 'Collector Test', region: '', department: '',
+        subdivision: '', locality: 'Bazou', objective: '', generalNotes: '', status: 'draft', revision: 1, createdAt: now, updatedAt: now } }]);
+    const event = (overrides: Record<string, unknown> = {}) => ({ id: randomUUID(), relatedUseId: null, reportedTerm: verbatim, bodySystem: 'unclassified', onsetPeriod: '', onsetDelay: '',
+      duration: '', perceivedIntensity: '', evolution: 'unknown', plantContinuation: 'unknown', rechallenge: 'unknown', severity: 'unknown', consequences: [], consequenceNotes: '',
+      concomitantStatus: 'unknown', concomitantProducts: [], otherFactors: '', notes: '', ...overrides });
+    const payload = (events: unknown[], revision = 1) => ({ id: observationId, surveyId, revision, createdAt: now, updatedAt: now, localName: 'Plante E2E', localNameLanguage: '',
+      presumedScientificName: '', botanicalFamily: '', otherLocalNames: [], identificationCertainty: 'unknown', identificationStatus: 'unknown', identificationNotes: '', lifeForm: 'unknown',
+      generalDescription: '', leavesDescription: '', flowersDescription: '', fruitsDescription: '', barkOrStemDescription: '', rootsDescription: '', observedHabitat: '', plantCondition: '',
+      additionalNotes: '', uses: [], sources: [], adverseEvents: events });
+    const accepted = event({ proposedTerm: label, normalizedTerm: label, normalizedTermId: created.body.id, normalizationStatus: 'accepted', normalizationBy: 'collector' });
+    const first = await push([{ operationId: randomUUID(), entityType: 'observation', entityId: observationId, action: 'upsert', baseRevision: 0, payload: payload([accepted]) }]);
+    expect(first.body.results[0].status).toBe('accepted');
+    expect(first.body.results[0].serverSnapshot.adverseEvents[0]).toMatchObject({ reportedTerm: verbatim, normalizedTerm: label, normalizationStatus: 'accepted', normalizationBy: 'collector' });
+    const rejected = await push([
+      { operationId: randomUUID(), entityType: 'observation', entityId: observationId, action: 'upsert', baseRevision: 1, payload: payload([{ ...accepted, normalizedTerm: '' }], 2) },
+      { operationId: randomUUID(), entityType: 'observation', entityId: observationId, action: 'upsert', baseRevision: 1, payload: payload([{ ...accepted, normalizedTermId: randomUUID() }], 2) },
+      { operationId: randomUUID(), entityType: 'observation', entityId: observationId, action: 'upsert', baseRevision: 1, payload: payload([{ ...accepted, normalizationStatus: 'pending' }], 2) },
+    ]);
+    expect(rejected.body.results.map((item: { code: string }) => item.code)).toEqual(['inconsistent_normalization', 'unknown_normalized_term', 'inconsistent_normalization']);
+    // Un client antérieur (sans ces clés) conserve la décision.
+    const legacy = await push([{ operationId: randomUUID(), entityType: 'observation', entityId: observationId, action: 'upsert', baseRevision: 1,
+      payload: payload([{ ...event(), id: accepted.id }], 2) }]);
+    expect(legacy.body.results[0].serverSnapshot.adverseEvents[0]).toMatchObject({ normalizedTerm: label, normalizationStatus: 'accepted' });
+
+    // Harmonisation par un réviseur : refus, puis terme du dictionnaire; la correction part dans le journal de synchronisation.
+    await request(server).get('/api/v1/normalization/terms').set(auth(token)).expect(403);
+    const rows = await request(server).get('/api/v1/normalization/terms').set(auth(reviewerToken)).expect(200);
+    const row = rows.body.find((item: { label: string }) => item.label === verbatim);
+    expect(row).toMatchObject({ manifestations: 1, pending: 0, decisions: [{ normalizedTerm: label, count: 1 }] });
+    const [{ sequence: before }] = await dataSource.query<Array<{ sequence: string }>>('SELECT coalesce(max(sequence), 0)::text AS sequence FROM sync_changes');
+    await request(server).post('/api/v1/normalization/apply').set(auth(reviewerToken)).send({ termKey: row.termKey, normalizedTermId: abdominal.id }).expect(200)
+      .expect(({ body }) => expect(body).toEqual({ observations: 1, manifestations: 1 }));
+    await request(server).post('/api/v1/normalization/apply').set(auth(reviewerToken)).send({ termKey: row.termKey, normalizedTermId: randomUUID() }).expect(400);
+    await request(server).post('/api/v1/normalization/apply').set(auth(reviewerToken)).send({ termKey: 'terme absent de l’étude', normalizedTermId: null }).expect(404);
+    const [stored] = await dataSource.query<Array<{ reported_term: string; normalized_term: string; normalization_status: string; normalization_by: string }>>(
+      'SELECT reported_term, normalized_term, normalization_status, normalization_by FROM adverse_events WHERE id = $1', [accepted.id]);
+    expect(stored).toMatchObject({ reported_term: verbatim, normalized_term: 'Douleur abdominale', normalization_status: 'modified', normalization_by: 'reviewer' });
+    const changes = await dataSource.query<Array<{ revision: number; snapshot: { adverseEvents: Array<{ normalizedTerm: string }> } }>>(
+      'SELECT revision, snapshot FROM sync_changes WHERE entity_id = $1 AND sequence > $2::bigint ORDER BY sequence', [observationId, before]);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ revision: 3, snapshot: { adverseEvents: [{ normalizedTerm: 'Douleur abdominale' }] } });
+    const stats = await request(server).get('/api/v1/statistics').set(auth(token)).expect(200);
+    expect(stats.body.frequencies.normalizedTerms.find((item: { label: string }) => item.label === 'Douleur abdominale')?.count).toBeGreaterThanOrEqual(1);
+    expect(Array.isArray(stats.body.duplicates)).toBe(true);
+  });
+
   it('restricts role changes to administrators and invalidates stale-role tokens', async () => {
     await request(app.getHttpServer())
       .patch(`/api/v1/users/${otherUserId}/role`)

@@ -4,7 +4,7 @@ import { validate } from 'class-validator';
 import { IsNull, type EntityManager } from 'typeorm';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { AuditEventEntity, LocationEntity, ObservationEntity, SourceEntity, SurveyEntity, SyncChangeEntity, SyncConflictEntity, UseEntity } from '../database/entities.js';
-import { aggregateReferenceError, adverseEventSnapshot, detachStaleUseLinks, fieldSheetError, formNumberTaken, observationColumns, observationFieldSheet, replaceAdverseEvents, sortedAdverseEvents, sourceRows, sourceSnapshot, useRows, useSnapshot } from '../observations/observation-aggregate.js';
+import { aggregateReferenceError, adverseEventSnapshot, detachStaleUseLinks, fieldSheetError, formNumberTaken, observationColumns, unknownNormalizedTerm, observationFieldSheet, replaceAdverseEvents, sortedAdverseEvents, sourceRows, sourceSnapshot, useRows, useSnapshot } from '../observations/observation-aggregate.js';
 import { PushBatchDto, PushOperationDto, SyncObservationPayloadDto, SyncSurveyPayloadDto } from './sync.dto.js';
 import { SyncRepository, type OperationResponse } from './sync.repository.js';
 
@@ -74,6 +74,7 @@ export class SyncService {
     if (!current && operation.baseRevision !== 0) return rejected(operation, 'server_missing');
     if (current && current.revision !== operation.baseRevision) return this.conflict(manager, operation, user, current.revision, observationSnapshot(current));
     if (await formNumberTaken(manager, payload.surveyId, payload.formNumber, payload.id)) return rejected(operation, 'duplicate_form_number');
+    if (await unknownNormalizedTerm(manager, payload.adverseEvents)) return rejected(operation, 'unknown_normalized_term');
     const revision = current ? current.revision + 1 : 1;
     const entity = current ?? new ObservationEntity();
     const fieldSheet = observationFieldSheet(payload, current);
@@ -159,7 +160,7 @@ function surveySnapshot(entity: SurveyEntity): Record<string, unknown> {
     createdAt: entity.clientCreatedAt.toISOString(), updatedAt: entity.clientUpdatedAt.toISOString(), legacyId: entity.legacyId };
 }
 
-function observationSnapshot(entity: ObservationEntity): Record<string, unknown> {
+export function observationSnapshot(entity: ObservationEntity): Record<string, unknown> {
   return { id: entity.id, surveyId: entity.surveyId, createdAt: entity.clientCreatedAt.toISOString(), updatedAt: entity.clientUpdatedAt.toISOString(),
     localName: entity.localName, localNameLanguage: entity.localNameLanguage, presumedScientificName: entity.presumedScientificName,
     botanicalFamily: entity.botanicalFamily, otherLocalNames: entity.otherLocalNames, identificationCertainty: entity.identificationCertainty,

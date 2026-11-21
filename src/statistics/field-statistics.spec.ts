@@ -6,7 +6,7 @@ const observation = (id: string, presumedScientificName: string, terms: string[]
   id, surveyId: 's1', localName: 'Nom local', presumedScientificName, identificationStatus: 'unknown', validatedSpeciesId,
   uses: [{ plantParts: ['leaf'], preparationMethods: ['infusion'], administrationRoutes: ['oral'], mixtureStatus: 'single' }],
   sources: [{ respondentAlias: 'R-1', informantProfile: 'unknown', informantAgeGroup: 'unknown' }],
-  adverseEvents: terms.map((reportedTerm) => ({ reportedTerm, bodySystems: ['digestive'], severity: 'mild', evolution: 'unknown', onsetCategory: 'unknown', patientAgeGroup: 'unknown' })),
+  adverseEvents: terms.map((reportedTerm) => ({ reportedTerm, normalizedTerm: '', bodySystems: ['digestive'], severity: 'mild', evolution: 'unknown', onsetCategory: 'unknown', patientAgeGroup: 'unknown' })),
 });
 
 describe('field statistics (server copy)', () => {

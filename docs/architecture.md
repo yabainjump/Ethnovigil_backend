@@ -102,6 +102,15 @@ L’ADR-0023 définit un calcul unique, `computeFieldStatistics`, copié côte �
 
 Rien n’est stocké ni synchronisé. L’écran `/statistics` est ouvert depuis l’onglet Analyse. Il présente des totaux, des tableaux de fréquence en barres, les plantes classées, les associations plante–manifestation, les filtres du cahier des charges § 21 et un export CSV au format long.
 
+## Normalisation assistée — J6.1
+
+L’ADR-0024 ajoute un dictionnaire de termes normalisés (table serveur, cache local) et un moteur de proposition déterministe, `term-normalization.ts`, copié côte à côte comme les statistiques. Il n’y a pas d’IA : aucune parole de répondant ne quitte l’application.
+
+- L’enquêteur décide sur la fiche, hors ligne.
+- Un réviseur harmonise toute l’étude depuis `/normalization`. La correction est publiée dans le journal de synchronisation.
+- L’administrateur gère le dictionnaire depuis `/terms-admin`.
+- Les statistiques ajoutent les termes normalisés et les doublons possibles de noms de plantes (§ 23).
+
 ## Évolution acceptée, non implémentée : module d’analyse in silico — J7 à J10
 
 ```mermaid

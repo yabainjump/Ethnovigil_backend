@@ -2,10 +2,11 @@
 // Copie alignée sur ethnovigil_frontend/src/app/core/statistics/field-statistics.ts : toute modification doit être reportée
 // des deux côtés, pour que le téléphone (fiches de l'enquêteur) et le serveur (toute l'étude) comptent pareil.
 // Ces chiffres décrivent ce qui a été rapporté : ils n'établissent ni causalité ni toxicité.
+import { foldTerm, similarity } from '../normalization/term-normalization.js';
 
 export interface StatUse { plantParts: readonly string[]; preparationMethods: readonly string[]; administrationRoutes: readonly string[]; mixtureStatus: string }
 export interface StatSource { respondentAlias: string; informantProfile: string; informantAgeGroup: string }
-export interface StatEvent { reportedTerm: string; bodySystems: readonly string[]; severity: string; evolution: string; onsetCategory: string; patientAgeGroup: string }
+export interface StatEvent { reportedTerm: string; /** Terme normalisé retenu (J6.1), vide sinon. */ normalizedTerm: string; bodySystems: readonly string[]; severity: string; evolution: string; onsetCategory: string; patientAgeGroup: string }
 export interface StatObservation {
   id: string; surveyId: string; localName: string; presumedScientificName: string; identificationStatus: string;
   /** Espèce du catalogue validée par un réviseur (J4) : connue du serveur seulement. */
@@ -21,6 +22,11 @@ export interface Frequency { value: string; label: string; count: number; share:
 export interface PlantRow { key: string; label: string; basis: 'scientific' | 'local'; observations: number; observationsWithManifestation: number; manifestations: number }
 export interface Association { plantKey: string; plantLabel: string; value: string; label: string; count: number }
 export interface Choice { key: string; label: string }
+/**
+ * Dénominations qui pourraient désigner la même plante (cahier des charges § 23) : simple signalement pour vérifier
+ * l'identification botanique, jamais un regroupement automatique.
+ */
+export interface DuplicateGroup { kind: 'local-names-same-scientific' | 'scientific-names-same-local' | 'similar-local-names' | 'similar-scientific-names'; names: string[]; observations: number }
 
 export interface FieldStatistics {
   totals: {
@@ -35,9 +41,10 @@ export interface FieldStatistics {
   termAssociations: Association[];
   /** Valeurs proposées pour les filtres, calculées sur l'ensemble non filtré. */
   options: { plants: Choice[]; localities: Choice[]; terms: Choice[] };
+  duplicates: DuplicateGroup[];
 }
 
-export type FrequencyKey = 'terms' | 'bodySystems' | 'plantParts' | 'preparations' | 'routes' | 'mixtures' | 'localities'
+export type FrequencyKey = 'terms' | 'normalizedTerms' | 'bodySystems' | 'plantParts' | 'preparations' | 'routes' | 'mixtures' | 'localities'
   | 'informantProfiles' | 'informantAgeGroups' | 'patientAgeGroups' | 'severities' | 'evolutions' | 'onsetCategories';
 
 export const UNCLASSIFIED_SYSTEM = 'unclassified';
@@ -122,6 +129,8 @@ export function computeFieldStatistics(surveys: readonly StatSurvey[], observati
       manifestations += 1;
       const term = textKey(event.reportedTerm); const termLabel = stripQuotes(event.reportedTerm);
       if (term) { counters.terms.add(term, termLabel); termPairs.add(`${plant.key}\u0000${term}`, termLabel); }
+      const normalized = event.normalizedTerm?.trim() ?? '';
+      counters.normalizedTerms.add(normalized ? textKey(normalized) : '', normalized);
       for (const system of systemsOf(event)) { counters.bodySystems.add(system); systemPairs.add(`${plant.key}\u0000${system}`); }
       counters.severities.add(event.severity || 'unknown'); counters.evolutions.add(event.evolution || 'unknown');
       counters.onsetCategories.add(event.onsetCategory || 'unknown'); counters.patientAgeGroups.add(event.patientAgeGroup || 'unknown');
@@ -130,7 +139,7 @@ export function computeFieldStatistics(surveys: readonly StatSurvey[], observati
 
   const denominators = { observations: kept.length, uses, sources, manifestations };
   const denominatorOf: Record<FrequencyKey, number> = {
-    terms: manifestations, bodySystems: manifestations, severities: manifestations, evolutions: manifestations, onsetCategories: manifestations,
+    terms: manifestations, normalizedTerms: manifestations, bodySystems: manifestations, severities: manifestations, evolutions: manifestations, onsetCategories: manifestations,
     patientAgeGroups: manifestations, plantParts: uses, preparations: uses, routes: uses, mixtures: uses, localities: kept.length,
     informantProfiles: sources, informantAgeGroups: sources,
   };
@@ -148,11 +157,62 @@ export function computeFieldStatistics(surveys: readonly StatSurvey[], observati
     plants: [...plants.values()].sort((a, b) => b.manifestations - a.manifestations || b.observations - a.observations || a.label.localeCompare(b.label, 'fr')),
     systemAssociations: pairs(systemPairs), termAssociations: pairs(termPairs),
     options: { plants: options.plants.sorted(), localities: options.localities.sorted(), terms: options.terms.sorted() },
+    duplicates: possibleDuplicates(kept.map(({ observation }) => observation)),
   };
 }
 
-const FREQUENCY_KEYS: readonly FrequencyKey[] = ['terms', 'bodySystems', 'plantParts', 'preparations', 'routes', 'mixtures', 'localities',
+const FREQUENCY_KEYS: readonly FrequencyKey[] = ['terms', 'normalizedTerms', 'bodySystems', 'plantParts', 'preparations', 'routes', 'mixtures', 'localities',
   'informantProfiles', 'informantAgeGroups', 'patientAgeGroups', 'severities', 'evolutions', 'onsetCategories'];
+
+const MAX_NAMES_COMPARED = 400;
+const SIMILAR_SPELLING = 0.8;
+
+/** Signalements § 23 sur les observations retenues, du plus grand nombre d'observations au plus petit. */
+export function possibleDuplicates(observations: readonly StatObservation[]): DuplicateGroup[] {
+  const groups: DuplicateGroup[] = [];
+  const localsByScientific = new Map<string, { names: Map<string, string>; observations: number; scientific: string }>();
+  const scientificsByLocal = new Map<string, { names: Map<string, string>; observations: number; local: string }>();
+  const locals = new Map<string, { label: string; observations: number }>();
+  const scientifics = new Map<string, { label: string; observations: number }>();
+  for (const observation of observations) {
+    const scientific = observation.presumedScientificName.trim().replace(/\s+/g, ' '); const local = observation.localName.trim().replace(/\s+/g, ' ');
+    const sKey = scientific ? foldTerm(scientific) : ''; const lKey = local ? foldTerm(local) : '';
+    if (lKey) { const entry = locals.get(lKey) ?? { label: local, observations: 0 }; entry.observations += 1; locals.set(lKey, entry); }
+    if (sKey) { const entry = scientifics.get(sKey) ?? { label: scientific, observations: 0 }; entry.observations += 1; scientifics.set(sKey, entry); }
+    if (sKey && lKey) {
+      const byScientific = localsByScientific.get(sKey) ?? { names: new Map<string, string>(), observations: 0, scientific };
+      if (!byScientific.names.has(lKey)) byScientific.names.set(lKey, local);
+      byScientific.observations += 1; localsByScientific.set(sKey, byScientific);
+      const byLocal = scientificsByLocal.get(lKey) ?? { names: new Map<string, string>(), observations: 0, local };
+      if (!byLocal.names.has(sKey)) byLocal.names.set(sKey, scientific);
+      byLocal.observations += 1; scientificsByLocal.set(lKey, byLocal);
+    }
+  }
+  const sorted = (names: Map<string, string>) => [...names.values()].sort((a, b) => a.localeCompare(b, 'fr'));
+  for (const entry of localsByScientific.values()) if (entry.names.size > 1)
+    groups.push({ kind: 'local-names-same-scientific', names: [entry.scientific, ...sorted(entry.names)], observations: entry.observations });
+  for (const entry of scientificsByLocal.values()) if (entry.names.size > 1)
+    groups.push({ kind: 'scientific-names-same-local', names: [entry.local, ...sorted(entry.names)], observations: entry.observations });
+  groups.push(...similarNames(locals, 'similar-local-names'), ...similarNames(scientifics, 'similar-scientific-names'));
+  return groups.sort((a, b) => b.observations - a.observations || a.names[0].localeCompare(b.names[0], 'fr'));
+}
+
+/** Orthographes proches : accents et casse sont déjà confondus par le repliement, « Kinkéliba » / « Kinkiliba » ne le sont pas. */
+function similarNames(names: Map<string, { label: string; observations: number }>, kind: DuplicateGroup['kind']): DuplicateGroup[] {
+  const keys = [...names.keys()].filter((key) => key.length >= 4).slice(0, MAX_NAMES_COMPARED);
+  const parent = new Map(keys.map((key) => [key, key]));
+  const find = (key: string): string => { let root = key; while (parent.get(root) !== root) root = parent.get(root)!; parent.set(key, root); return root; };
+  for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
+    if (Math.abs(keys[i].length - keys[j].length) > 3) continue;
+    if (similarity(keys[i], keys[j]) >= SIMILAR_SPELLING) parent.set(find(keys[i]), find(keys[j]));
+  }
+  const clusters = new Map<string, string[]>();
+  for (const key of keys) { const root = find(key); clusters.set(root, [...(clusters.get(root) ?? []), key]); }
+  return [...clusters.values()].filter((cluster) => cluster.length > 1).map((cluster) => ({
+    kind, names: cluster.map((key) => names.get(key)!.label).sort((a, b) => a.localeCompare(b, 'fr')),
+    observations: cluster.reduce((total, key) => total + names.get(key)!.observations, 0),
+  }));
+}
 
 /** Une manifestation sans système coché compte comme « non classé », pour que chaque manifestation apparaisse une fois au moins. */
 function systemsOf(event: StatEvent): readonly string[] {

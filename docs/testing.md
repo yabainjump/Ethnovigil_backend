@@ -302,3 +302,34 @@ Non vérifié sur l’appareil : export avec âges réels et données sensibles 
   - Défaut trouvé et corrigé : libellé « Toute l’étude » tronqué dans le sélecteur.
 - Téléphone SM-S9180, serveur rendu injoignable (proxy arrêté) : l’écran calcule hors ligne les mêmes totaux que le navigateur, et le tableau des systèmes indique son dénominateur.
   - Défaut trouvé : pourcentages au format anglais (`66.7%`). Corrigé (`66,7 %`) et couvert par un test ; la correction n’a pas été revérifiée sur le téléphone.
+
+## Jalon J6.1, normalisation assistée et doublons — 21 novembre 2026
+
+- `npm run lint` : réussi, frontend et backend.
+- Frontend `npm test -- --watch=false` : 19 fichiers, 78 tests réussis. Ils couvrent :
+  - les exemples du § 9 proposés par la liste de départ ;
+  - la comparaison sans casse, accents ni apostrophes ;
+  - l’absence de proposition sous le seuil ou pour un terme désactivé ;
+  - les identifiants uniques de la liste ;
+  - la cohérence de la décision (pas de terme retenu sans acceptation ou correction) ;
+  - le terme rapporté jamais modifié ;
+  - les termes normalisés dans les statistiques et les doublons possibles ;
+  - le dictionnaire embarqué hors ligne, remplacé par la liste du serveur.
+- Backend `npm test` : 9 fichiers, 31 tests réussis, dont les copies serveur du moteur et des doublons.
+- Backend `npm run test:e2e` (PostgreSQL) : 21 tests réussis. Le nouveau test couvre :
+  - dictionnaire : liste de départ, `403` pour un collecteur, création avec synonymes nettoyés, doublon `409`, système invalide `400` ;
+  - décision synchronisée, avec les rejets `inconsistent_normalization` et `unknown_normalized_term` ;
+  - conservation de la décision pour un client antérieur ;
+  - harmonisation par un réviseur (`403` pour un collecteur, terme corrigé, terme inconnu `400`, terme absent `404`) ;
+  - publication dans le journal de synchronisation avec la nouvelle révision ;
+  - tableau des termes normalisés et liste des doublons dans les statistiques.
+- `npm run build` et `npm run android:build` : réussis.
+- `npm run db:migrate` : migration `TermNormalization1763800000000` appliquée sur la base locale (40 termes de départ).
+- Navigateur (Chrome headless, 384 px) :
+  - enquêteur : « « mal au ventre » » donne la proposition « Douleur abdominale » (Digestif, à valider). Après acceptation, le système Digestif est proposé puis coché ; le terme rapporté reste inchangé. Rien n’est enregistré.
+  - administrateur : le dictionnaire affiche les 40 termes ; l’entrée « Harmoniser les termes » est visible dans Analyse ; les termes de l’étude sont listés ; l’harmonisation de « le ventre brûle » (fictif) a retenu « Brûlures d’estomac » ;
+  - aucun débordement.
+  - Défauts trouvés et corrigés : espaces supprimés entre éléments (« Douleur abdominale(Digestif ») et guillemets en double sur l’écran du réviseur.
+- Téléphone SM-S9180 :
+  - après connexion, la synchronisation a reçu l’harmonisation du réviseur : statut « accepted », auteur réviseur, nouvelle révision. La fiche affiche « Retenu : Brûlures d’estomac · harmonisé par un réviseur ».
+  - Serveur coupé : le dictionnaire en cache (40 termes) propose « Prurit (Cutané) » pour « ça gratte partout ». Rien n’est enregistré.

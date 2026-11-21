@@ -1,4 +1,4 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Repository } from 'typeorm';
 import { observationColumns } from './observation-aggregate.js';
@@ -27,6 +27,10 @@ export class ObservationsRepository {
     } catch (error) {
       if (typeof error === 'object' && error !== null && 'code' in error && (error as { code: unknown }).code === '23505') {
         throw new ConflictException('Observation or child identifier already exists');
+      }
+      // Clé étrangère : seul `normalized_term_id` peut référencer une ligne absente (ADR-0024).
+      if (typeof error === 'object' && error !== null && 'code' in error && (error as { code: unknown }).code === '23503') {
+        throw new BadRequestException('unknown_normalized_term');
       }
       throw error;
     }

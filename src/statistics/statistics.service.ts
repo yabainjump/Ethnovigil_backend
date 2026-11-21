@@ -31,7 +31,7 @@ function statObservation(entity: ObservationEntity): StatObservation {
       administrationRoutes: use.administrationRoutes ?? [], mixtureStatus: use.mixtureStatus ?? 'unknown' })),
     sources: (entity.sources ?? []).map((source) => ({ respondentAlias: source.respondentAlias, informantProfile: source.informantProfile ?? 'unknown',
       informantAgeGroup: source.informantAgeGroup ?? 'unknown' })),
-    adverseEvents: (entity.adverseEvents ?? []).map((event) => ({ reportedTerm: event.reportedTerm, bodySystems: event.bodySystems?.length ? event.bodySystems : [event.bodySystem],
+    adverseEvents: (entity.adverseEvents ?? []).map((event) => ({ reportedTerm: event.reportedTerm, normalizedTerm: event.normalizedTerm ?? '', bodySystems: event.bodySystems?.length ? event.bodySystems : [event.bodySystem],
       severity: event.severity, evolution: event.evolution, onsetCategory: event.onsetCategory ?? 'unknown', patientAgeGroup: event.patientAgeGroup ?? 'unknown' })),
   };
 }

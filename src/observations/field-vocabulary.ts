@@ -27,6 +27,11 @@ export const ONSET_CATEGORIES = ['immediate', 'early', 'late', 'unknown'] as con
 export const DOSE_COMPARISONS = ['same', 'higher', 'lower', 'unknown'] as const;
 export const YES_NO_UNKNOWN = ['yes', 'no', 'unknown'] as const;
 
+// Normalisation assistée des termes — J6.1 (ADR-0024).
+export const NORMALIZATION_STATUSES = ['pending', 'accepted', 'modified', 'refused'] as const;
+export const NORMALIZATION_ACTORS = ['none', 'collector', 'reviewer'] as const;
+export const MAX_NORMALIZED_TERM_LENGTH = 160;
+
 export const MAX_FORM_NUMBER_LENGTH = 40;
 export const MAX_INTAKES = 1000;
 export const MAX_TREATMENT_DAYS = 3650;

@@ -53,6 +53,17 @@ Les statistiques (ADR-0023) n’ajoutent ni table, ni store, ni migration, ni op
 
 Les CSV produits ne contiennent ni pseudonyme, ni âge réel, ni sexe.
 
+## Normalisation assistée — J6.1
+
+Chaque manifestation porte, en plus du terme rapporté qui n’est jamais modifié, le terme proposé, le terme retenu et son identifiant, le statut de décision et son auteur (ADR-0024).
+
+- **Stockage** :
+  - SQLite : clés supplémentaires dans la colonne JSON `fiche_details` (schéma v6 inchangé) ;
+  - IndexedDB : objets imbriqués ;
+  - PostgreSQL : migration `TermNormalization1763800000000`, avec colonnes typées, clé étrangère vers `normalized_terms` et contrainte de cohérence.
+- **Dictionnaire** : table serveur de référence, initialisée avec 40 termes « à valider ». Le téléphone garde la dernière liste reçue (`localStorage`, `ethnovigil-normalized-terms`). Sans liste reçue, il utilise la liste de départ embarquée, avec les mêmes identifiants. Les propositions sont calculées sur l’appareil : aucun terme rapporté n’est envoyé à un service externe.
+- **Harmonisation** : la correction d’un réviseur passe par la révision de l’observation et le journal de changements J3.2. Le téléphone l’applique au prochain `pull`, sauf modification locale concurrente, qui produit un conflit à résoudre.
+
 ## Évolution acceptée, non implémentée
 
 - **Module in silico (ADR-0022, accepté)** : données exclusivement serveur (métabolites, preuves, analyses, prédictions, docking, rapports), reliées aux taxons du catalogue. Rien n’est synchronisé vers SQLCipher ou IndexedDB : le protocole J3.2 et les données d’enquête restent inchangés.

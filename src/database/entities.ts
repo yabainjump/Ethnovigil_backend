@@ -230,6 +230,12 @@ export class AdverseEventEntity {
   @Column({ length: 16, default: 'unknown' }) pregnancy: string;
   @Column('smallint', { name: 'pregnancy_month', nullable: true }) pregnancyMonth: number | null;
   @Column({ length: 16, default: 'unknown' }) breastfeeding: string;
+  // J6.1 (ADR-0024) : normalisation assistée; le terme rapporté n'est jamais remplacé.
+  @Column({ name: 'proposed_term', length: 160, default: '' }) proposedTerm: string;
+  @Column({ name: 'normalized_term', length: 160, default: '' }) normalizedTerm: string;
+  @Column('uuid', { name: 'normalized_term_id', nullable: true }) normalizedTermId: string | null;
+  @Column({ name: 'normalization_status', length: 16, default: 'pending' }) normalizationStatus: string;
+  @Column({ name: 'normalization_by', length: 16, default: 'none' }) normalizationBy: string;
 }
 
 @Entity('ethnobotanical_uses')
@@ -370,4 +376,18 @@ export class LocalityEntity {
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt: Date;
 }
 
-export const DATABASE_ENTITIES = [LocalityEntity,UserEntity, UserProfileEntity, AccreditationEntity, BotanicalSpeciesEntity, IdentificationProposalEntity, AiDatasetAssetEntity, SurveyEntity, ObservationEntity, UseEntity, SourceEntity, LocationEntity, PhotoEntity, AdverseEventEntity, AuditEventEntity, SyncOperationEntity, SyncChangeEntity, SyncConflictEntity];
+/** Dictionnaire des termes normalisés (ADR-0024) : référence modifiable par l'administrateur, jamais supprimée. */
+@Entity('normalized_terms')
+export class NormalizedTermEntity {
+  @PrimaryGeneratedColumn('uuid') id: string;
+  @Column({ length: 160 }) label: string;
+  @Column({ name: 'body_system', length: 32 }) bodySystem: string;
+  @Column('text', { array: true, default: () => "'{}'" }) synonyms: string[];
+  @Column({ default: true }) active: boolean;
+  /** Vrai une fois le terme relu par l'équipe de recherche; la liste de départ ne l'est pas. */
+  @Column({ default: false }) reviewed: boolean;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt: Date;
+}
+
+export const DATABASE_ENTITIES = [LocalityEntity, NormalizedTermEntity, UserEntity, UserProfileEntity, AccreditationEntity, BotanicalSpeciesEntity, IdentificationProposalEntity, AiDatasetAssetEntity, SurveyEntity, ObservationEntity, UseEntity, SourceEntity, LocationEntity, PhotoEntity, AdverseEventEntity, AuditEventEntity, SyncOperationEntity, SyncChangeEntity, SyncConflictEntity];
