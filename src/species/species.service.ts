@@ -38,8 +38,15 @@ export class SpeciesService {
         throw new BadRequestException(
           'Every source must exist and be accepted',
         );
+      if (input.normalizedTermId) {
+        const terms = await m.query<Array<{ id: string }>>(
+          'SELECT id FROM normalized_terms WHERE id=$1 AND active',
+          [input.normalizedTermId],
+        );
+        if (!terms.length) throw new BadRequestException('unknown_normalized_term');
+      }
       const rows = await m.query<Array<{ id: string }>>(
-        `INSERT INTO documentary_assertions(species_id,category,evidence_nature,statement,plant_part,preparation,administration_route,reported_dose,reported_duration,population,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+        `INSERT INTO documentary_assertions(species_id,category,evidence_nature,statement,plant_part,preparation,administration_route,reported_dose,reported_duration,population,created_by,normalized_term_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
         [
           speciesId,
           input.category,
@@ -52,12 +59,13 @@ export class SpeciesService {
           input.reportedDuration ?? '',
           input.population ?? '',
           user.id,
+          input.normalizedTermId ?? null,
         ],
       );
       for (const sourceId of input.sourceIds)
         await m.query(
-          'INSERT INTO assertion_sources(assertion_id,source_id) VALUES($1,$2)',
-          [rows[0].id, sourceId],
+          'INSERT INTO assertion_sources(assertion_id,source_id,relevant_passage,relevant_page) VALUES($1,$2,$3,$4)',
+          [rows[0].id, sourceId, input.relevantPassage?.trim() ?? '', input.relevantPage?.trim() ?? ''],
         );
       return { id: rows[0].id, status: 'pending' };
     });

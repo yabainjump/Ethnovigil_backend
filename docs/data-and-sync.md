@@ -64,6 +64,16 @@ Chaque manifestation porte, en plus du terme rapporté qui n’est jamais modifi
 - **Dictionnaire** : table serveur de référence, initialisée avec 40 termes « à valider ». Le téléphone garde la dernière liste reçue (`localStorage`, `ethnovigil-normalized-terms`). Sans liste reçue, il utilise la liste de départ embarquée, avec les mêmes identifiants. Les propositions sont calculées sur l’appareil : aucun terme rapporté n’est envoyé à un service externe.
 - **Harmonisation** : la correction d’un réviseur passe par la révision de l’observation et le journal de changements J3.2. Le téléphone l’applique au prochain `pull`, sauf modification locale concurrente, qui produit un conflit à résoudre.
 
+## Comparaison terrain/littérature — J6.2
+
+Migration `LiteratureTerms1763900000000` : colonne facultative `documentary_assertions.normalized_term_id`, avec clé étrangère vers `normalized_terms` (ADR-0025). Elle est réservée au serveur.
+
+La comparaison et les pistes sont recalculées à chaque demande, à partir de deux sources :
+- les manifestations normalisées, rattachées à une espèce par identification validée ou par nom scientifique présumé ;
+- les affirmations validées qui citent des références acceptées.
+
+Rien n’est synchronisé vers le téléphone. L’export CSV des manifestations (J5.2) inclut désormais la décision de normalisation.
+
 ## Évolution acceptée, non implémentée
 
 - **Module in silico (ADR-0022, accepté)** : données exclusivement serveur (métabolites, preuves, analyses, prédictions, docking, rapports), reliées aux taxons du catalogue. Rien n’est synchronisé vers SQLCipher ou IndexedDB : le protocole J3.2 et les données d’enquête restent inchangés.

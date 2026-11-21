@@ -111,6 +111,14 @@ L’ADR-0024 ajoute un dictionnaire de termes normalisés (table serveur, cache 
 - L’administrateur gère le dictionnaire depuis `/terms-admin`.
 - Les statistiques ajoutent les termes normalisés et les doublons possibles de noms de plantes (§ 23).
 
+## Comparaison terrain/littérature — J6.2
+
+L’ADR-0025 rend la base bibliographique J4 utilisable :
+- la fiche plante permet aux réviseurs d’accepter une référence, de rédiger une affirmation et de la valider ;
+- une affirmation peut désigner un terme du dictionnaire J6.1.
+
+Le module serveur `literature` (contrôleur, service, dépôt et fonctions pures `literature-comparison.ts`) compare, par espèce, les manifestations normalisées du terrain et les affirmations validées. Il produit aussi les pistes à investiguer, consultables dans `/literature` (réviseurs, administrateur). Le tableau de bord des statistiques compte les fiches à vérifier et les pistes.
+
 ## Évolution acceptée, non implémentée : module d’analyse in silico — J7 à J10
 
 ```mermaid

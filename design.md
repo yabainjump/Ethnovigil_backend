@@ -229,6 +229,22 @@ Le formulaire garde ses 7 étapes. Les champs de la fiche papier s’insèrent d
   - le résultat est annoncé par `aria-live`.
 - **Statistiques** : le tableau « Termes normalisés » suit celui des termes rapportés. Une section « Doublons possibles » liste les dénominations à vérifier : noms en gras, explication et effectif en texte secondaire. Elle rappelle que rien n’est fusionné.
 
+
+## Littérature — J6.2
+
+- **Base bibliographique** (fiche plante, réviseurs et administrateur) : carte placée après « Usages rapportés & références ». Elle contient, dans l’ordre :
+  - un champ « Motif de décision » ;
+  - les références à examiner, avec titre en lien, revue et année en texte secondaire, et boutons de 44 px « Accepter » (plein) et « Rejeter » (contour) ;
+  - le formulaire d’affirmation (catégorie, nature de la preuve, terme du dictionnaire pour un effet indésirable ou une toxicité, texte, population, références acceptées en cases à cocher de 44 px, page, passage) ;
+  - les affirmations à valider.
+
+  Les résultats sont annoncés en texte Vert Émeraude ou rouge.
+- **Terrain et littérature** (`/literature`, depuis Analyse) : la note en Fond Ambre Léger rappelle qu’un rapprochement ne démontre ni causalité ni toxicité. Viennent ensuite :
+  - les **pistes à investiguer**, en cartes à liseré ambre ; un cas sévère porte un liseré gauche rouge, et une étiquette en petites capitales indique le type de piste ;
+  - les **espèces comparables**, en boutons pleine largeur avec effectifs en texte secondaire ;
+  - la **comparaison** de l’espèce choisie, en trois listes : deux sources, terrain seul, littérature seule. Chaque terme montre son système et ses effectifs, puis les affirmations avec leurs références en lien (DOI de préférence), sous un filet gauche.
+- **Statistiques** : tuile « Fiches à vérifier ». En vue étude, la tuile ambre « Pistes à investiguer » est un lien vers `/literature`. Le filtre « Terme normalisé » s’ouvre en feuille d’actions.
+
 ---
 
 ## 7. Règles Spécifiques : Mode Hors-Ligne & Cache Local

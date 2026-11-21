@@ -1547,9 +1547,76 @@ describe('EthnoVigil API (e2e)', () => {
       'SELECT revision, snapshot FROM sync_changes WHERE entity_id = $1 AND sequence > $2::bigint ORDER BY sequence', [observationId, before]);
     expect(changes).toHaveLength(1);
     expect(changes[0]).toMatchObject({ revision: 3, snapshot: { adverseEvents: [{ normalizedTerm: 'Douleur abdominale' }] } });
+    // L'enquêteur, hors ligne, avait modifié la même fiche à partir de la révision 2 : conflit durable, rien d'écrasé.
+    const offlineEdit = await push([{ operationId: randomUUID(), entityType: 'observation', entityId: observationId, action: 'upsert', baseRevision: 2,
+      payload: { ...payload([{ ...accepted, notes: 'modifié hors ligne' }], 3) } }]);
+    expect(offlineEdit.body.results[0]).toMatchObject({ status: 'conflict', code: 'revision_conflict', serverRevision: 3 });
+    expect(offlineEdit.body.results[0].serverSnapshot.adverseEvents[0]).toMatchObject({ normalizedTerm: 'Douleur abdominale', normalizationBy: 'reviewer' });
+    const [kept] = await dataSource.query<Array<{ normalized_term: string; notes: string }>>('SELECT normalized_term, notes FROM adverse_events WHERE id = $1', [accepted.id]);
+    expect(kept).toMatchObject({ normalized_term: 'Douleur abdominale', notes: '' });
     const stats = await request(server).get('/api/v1/statistics').set(auth(token)).expect(200);
     expect(stats.body.frequencies.normalizedTerms.find((item: { label: string }) => item.label === 'Douleur abdominale')?.count).toBeGreaterThanOrEqual(1);
     expect(Array.isArray(stats.body.duplicates)).toBe(true);
+  });
+
+  it('compares field manifestations with validated literature and lists investigation leads (J6.2)', async () => {
+    const server = app.getHttpServer();
+    const auth = (value: string) => ({ Authorization: `Bearer ${value}` });
+    const suffix = randomUUID().slice(0, 8);
+    const name = `Testplanta litteraria ${suffix}`;
+    const [{ id: adminId }] = await dataSource.query<Array<{ id: string }>>(`SELECT id FROM users WHERE role = 'admin' LIMIT 1`);
+    const [{ id: speciesId }] = await dataSource.query<Array<{ id: string }>>(
+      `INSERT INTO botanical_species (scientific_name, genus, family, created_by, validation_status) VALUES ($1, 'Testplanta', 'Testaceae', $2, 'validated') RETURNING id`, [name, adminId]);
+    const [{ id: sourceId }] = await dataSource.query<Array<{ id: string }>>(
+      `INSERT INTO scientific_sources (provider, external_id, authors, publication_year, title, container_title, doi, official_url, review_status)
+       VALUES ('crossref', $1, '["A. Auteur", "B. Autrice"]'::jsonb, 2021, 'Effets indésirables rapportés', 'Revue de test', '10.0000/test', 'https://doi.org/10.0000/test', 'pending') RETURNING id`, [`test-${suffix}`]);
+    await dataSource.query('INSERT INTO species_sources (species_id, source_id, relation_type) VALUES ($1, $2, $3)', [speciesId, sourceId, 'bibliography']);
+    const terms = (await request(server).get('/api/v1/normalized-terms').set(auth(token)).expect(200)).body as Array<{ id: string; label: string }>;
+    const termId = (label: string) => terms.find((term) => term.label === label)!.id;
+
+    // Une affirmation exige une référence acceptée et un terme connu; elle n'entre dans la comparaison qu'une fois validée.
+    const assertion = (normalizedTermId: string, statement: string) => ({ category: 'adverse_effect', evidenceNature: 'clinical', statement, sourceIds: [sourceId], normalizedTermId, relevantPage: 'p. 12' });
+    await request(server).post(`/api/v1/species/${speciesId}/assertions`).set(auth(reviewerToken)).send(assertion(termId('Diarrhée'), 'Diarrhées décrites.')).expect(400);
+    await request(server).patch(`/api/v1/species/sources/${sourceId}/review`).set(auth(reviewerToken)).send({ status: 'accepted', note: 'Référence vérifiée' }).expect(200);
+    await request(server).post(`/api/v1/species/${speciesId}/assertions`).set(auth(reviewerToken)).send(assertion(randomUUID(), 'Terme inconnu.')).expect(400);
+    await request(server).post(`/api/v1/species/${speciesId}/assertions`).set(auth(token)).send(assertion(termId('Diarrhée'), 'Collecteur.')).expect(403);
+    const diarrhea = await request(server).post(`/api/v1/species/${speciesId}/assertions`).set(auth(reviewerToken)).send(assertion(termId('Diarrhée'), 'Diarrhées décrites après décoction.')).expect(201);
+    const jaundice = await request(server).post(`/api/v1/species/${speciesId}/assertions`).set(auth(reviewerToken)).send(assertion(termId('Jaunisse'), 'Atteinte hépatique décrite.')).expect(201);
+    for (const id of [diarrhea.body.id, jaundice.body.id]) await request(server).patch(`/api/v1/species/${speciesId}/assertions/${id}`).set(auth(reviewerToken)).send({ status: 'accepted', note: 'Vérifiée' }).expect(200);
+
+    // Terrain : deux fiches au nom scientifique présumé de l'espèce, manifestations normalisées.
+    const surveyId = randomUUID();
+    const push = (operations: unknown[]) => request(server).post('/api/v1/sync/push').set(auth(token)).send({ operations }).expect(201);
+    await push([{ operationId: randomUUID(), entityType: 'survey', entityId: surveyId, action: 'upsert', baseRevision: 0,
+      payload: { id: surveyId, code: `ENQ-2026-${randomUUID().slice(0, 8).toUpperCase()}`, title: 'Littérature', investigatorName: 'Collector Test', region: '', department: '',
+        subdivision: '', locality: 'Bazou', objective: '', generalNotes: '', status: 'draft', revision: 1, createdAt: now, updatedAt: now } }]);
+    const event = (label: string, extra: Record<string, unknown> = {}) => ({ id: randomUUID(), relatedUseId: null, reportedTerm: `terme ${label}`, bodySystem: 'digestive', bodySystems: ['digestive'],
+      onsetPeriod: '', onsetDelay: '', duration: '', perceivedIntensity: '', evolution: 'unknown', plantContinuation: 'unknown', rechallenge: 'unknown', severity: 'mild', consequences: [],
+      consequenceNotes: '', concomitantStatus: 'unknown', concomitantProducts: [], otherFactors: '', notes: '', proposedTerm: label, normalizedTerm: label, normalizedTermId: termId(label),
+      normalizationStatus: 'accepted', normalizationBy: 'collector', ...extra });
+    const observation = (events: unknown[]) => { const id = randomUUID(); return { operationId: randomUUID(), entityType: 'observation', entityId: id, action: 'upsert', baseRevision: 0,
+      payload: { id, surveyId, revision: 1, createdAt: now, updatedAt: now, localName: 'Plante test', localNameLanguage: '', presumedScientificName: name.toUpperCase(), botanicalFamily: '',
+        otherLocalNames: [], identificationCertainty: 'unknown', identificationStatus: 'unknown', identificationNotes: '', lifeForm: 'unknown', generalDescription: '', leavesDescription: '',
+        flowersDescription: '', fruitsDescription: '', barkOrStemDescription: '', rootsDescription: '', observedHabitat: '', plantCondition: '', additionalNotes: '', uses: [], sources: [], adverseEvents: events } }; };
+    const pushed = await push([observation([event('Diarrhée'), event('Vomissements')]), observation([event('Diarrhée'), event('Vomissements', { severity: 'severe' })])]);
+    expect(pushed.body.results.map((item: { status: string }) => item.status)).toEqual(['accepted', 'accepted']);
+
+    await request(server).get('/api/v1/literature/species').set(auth(token)).expect(403);
+    const overview = await request(server).get('/api/v1/literature/species').set(auth(reviewerToken)).expect(200);
+    expect(overview.body.notice).toContain('ne démontre ni causalité ni toxicité');
+    expect(overview.body.species.find((row: { speciesId: string }) => row.speciesId === speciesId)).toMatchObject({ presumedObservations: 2, confirmedObservations: 0, manifestations: 4, both: 1, fieldOnly: 1, literatureOnly: 1 });
+    const comparison = await request(server).get(`/api/v1/literature/species/${speciesId}`).set(auth(reviewerToken)).expect(200);
+    expect(comparison.body.both).toHaveLength(1);
+    expect(comparison.body.both[0]).toMatchObject({ term: 'Diarrhée', fieldCount: 2, confirmedCount: 0, observations: 2 });
+    expect(comparison.body.both[0].assertions[0].sources[0]).toMatchObject({ authors: 'A. Auteur, B. Autrice', year: 2021, doi: '10.0000/test', page: 'p. 12' });
+    expect(comparison.body.fieldOnly.map((row: { term: string }) => row.term)).toEqual(['Vomissements']);
+    expect(comparison.body.literatureOnly.map((row: { term: string }) => row.term)).toEqual(['Jaunisse']);
+    await request(server).get(`/api/v1/literature/species/${randomUUID()}`).set(auth(reviewerToken)).expect(404);
+    const signals = await request(server).get('/api/v1/literature/signals').set(auth(adminToken)).expect(200);
+    const mine = signals.body.signals.filter((signal: { speciesId: string }) => signal.speciesId === speciesId);
+    expect(mine.map((signal: { kind: string }) => signal.kind)).toEqual(['serious-outcome', 'frequent-system', 'undocumented-term']);
+    expect(mine.find((signal: { kind: string }) => signal.kind === 'undocumented-term')).toMatchObject({ detail: 'Vomissements', count: 2 });
+    expect(signals.body.signals.every((signal: { message: string }) => !/toxique/i.test(signal.message))).toBe(true);
   });
 
   it('restricts role changes to administrators and invalidates stale-role tokens', async () => {

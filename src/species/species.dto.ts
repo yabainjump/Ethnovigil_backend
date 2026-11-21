@@ -95,6 +95,11 @@ export class CreateAssertionDto {
   @IsOptional() @IsString() @MaxLength(300) reportedDuration?: string;
   @IsOptional() @IsString() @MaxLength(300) population?: string;
   @IsArray() @ArrayMaxSize(20) @IsUUID('4', { each: true }) sourceIds: string[];
+  /** J6.2 (ADR-0025) : terme du dictionnaire désigné par l'affirmation, pour la comparaison avec le terrain. */
+  @IsOptional() @IsUUID() normalizedTermId?: string;
+  /** Passage pertinent cité, commun aux références de l'affirmation (§ 19). */
+  @IsOptional() @IsString() @MaxLength(2000) relevantPassage?: string;
+  @IsOptional() @IsString() @MaxLength(80) relevantPage?: string;
 }
 export class ReviewCatalogItemDto {
   @IsIn(['accepted', 'rejected']) status: 'accepted' | 'rejected';

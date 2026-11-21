@@ -6,7 +6,7 @@ import { foldTerm, similarity } from '../normalization/term-normalization.js';
 
 export interface StatUse { plantParts: readonly string[]; preparationMethods: readonly string[]; administrationRoutes: readonly string[]; mixtureStatus: string }
 export interface StatSource { respondentAlias: string; informantProfile: string; informantAgeGroup: string }
-export interface StatEvent { reportedTerm: string; /** Terme normalisé retenu (J6.1), vide sinon. */ normalizedTerm: string; bodySystems: readonly string[]; severity: string; evolution: string; onsetCategory: string; patientAgeGroup: string }
+export interface StatEvent { reportedTerm: string; /** Terme normalisé retenu (J6.1), vide sinon. */ normalizedTerm: string; /** Décision J6.1; `pending` = à examiner. */ normalizationStatus?: string; bodySystems: readonly string[]; severity: string; evolution: string; onsetCategory: string; patientAgeGroup: string }
 export interface StatObservation {
   id: string; surveyId: string; localName: string; presumedScientificName: string; identificationStatus: string;
   /** Espèce du catalogue validée par un réviseur (J4) : connue du serveur seulement. */
@@ -16,7 +16,7 @@ export interface StatObservation {
 export interface StatSurvey { id: string; locality: string }
 
 /** Filtres du cahier des charges § 21. Les clés sont celles renvoyées dans `options` (plante, localité, terme) ou les valeurs des listes contrôlées. */
-export interface StatFilters { plant?: string; locality?: string; bodySystem?: string; term?: string; plantPart?: string; preparation?: string; route?: string }
+export interface StatFilters { plant?: string; locality?: string; bodySystem?: string; term?: string; /** Clé d'un terme normalisé (J6.1). */ normalizedTerm?: string; plantPart?: string; preparation?: string; route?: string }
 
 export interface Frequency { value: string; label: string; count: number; share: number }
 export interface PlantRow { key: string; label: string; basis: 'scientific' | 'local'; observations: number; observationsWithManifestation: number; manifestations: number }
@@ -32,6 +32,8 @@ export interface FieldStatistics {
   totals: {
     surveys: number; observations: number; plants: number; identifiedSpecies: number; validatedSpecies: number; respondents: number;
     manifestations: number; observationsWithManifestation: number; associations: number;
+    /** Tableau de bord chercheur (§ 31) : manifestations encore à normaliser, et fiches qui en contiennent au moins une. */
+    manifestationsToNormalize: number; observationsToVerify: number;
   };
   /** Dénominateurs des parts : une même unité peut compter dans plusieurs lignes (choix multiples). */
   denominators: { observations: number; uses: number; sources: number; manifestations: number };
@@ -40,7 +42,7 @@ export interface FieldStatistics {
   systemAssociations: Association[];
   termAssociations: Association[];
   /** Valeurs proposées pour les filtres, calculées sur l'ensemble non filtré. */
-  options: { plants: Choice[]; localities: Choice[]; terms: Choice[] };
+  options: { plants: Choice[]; localities: Choice[]; terms: Choice[]; normalizedTerms: Choice[] };
   duplicates: DuplicateGroup[];
 }
 
@@ -73,16 +75,20 @@ export function plantOf(observation: Pick<StatObservation, 'presumedScientificNa
 export function computeFieldStatistics(surveys: readonly StatSurvey[], observations: readonly StatObservation[], filters: StatFilters = {}): FieldStatistics {
   const surveyById = new Map(surveys.map((survey) => [survey.id, survey]));
   const localityOf = (surveyId: string) => { const raw = surveyById.get(surveyId)?.locality ?? ''; return { key: textKey(raw), label: stripQuotes(raw).replace(/\s+/g, ' ') }; };
-  const options = { plants: new Labels(), localities: new Labels(), terms: new Labels() };
+  const options = { plants: new Labels(), localities: new Labels(), terms: new Labels(), normalizedTerms: new Labels() };
   for (const observation of observations) {
     const plant = plantOf(observation); options.plants.add(plant.key, plant.label);
     const locality = localityOf(observation.surveyId); if (locality.key) options.localities.add(locality.key, locality.label);
-    for (const event of observation.adverseEvents) { const key = textKey(event.reportedTerm); if (key) options.terms.add(key, stripQuotes(event.reportedTerm)); }
+    for (const event of observation.adverseEvents) {
+      const key = textKey(event.reportedTerm); if (key) options.terms.add(key, stripQuotes(event.reportedTerm));
+      const normalized = event.normalizedTerm?.trim(); if (normalized) options.normalizedTerms.add(textKey(normalized), normalized);
+    }
   }
 
   const eventFilter = (event: StatEvent) => (!filters.term || textKey(event.reportedTerm) === filters.term)
+    && (!filters.normalizedTerm || textKey(event.normalizedTerm ?? '') === filters.normalizedTerm)
     && (!filters.bodySystem || systemsOf(event).includes(filters.bodySystem));
-  const eventFiltered = Boolean(filters.term || filters.bodySystem);
+  const eventFiltered = Boolean(filters.term || filters.bodySystem || filters.normalizedTerm);
   const kept = observations.flatMap((observation) => {
     if (filters.plant && plantOf(observation).key !== filters.plant) return [];
     if (filters.locality && localityOf(observation.surveyId).key !== filters.locality) return [];
@@ -99,7 +105,7 @@ export function computeFieldStatistics(surveys: readonly StatSurvey[], observati
   const systemPairs = new Counter(); const termPairs = new Counter();
   const respondents = new Set<string>(); let anonymousSources = 0;
   const identified = new Set<string>(); const validated = new Set<string>(); const surveysSeen = new Set<string>();
-  let uses = 0; let sources = 0; let manifestations = 0; let withManifestation = 0;
+  let uses = 0; let sources = 0; let manifestations = 0; let withManifestation = 0; let toNormalize = 0; let toVerify = 0;
 
   for (const { observation, events } of kept) {
     surveysSeen.add(observation.surveyId);
@@ -125,6 +131,8 @@ export function computeFieldStatistics(surveys: readonly StatSurvey[], observati
       counters.informantAgeGroups.add(source.informantAgeGroup || 'unknown');
     }
     if (events.length) withManifestation += 1;
+    const pending = events.filter((event) => (event.normalizationStatus ?? 'pending') === 'pending').length;
+    toNormalize += pending; if (pending) toVerify += 1;
     for (const event of events) {
       manifestations += 1;
       const term = textKey(event.reportedTerm); const termLabel = stripQuotes(event.reportedTerm);
@@ -151,12 +159,13 @@ export function computeFieldStatistics(surveys: readonly StatSurvey[], observati
     totals: {
       surveys: surveysSeen.size, observations: kept.length, plants: plants.size, identifiedSpecies: identified.size, validatedSpecies: validated.size,
       respondents: respondents.size + anonymousSources, manifestations, observationsWithManifestation: withManifestation, associations: termPairs.size,
+      manifestationsToNormalize: toNormalize, observationsToVerify: toVerify,
     },
     denominators,
     frequencies: Object.fromEntries(FREQUENCY_KEYS.map((key) => [key, counters[key].entries().map((entry) => ({ ...entry, share: share(entry.count, denominatorOf[key]) }))])) as Record<FrequencyKey, Frequency[]>,
     plants: [...plants.values()].sort((a, b) => b.manifestations - a.manifestations || b.observations - a.observations || a.label.localeCompare(b.label, 'fr')),
     systemAssociations: pairs(systemPairs), termAssociations: pairs(termPairs),
-    options: { plants: options.plants.sorted(), localities: options.localities.sorted(), terms: options.terms.sorted() },
+    options: { plants: options.plants.sorted(), localities: options.localities.sorted(), terms: options.terms.sorted(), normalizedTerms: options.normalizedTerms.sorted() },
     duplicates: possibleDuplicates(kept.map(({ observation }) => observation)),
   };
 }

@@ -333,3 +333,29 @@ Non vérifié sur l’appareil : export avec âges réels et données sensibles 
 - Téléphone SM-S9180 :
   - après connexion, la synchronisation a reçu l’harmonisation du réviseur : statut « accepted », auteur réviseur, nouvelle révision. La fiche affiche « Retenu : Brûlures d’estomac · harmonisé par un réviseur ».
   - Serveur coupé : le dictionnaire en cache (40 termes) propose « Prurit (Cutané) » pour « ça gratte partout ». Rien n’est enregistré.
+
+## Clôture du jalon 6 (J6.2, comparaison terrain/littérature) — 21 novembre 2026
+
+- `npm run lint` : réussi, frontend et backend.
+- Frontend `npm test -- --watch=false` : 19 fichiers, 79 tests réussis. Ils couvrent le filtre par terme normalisé, les compteurs « à normaliser » et « fiches à vérifier », et les colonnes de normalisation de l’export.
+- Backend `npm test` : 10 fichiers, 33 tests réussis. Ils couvrent la comparaison (deux sources, terrain seul, littérature seule, affirmations sans terme, manifestations non normalisées) et les pistes (seuils, formulation sans « toxique »).
+- Backend `npm run test:e2e` (PostgreSQL) : 22 tests réussis. Le nouveau test parcourt la chaîne complète :
+  - affirmation refusée tant que la référence n’est pas acceptée ;
+  - terme inconnu `400` ; collecteur `403` ;
+  - validation de l’affirmation ;
+  - deux fiches rattachées par nom présumé (casse différente) ;
+  - comparaison : « Diarrhée » dans les deux sources, « Vomissements » terrain seul, « Jaunisse » littérature seule, références avec auteurs, année, DOI et page ;
+  - pistes : cas sévère, association fréquente, terme non documenté.
+
+  Le test J6.1 couvre en plus le conflit entre une harmonisation par un réviseur et une modification hors ligne : `revision_conflict`, sans rien écraser.
+- `npm run build`, `npm run android:build` et `npm run db:migrate` (`LiteratureTerms1763900000000`) : réussis.
+- Navigateur (Chrome headless, 384 px, administrateur), sur une espèce et une référence fictives créées puis supprimées :
+  - acceptation de la référence, affirmation « Diarrhée » enregistrée puis validée depuis la fiche plante ;
+  - espèce listée dans « Terrain et littérature » : « Documentées, non rapportées (1) » ;
+  - tuiles « Fiches à vérifier » (1) et « Pistes à investiguer » (0) ;
+  - aucun débordement.
+  - Constat, antérieur à J6.2 : la fiche plante met 7 à 9 s à s’afficher, alors que l’API répond en environ 2 s. Une fois, en navigation interne, elle ne s’est pas affichée en 60 s ; elle s’est affichée en chargement direct de l’adresse. Cause non identifiée, à investiguer.
+- Téléphone SM-S9180, avec l’APK final et le compte administrateur, déconnecté ensuite :
+  - écran des localités : doublon refusé avec message, sans rechargement de la page ;
+  - statistiques : pourcentages au format français (« 66,7 % ») et tuiles « Fiches à vérifier » et « Pistes à investiguer » ;
+  - aucun débordement.
