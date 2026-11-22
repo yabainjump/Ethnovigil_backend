@@ -2,6 +2,9 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { DataSource } from 'typeorm';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import type { CreateCatalogPackageDto } from './catalog-package.dto.js';
+import { LOTUS_ATTRIBUTION, readPhytochemistry } from '../insilico/phytochemistry-read.js';
+
+const PHYTOCHEMISTRY_PAGE_SIZE = 20;
 
 @Injectable()
 export class CatalogPackageService {
@@ -42,5 +45,17 @@ export class CatalogPackageService {
     const count = await this.db.query<Array<{ total: number }>>('SELECT count(*)::int total FROM catalog_package_species WHERE package_id=$1', [id]);
     const items = await this.db.query(`SELECT s.id,s.scientific_name AS "scientificName",s.genus,s.family,s.taxonomic_author AS "taxonomicAuthor",s.validation_status AS "validationStatus",s.version FROM catalog_package_species p JOIN botanical_species s ON s.id=p.species_id WHERE p.package_id=$1 ORDER BY s.scientific_name LIMIT $2 OFFSET $3`, [id, safeSize, (safePage - 1) * safeSize]);
     return { items, page: safePage, pageSize: safeSize, total: count[0]?.total ?? 0, pages: Math.ceil((count[0]?.total ?? 0) / safeSize) };
+  }
+  async phytochemistry(id: string, page = 1) {
+    const safePage = Number.isInteger(page) && page > 0 ? page : 1;
+    const packages = await this.db.query<Array<{ status: string }>>('SELECT status FROM catalog_packages WHERE id=$1', [id]);
+    if (!packages[0] || packages[0].status !== 'published') throw new NotFoundException();
+    const join = `FROM catalog_package_species p WHERE p.package_id=$1 AND EXISTS(SELECT 1 FROM species_metabolite_evidence e WHERE e.species_id=p.species_id AND e.review_status='accepted')`;
+    const count = await this.db.query<Array<{ total: number }>>(`SELECT count(*)::int total ${join}`, [id]);
+    const rows = await this.db.query<Array<{ id: string }>>(`SELECT p.species_id AS id ${join} ORDER BY p.species_id LIMIT $2 OFFSET $3`, [id, PHYTOCHEMISTRY_PAGE_SIZE, (safePage - 1) * PHYTOCHEMISTRY_PAGE_SIZE]);
+    const molecules = await readPhytochemistry(this.db, rows.map((row) => row.id), ['accepted']);
+    const total = count[0]?.total ?? 0;
+    return { attribution: LOTUS_ATTRIBUTION, items: rows.map((row) => ({ speciesId: row.id, metabolites: molecules.get(row.id) ?? [] })),
+      page: safePage, pageSize: PHYTOCHEMISTRY_PAGE_SIZE, total, pages: Math.ceil(total / PHYTOCHEMISTRY_PAGE_SIZE) };
   }
 }

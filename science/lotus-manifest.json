@@ -1,0 +1,14 @@
+{
+  "name": "LOTUS frozen release",
+  "version": "260413",
+  "published": "2026-04-13",
+  "record": "https://zenodo.org/records/19360665",
+  "doi": "10.5281/zenodo.19360665",
+  "license": "CC-BY-4.0",
+  "attribution": "LOTUS initiative, frozen release 260413 (Zenodo, DOI 10.5281/zenodo.19360665), CC BY 4.0",
+  "files": {
+    "occurrences": { "name": "260413_frozen.csv.gz", "md5": "cf0cf2afa2ca4d758b68f2e39d466f5d" },
+    "metadata": { "name": "260413_frozen_metadata.csv.gz", "md5": "b17048b3b77daae9ab1e480b6591aabd" },
+    "changes": { "name": "260413_changes_report.txt", "md5": "a166d5e34250254389f67605511005a3" }
+  }
+}

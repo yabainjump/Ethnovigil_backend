@@ -74,9 +74,23 @@ La comparaison et les pistes sont recalculées à chaque demande, à partir de d
 
 Rien n’est synchronisé vers le téléphone. L’export CSV des manifestations (J5.2) inclut désormais la décision de normalisation.
 
+## Phytochimie — J7
+
+Migration `Phytochemistry1764000000000`, additive et réservée au serveur (ADR-0026) :
+- `lotus_releases`, `lotus_occurrences`, `lotus_structures` : copie d’une version figée de LOTUS, avec les fichiers sources, leurs MD5 et SHA-256, et les effectifs ;
+- `metabolites` : un par InChIKey (contrôle de format), structure canonique RDKit, classes et CID ;
+- `species_metabolite_evidence` : relation espèce–molécule par référence. Une référence (DOI ou Wikidata) est obligatoire. La ligne porte le niveau de preuve, la source, le nom trouvé et son origine, et la revue. Un index unique évite les doublons à la relance ;
+- `insilico_analyses` (jobs, paramètres, versions, empreinte, résumé) et `insilico_settings` (quotas).
+
+Le téléphone ne reçoit que les relations **acceptées**, en lecture seule :
+- avec le détail d’une espèce, mis en cache comme avant ;
+- avec un paquet catalogue téléchargé (`/catalog-packages/:id/phytochemistry`), rangé dans la base IndexedDB séparée `ethnovigil-phytochemistry`.
+
+Ce sont des données publiques. Elles ne passent ni par SQLCipher ni par le protocole J3.2, et rien n’est renvoyé au serveur.
+
 ## Évolution acceptée, non implémentée
 
-- **Module in silico (ADR-0022, accepté)** : données exclusivement serveur (métabolites, preuves, analyses, prédictions, docking, rapports), reliées aux taxons du catalogue. Rien n’est synchronisé vers SQLCipher ou IndexedDB : le protocole J3.2 et les données d’enquête restent inchangés.
+- **Module in silico, J8 à J10 (ADR-0022)** : prédictions, docking et rapports resteront côté serveur. Seules les relations plante–métabolite acceptées de J7 sont copiées sur l’appareil, en lecture seule (ADR-0026). Le protocole J3.2 et les données d’enquête restent inchangés.
 
 ## Migration des jalons 1/1.5
 

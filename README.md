@@ -29,3 +29,7 @@ Ce dépôt héberge la documentation commune à l’API et à l’application mo
 - Modèles d’import du catalogue : `data/`
 
 Les chemins `ethnovigil_frontend/…` cités dans la documentation désignent le dépôt frontend.
+
+## Programme de calcul in silico
+
+Le dossier `science/` contient le worker Python des analyses in silico (J7, ADR-0026) : import de LOTUS, moteur phytochimique contrôlé par RDKit, saisie manuelle par CID PubChem et DOI. Il n’a pas de port réseau et lit ses jobs dans PostgreSQL. Installation, import, lancement et tests : `science/README.md`.

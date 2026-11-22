@@ -15,8 +15,9 @@ import { LocalitiesModule } from './localities/localities.module.js';
 import { StatisticsModule } from './statistics/statistics.module.js';
 import { NormalizationModule } from './normalization/normalization.module.js';
 import { LiteratureModule } from './literature/literature.module.js';
+import { InsilicoModule } from './insilico/insilico.module.js';
 
 @Module({
-  imports: [DatabaseModule, HealthModule, AuthModule, UsersModule, AccreditationsModule, SpeciesModule, ValidationModule, AiModule, LocalitiesModule, StatisticsModule, NormalizationModule, LiteratureModule, SurveysModule, ObservationsModule, SyncModule, PhotosModule],
+  imports: [DatabaseModule, HealthModule, AuthModule, UsersModule, AccreditationsModule, SpeciesModule, ValidationModule, AiModule, LocalitiesModule, StatisticsModule, NormalizationModule, LiteratureModule, InsilicoModule, SurveysModule, ObservationsModule, SyncModule, PhotosModule],
 })
 export class AppModule {}

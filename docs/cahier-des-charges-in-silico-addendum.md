@@ -44,7 +44,7 @@ La phase 1 du cahier des charges (« version fonctionnelle pour la thèse ») es
 
 | Jalon | Contenu | Correspondance |
 |---|---|---|
-| J7 | Moteur phytochimique : recherche LOTUS/PubChem, structures, familles chimiques, provenance et niveau de preuve, sélection et validation par le chercheur, archivage | Phase 1, points 1, 2, 4 et 5 |
+| J7 | Moteur phytochimique : recherche LOTUS/PubChem, structures, familles chimiques, provenance et niveau de preuve, sélection et validation par le chercheur, archivage. **Livré le 21 novembre 2026 (ADR-0026)** | Phase 1, points 1, 2, 4 et 5 |
 | J8 | Moteur toxicologique : prédictions sur les molécules validées, résultats tracés (modèle, version, paramètres), tableaux et graphiques, rapport PDF/CSV/Excel | Phase 1, points 3 et 6 |
 | J9 | Docking : cibles RCSB PDB, préparation reproductible, exécution, visualisation 3D | Phase 1 si faisable, sinon phase 2 |
 | J10 | Couche IA documentaire et synthèse assistée, sous validation humaine ; fiche intégrée complète | Module 4 et module 5, phase 2 |

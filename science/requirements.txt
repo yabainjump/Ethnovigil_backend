@@ -1,0 +1,5 @@
+# Programme de calcul EthnoVigil (ADR-0022, ADR-0026) — Python 3.13, versions épinglées.
+rdkit==2026.9.2
+psycopg[binary]==3.3.9
+# Tests uniquement
+pytest==9.2.0

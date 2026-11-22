@@ -17,16 +17,17 @@
 
 ## Sources et outils envisagés pour le module in silico
 
-Liste issue du cahier des charges in silico (v1.0, § 2.4.3 à 2.4.5 et 2.4.12). **Aucun n’est intégré.** Les conditions d’accès, licences, quotas et droits d’automatisation ci-dessous sont des indications à reconfirmer sur la documentation officielle au moment de l’intégration (ADR-0022). Elles n’ont pas été vérifiées le 19 novembre 2026.
+Liste issue du cahier des charges in silico (v1.0, § 2.4.3 à 2.4.5 et 2.4.12). Depuis J7 (ADR-0026), LOTUS, PubChem, RDKit, GBIF (synonymes) et doi.org sont intégrés ; les autres ne le sont pas. Les conditions d’accès, licences, quotas et droits d’automatisation ci-dessous sont des indications à reconfirmer sur la documentation officielle au moment de l’intégration (ADR-0022). Elles n’ont pas été vérifiées le 19 novembre 2026.
 
 | Source ou outil | Rôle prévu | Accès envisagé | Indication de licence, à reconfirmer | État EthnoVigil |
 |---|---|---|---|---|
-| LOTUS (via Wikidata) | Relations espèce–métabolite naturel et références | Export structuré ou requête documentée | Données annoncées CC0 | Envisagé, non intégré |
-| PubChem (PUG-REST) | Identifiants, formule, masse, structures | API publique avec limites de débit | Données publiques ; conditions propres à certains déposants | Envisagé, non intégré |
+| [LOTUS, version figée 260413](https://zenodo.org/records/19360665) | Relations espèce–métabolite et références | Fichiers Zenodo (DOI 10.5281/zenodo.19360665) importés après contrôle des MD5. Pas de SPARQL en direct : le service Wikidata était limité à 1 requête par minute (429) le 21 novembre 2026 | **CC BY 4.0** (vérifié sur Zenodo le 21 novembre 2026), attribution affichée | Intégré (J7) |
+| [PubChem PUG-REST](https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest) | Structure, nom et InChIKey d’un CID saisi à la main | Une requête par saisie ; 5 requêtes par seconde et 30 s par requête au plus (limites publiées), le worker se limite à 4 par seconde | Données publiques ; conditions propres à certains déposants | Intégré (J7, saisie manuelle) |
+| [doi.org, API des handles](https://www.doi.org/the-identifier/resources/factsheets/doi-resolution-documentation) | Existence d’un DOI saisi à la main | Une requête par saisie | Métadonnées publiques | Intégré (J7) |
 | RCSB Protein Data Bank | Structures protéiques et métadonnées des cibles | API et téléchargement de fichiers | Archive annoncée CC0 | Envisagé, non intégré |
 | ProTox ou équivalent | Prédictions toxicologiques | Serveur web : accès automatisable à confirmer | Conditions d’usage à obtenir | Envisagé ; manuel tant que l’automatisation n’est pas autorisée |
 | SwissADME | Propriétés physicochimiques et pharmacocinétiques (pas de toxicité) | Serveur web : accès automatisable à confirmer | Conditions d’usage à obtenir | Envisagé ; manuel tant que l’automatisation n’est pas autorisée |
-| RDKit | Lecture, validation et préparation des structures | Bibliothèque Python dans le worker | Licence annoncée BSD | Envisagé, non intégré |
+| RDKit 2026.09.2 et RDKit.js 2026.9.2 | Contrôle des structures (worker) ; dessin 2D hors ligne (application) | Bibliothèque Python ; WebAssembly embarqué | BSD-3-Clause | Intégré (J7) |
 | AutoDock Vina | Docking moléculaire | Bibliothèque ou exécutable dans le worker | Licence annoncée Apache 2.0 | Envisagé, non intégré ; compatibilité Windows à vérifier |
 | Mol* | Visualisation 3D dans l’interface | Composant web chargé à la demande | Licence annoncée MIT | Envisagé, non intégré |
 | [OpenRouter](https://openrouter.ai/docs/guides/privacy/zdr) | Couche IA documentaire (module 4) uniquement, modèle recommandé `anthropic/claude-opus-5.5` | API depuis le backend, clé `OPENROUTER_API_KEY` | Payant au jeton. Imposer la rétention nulle (ZDR), au niveau du compte et de chaque requête, et laisser la journalisation des prompts désactivée. Vérifié le 19 novembre 2026 : la ZDR ne couvre que l’inférence chez le fournisseur, pas les outils ni les plugins | Retenu le 19 novembre 2026, non intégré (J10) |

@@ -119,7 +119,16 @@ L’ADR-0025 rend la base bibliographique J4 utilisable :
 
 Le module serveur `literature` (contrôleur, service, dépôt et fonctions pures `literature-comparison.ts`) compare, par espèce, les manifestations normalisées du terrain et les affirmations validées. Il produit aussi les pistes à investiguer, consultables dans `/literature` (réviseurs, administrateur). Le tableau de bord des statistiques compte les fiches à vérifier et les pistes.
 
-## Évolution acceptée, non implémentée : module d’analyse in silico — J7 à J10
+## Moteur phytochimique — J7
+
+L’ADR-0026 met en œuvre le module 1 de l’ADR-0022. Il comprend trois parties :
+- **Programme de calcul** `ethnovigil_backend/science/` (Python 3.13, RDKit 2026.09.2, psycopg 3), sans port réseau :
+  - `lotus_import` importe une version figée de LOTUS (Zenodo, empreintes vérifiées) ;
+  - `worker` prend les jobs `insilico_analyses` par `FOR UPDATE SKIP LOCKED` et exécute `phytochemistry` (noms et synonymes du catalogue et de GBIF, occurrences LOTUS, contrôle RDKit) ou `manual_metabolite` (DOI vérifié par doi.org, structure PubChem contrôlée par RDKit). Résultats et statut final sont écrits dans une seule transaction.
+- **Module NestJS** `insilico` : lancement sous quotas, annulation, revue groupée et réglages. Le détail d’une espèce et les paquets catalogue exposent les relations acceptées (`phytochemistry-read.ts`).
+- **Frontend** : rubrique `app-phytochemistry-panel` et carte `app-molecule-card` sur la fiche plante. `MoleculeRendererService` charge RDKit.js (WebAssembly, copié dans `assets/rdkit`) à la première molécule. Le cache `ethnovigil-phytochemistry` (IndexedDB) garde les molécules des paquets téléchargés.
+
+## Évolution acceptée : module d’analyse in silico — J8 à J10 (J7 livré)
 
 ```mermaid
 flowchart LR
@@ -131,4 +140,4 @@ flowchart LR
   APP[Collecte terrain hors ligne] -. inchangée .-> API
 ```
 
-L’ADR-0022, accepté le 20 novembre 2026, garde l’interface Angular/Ionic et NestJS comme seule API publique, et ajoute un worker Python sans port public pour RDKit, AutoDock Vina et les adaptateurs de prédiction. Les tâches longues passent par des jobs PostgreSQL, sur le modèle J4.1/J4.2, sans Redis ni Celery en phase 1. La plante analysée est un taxon validé du catalogue. Les données de terrain n’y sont rapprochées que par une identification confirmée (`confirmed_species_id`). Chaque résultat conserve sa source, son niveau de preuve, l’outil, la version, les paramètres et la validation humaine. Aucun score n’est inventé et aucune causalité n’est conclue. Le module est en ligne uniquement et ne modifie pas la synchronisation des enquêtes. Les exigences sont résumées dans `cahier-des-charges-in-silico-addendum.md`.
+L’ADR-0022, accepté le 20 novembre 2026, garde l’interface Angular/Ionic et NestJS comme seule API publique, et ajoute un worker Python sans port public pour RDKit, AutoDock Vina et les adaptateurs de prédiction. Les tâches longues passent par des jobs PostgreSQL, sur le modèle J4.1/J4.2, sans Redis ni Celery en phase 1. La plante analysée est un taxon validé du catalogue. Les données de terrain n’y sont rapprochées que par une identification confirmée (`confirmed_species_id`). Chaque résultat conserve sa source, son niveau de preuve, l’outil, la version, les paramètres et la validation humaine. Aucun score n’est inventé et aucune causalité n’est conclue. Le calcul est en ligne. Depuis J7 (ADR-0026), les relations plante–métabolite acceptées sont aussi consultables hors ligne, en lecture seule. La synchronisation des enquêtes n’est pas modifiée. Les exigences sont résumées dans `cahier-des-charges-in-silico-addendum.md`.

@@ -2,7 +2,7 @@
 
 ## Statut
 
-Accepté le 20 novembre 2026 (proposé le 19 novembre 2026). Il ne remplace aucune décision acceptée. Il complète les ADR 0001, 0006, 0008, 0011 et 0018. L’implémentation correspond aux jalons J7 à J10.
+Accepté le 20 novembre 2026 (proposé le 19 novembre 2026). Il ne remplace aucune décision acceptée. Il complète les ADR 0001, 0006, 0008, 0011 et 0018. L’implémentation correspond aux jalons J7 à J10. Le module 1 (J7) est mis en œuvre par l’ADR-0026, qui complète le point 8 par une consultation hors ligne, en lecture seule, des relations plante–métabolite acceptées.
 
 ## Contexte
 

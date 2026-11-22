@@ -245,6 +245,39 @@ Le formulaire garde ses 7 étapes. Les champs de la fiche papier s’insèrent d
   - la **comparaison** de l’espèce choisie, en trois listes : deux sources, terrain seul, littérature seule. Chaque terme montre son système et ses effectifs, puis les affirmations avec leurs références en lien (DOI de préférence), sous un filet gauche.
 - **Statistiques** : tuile « Fiches à vérifier ». En vue étude, la tuile ambre « Pistes à investiguer » est un lien vers `/literature`. Le filtre « Terme normalisé » s’ouvre en feuille d’actions.
 
+## Phytochimie — J7
+
+- **Rubrique « Analyse in silico : phytochimie »** (fiche plante, tous les rôles) : carte blanche à rayon 20 px, placée après « Usages rapportés & références ». Le titre porte une icône flacon. Juste en dessous, une note en Fond Ambre Léger rappelle qu’une molécule rapportée ne prouve ni activité, ni toxicité, ni lien avec une manifestation.
+  - **Compteurs** : trois tuiles Menthe (acceptées, à valider, rejetées), chiffre Vert Émeraude.
+  - **Lancement** : bouton plein de 44 px « Rechercher les métabolites (LOTUS version) », suivi du quota en texte secondaire. Si l’espèce n’est pas validée ou si LOTUS n’est pas importé, une phrase explique pourquoi l’analyse est impossible.
+  - **Analyse en cours ou récente** : bloc Menthe à liseré gauche de 4 px. Le liseré est Vert Émeraude en cours, ambre en attente de validation, vert forêt une fois terminée, rouge en cas d’échec. Le bloc contient :
+    - l’état et l’auteur ;
+    - le résumé chiffré ;
+    - le nom sous lequel la plante a été trouvée ;
+    - les versions (LOTUS, RDKit, programme) et le début de l’empreinte, en petit texte gris ;
+    - un bouton contour « Annuler » pour le demandeur.
+
+    Il est annoncé par `aria-live`. L’historique est replié dans un `details`.
+- **Carte molécule** : grille de cartes de 220 px minimum, une colonne sous 480 px. Chaque carte contient :
+  - la structure 2D sur fond blanc, en 13/10 ;
+  - le nom (3 lignes au plus, nom complet en infobulle) ;
+  - la formule et la masse au format français ;
+  - la famille chimique (voie › superclasse › classe) ;
+  - une pastille de niveau de preuve : Sauge pour rapporté, bleu pour identifié, violet pour quantifié ;
+  - les avertissements de structure en ambre ;
+  - un `details` « sources et identifiants » : DOI en lien, version LOTUS ou saisie d’un chercheur, nom trouvé, InChIKey et lien PubChem.
+
+  Un nom trouvé par synonyme hétérotypique ou pro parte porte la mention ambre « à vérifier ». La structure a un texte alternatif « Structure 2D de … ».
+- **Revue** (réviseurs, administrateur) : « À valider (n molécules) » regroupe :
+  - une case « Tout sélectionner » de 44 px ;
+  - un motif facultatif ;
+  - les boutons « Accepter la sélection » (plein) et « Rejeter la sélection » (contour rouge) ;
+  - des cartes à case « Sélectionner ». Une carte sélectionnée a un contour Vert Émeraude de 2 px.
+
+  Les listes s’affichent par 12, avec un bouton « Afficher plus ».
+- **Saisie manuelle** : `details` « Ajouter un métabolite publié (CID PubChem + DOI) », avec les champs CID, DOI, niveau de preuve, partie, extrait, méthode et remarque, puis le bouton plein « Envoyer pour vérification ».
+- **Hors ligne** : une phrase d’état remplace le lancement, et seules les molécules acceptées et mises en cache s’affichent, dessinées sur l’appareil. Une fiche reconstituée depuis un paquet catalogue porte une note ambre en tête. L’attribution LOTUS (CC BY 4.0) et la mention RDKit.js figurent en pied de carte.
+
 ---
 
 ## 7. Règles Spécifiques : Mode Hors-Ligne & Cache Local

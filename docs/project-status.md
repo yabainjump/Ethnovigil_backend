@@ -2,6 +2,16 @@
 
 ## Jalon courant
 
+**J7 (moteur phytochimique, ADR-0026) est implémenté et vérifié les 21 et 22 novembre 2026.** Il comprend :
+- le programme de calcul Python et RDKit, dans `ethnovigil_backend/science/` ;
+- LOTUS 260413 importé, avec empreintes vérifiées ;
+- la recherche des métabolites d’une espèce validée, sous ses noms du catalogue et de GBIF ;
+- la saisie manuelle par CID PubChem et DOI ;
+- la revue groupée par les réviseurs ;
+- les molécules acceptées consultables hors ligne et dessinées par RDKit.js.
+
+L’essai réel sur le ndolé a produit 48 relations sur 35 molécules. Elles restent « à valider », et l’espèce est en brouillon.
+
 **Le jalon 6 est clos le 21 novembre 2026.** J6.2 (ADR-0025) rend la base bibliographique utilisable : références acceptées, affirmations rattachées au dictionnaire et validées. Il compare, par espèce, le terrain et la littérature, et liste les pistes à investiguer, sans conclusion de toxicité. Les compléments de J6 sont livrés : export des décisions de normalisation, filtre par terme normalisé, tableau de bord chercheur.
 
 **J6.1 (normalisation assistée et doublons, ADR-0024) est implémenté et vérifié le 21 novembre 2026** : dictionnaire local de 40 termes « à valider », proposition hors ligne sur la fiche, harmonisation par un réviseur transmise par la synchronisation, termes normalisés et doublons possibles dans les statistiques, sans IA ni envoi de parole de répondant.
@@ -119,7 +129,19 @@ Aucune reconnaissance IA, normalisation automatique de terme, inférence de caus
 2. Relecture de la liste de départ des termes normalisés (40 termes, synonymes, systèmes) par l’équipe de recherche, depuis « Plus → Gérer le dictionnaire ».
 3. Constituer la base bibliographique (références acceptées, affirmations validées et rattachées au dictionnaire) et valider les identifications : la comparaison J6.2 en dépend. Faire revoir par l’équipe les seuils des pistes (ADR-0025).
 4. Revue scientifique des 10 propositions J4.2 et des candidats J4.1 par un réviseur habilité. Elle est aussi requise pour le module in silico, qui ne rapproche que les observations à identification confirmée.
-5. À fournir avant J7 : les noms des 3 à 5 plantes de démonstration. Les autres points des addenda ont été retenus par défaut le 20 novembre 2026.
-6. J7 à J10 (ADR-0022 accepté) : moteur phytochimique (J7), prédiction toxicologique et rapports (J8), docking (J9), IA documentaire et fiche intégrée (J10).
+5. Démonstration J7 sur les plantes retenues le 21 novembre 2026 :
+   - goyavier (*Psidium guajava*) et avocatier (*Persea americana*) : brouillons du catalogue ;
+   - *Physalis angulata*, *Alchornea cordifolia* et *Terminalia glaucescens* : importées le 21 novembre 2026, les trois propositions attendent la revue de l’import ;
+   - ndolé (*Vernonia amygdalina*) : essai de développement.
+
+   Un réviseur doit valider ces espèces dans le catalogue, puis lancer l’analyse et examiner les molécules. LOTUS couvre :
+   - *P. guajava* : 402 structures ;
+   - *P. americana* : 156 ;
+   - *P. angulata* : 100 ;
+   - *A. cordifolia* : 9 ;
+   - *T. glaucescens* : aucune, d’où la saisie manuelle (CID et DOI tirés de publications).
+6. Déploiement du programme de calcul sur le VPS : Python 3.13, `science/requirements.txt`, import LOTUS, worker en service permanent (`science/README.md`).
+7. Constat à investiguer : la fiche plante met 5 à 10 s à s’afficher pendant une navigation chargée, alors que l’API répond en 0,1 s quand on la mesure seule (`testing.md`).
+8. J8 à J10 (ADR-0022) : prédiction toxicologique et rapports (J8), docking (J9), IA documentaire et fiche intégrée (J10).
 
 Publication : le code est publié en deux dépôts, `ethnovigil_frontend` et `ethnovigil_backend` (ADR-0018) ; la documentation vit dans le dépôt backend.

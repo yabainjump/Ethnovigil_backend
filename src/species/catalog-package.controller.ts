@@ -16,4 +16,8 @@ export class CatalogPackageController {
   @Get(':id/species') species(@Param('id', ParseUUIDPipe) id: string, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
     return this.service.species(id, Number(page ?? 1), Number(pageSize ?? 50));
   }
+  /** Relations plante–métabolite acceptées des espèces du paquet, pour la consultation hors ligne (ADR-0026). */
+  @Get(':id/phytochemistry') phytochemistry(@Param('id', ParseUUIDPipe) id: string, @Query('page') page?: string) {
+    return this.service.phytochemistry(id, Number(page ?? 1));
+  }
 }

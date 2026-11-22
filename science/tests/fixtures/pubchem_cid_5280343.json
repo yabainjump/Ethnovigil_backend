@@ -1,0 +1,14 @@
+{
+  "PropertyTable": {
+    "Properties": [
+      {
+        "CID": 5280343,
+        "MolecularFormula": "C15H10O7",
+        "SMILES": "C1=CC(=C(C=C1C2=C(C(=O)C3=C(C=C(C=C3O2)O)O)O)O)O",
+        "InChIKey": "REFJWTPEDVJJIY-UHFFFAOYSA-N",
+        "IUPACName": "2-(3,4-dihydroxyphenyl)-3,5,7-trihydroxychromen-4-one",
+        "Title": "Quercetin"
+      }
+    ]
+  }
+}

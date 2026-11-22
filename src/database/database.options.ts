@@ -13,11 +13,12 @@ import { FieldSheet1763600000000 } from './migrations/1763600000000-field-sheet.
 import { Localities1763700000000 } from './migrations/1763700000000-localities.js';
 import { TermNormalization1763800000000 } from './migrations/1763800000000-term-normalization.js';
 import { LiteratureTerms1763900000000 } from './migrations/1763900000000-literature-terms.js';
+import { Phytochemistry1764000000000 } from './migrations/1764000000000-phytochemistry.js';
 
 export function databaseOptions(url: string, ssl: boolean): DataSourceOptions {
   return {
     type: 'postgres', url, ssl: ssl ? { rejectUnauthorized: true } : false,
-    entities: DATABASE_ENTITIES, migrations: [InitialSchema1761540000000, OfflineSync1761543600000, IdentityProfiles1761811200000, Jalon4Science1761814800000, Jalon4SpeciesConstraints1761818400000, ScientificCatalog1761825600000, ExtensibleScientificCatalog1761832800000, ScientificEnrichment1762100000000, AdverseManifestations1763400000000, FieldSheet1763600000000, Localities1763700000000, TermNormalization1763800000000, LiteratureTerms1763900000000],
+    entities: DATABASE_ENTITIES, migrations: [InitialSchema1761540000000, OfflineSync1761543600000, IdentityProfiles1761811200000, Jalon4Science1761814800000, Jalon4SpeciesConstraints1761818400000, ScientificCatalog1761825600000, ExtensibleScientificCatalog1761832800000, ScientificEnrichment1762100000000, AdverseManifestations1763400000000, FieldSheet1763600000000, Localities1763700000000, TermNormalization1763800000000, LiteratureTerms1763900000000, Phytochemistry1764000000000],
     synchronize: false, migrationsRun: false, logging: false,
   };
 }

@@ -1619,6 +1619,86 @@ describe('EthnoVigil API (e2e)', () => {
     expect(signals.body.signals.every((signal: { message: string }) => !/toxique/i.test(signal.message))).toBe(true);
   });
 
+  it('queues phytochemical analyses under quotas, keeps evidence pending until review and serves accepted molecules offline (J7)', async () => {
+    const server = app.getHttpServer();
+    const auth = (value: string) => ({ Authorization: `Bearer ${value}` });
+    const suffix = randomUUID().slice(0, 8);
+    const [{ id: adminId }] = await dataSource.query<Array<{ id: string }>>(`SELECT id FROM users WHERE role = 'admin' LIMIT 1`);
+    const species = async (status: string, genus: string) => (await dataSource.query<Array<{ id: string }>>(
+      `INSERT INTO botanical_species (scientific_name, genus, family, created_by, validation_status) VALUES ($1, $2, 'Testaceae', $3, $4) RETURNING id`,
+      [`${genus} phytochimica ${suffix}`, genus, adminId, status]))[0].id;
+    const validated = await species('validated', `Testchemia${suffix}`);
+    const other = await species('validated', `Testaltera${suffix}`);
+    const draft = await species('draft', `Testdraft${suffix}`);
+    // Le schéma E2E est conservé d'une exécution à l'autre : les analyses restées en file (aucun worker ici) sont closes.
+    await dataSource.query(`UPDATE insilico_analyses SET status = 'cancelled' WHERE status IN ('pending','running')`);
+
+    await request(server).get('/api/v1/insilico/settings').set(auth(token)).expect(403);
+    await request(server).patch('/api/v1/insilico/settings').set(auth(adminToken)).send({ maxActivePerUser: 0, maxDailyPerUser: 10 }).expect(400);
+    await request(server).patch('/api/v1/insilico/settings').set(auth(adminToken)).send({ maxActivePerUser: 1, maxDailyPerUser: 500 }).expect(200)
+      .expect(({ body }) => expect(body).toEqual({ maxActivePerUser: 1, maxDailyPerUser: 500 }));
+
+    // Tout utilisateur connecté peut lancer une analyse, sur une espèce validée et dans la limite de ses quotas.
+    await request(server).post('/api/v1/insilico/analyses').send({ speciesId: validated }).expect(401);
+    await request(server).post('/api/v1/insilico/analyses').set(auth(token)).send({ speciesId: draft }).expect(400);
+    await request(server).post('/api/v1/insilico/analyses').set(auth(token)).send({ speciesId: validated, extra: true }).expect(400);
+    const started = await request(server).post('/api/v1/insilico/analyses').set(auth(token)).send({ speciesId: validated }).expect(201);
+    expect(started.body.status).toBe('pending');
+    await request(server).post('/api/v1/insilico/analyses').set(auth(token)).send({ speciesId: other }).expect(429);
+    await request(server).post('/api/v1/insilico/analyses').set(auth(reviewerToken)).send({ speciesId: validated }).expect(409);
+    await request(server).patch(`/api/v1/insilico/analyses/${started.body.id}/cancel`).set(auth(reviewerToken)).expect(403);
+    await request(server).patch(`/api/v1/insilico/analyses/${started.body.id}/cancel`).set(auth(token)).expect(200)
+      .expect(({ body }) => expect(body.status).toBe('cancelled'));
+    await request(server).patch(`/api/v1/insilico/analyses/${started.body.id}/cancel`).set(auth(token)).expect(409);
+
+    // Saisie manuelle : CID et DOI validés à l'entrée, vérifiés ensuite par le worker.
+    const manual = { speciesId: validated, pubchemCid: 5280343, referenceDoi: 'https://doi.org/10.1055/S-2007-969351', evidenceLevel: 'identified', plantPart: 'feuilles' };
+    await request(server).post('/api/v1/insilico/manual-metabolites').set(auth(token)).send({ ...manual, referenceDoi: 'pas un doi' }).expect(400);
+    await request(server).post('/api/v1/insilico/manual-metabolites').set(auth(token)).send({ ...manual, evidenceLevel: 'proved' }).expect(400);
+    const queued = await request(server).post('/api/v1/insilico/manual-metabolites').set(auth(token)).send(manual).expect(201);
+    const [stored] = await dataSource.query<Array<{ parameters: Record<string, unknown> }>>('SELECT parameters FROM insilico_analyses WHERE id = $1', [queued.body.id]);
+    expect(stored.parameters).toMatchObject({ pubchemCid: 5280343, referenceDoi: '10.1055/s-2007-969351', evidenceLevel: 'identified' });
+
+    // Résultat tel que l'écrit le worker : deux preuves rapportées pour une molécule, en attente de validation.
+    await dataSource.query(`UPDATE insilico_analyses SET status = 'awaiting_validation', finished_at = now() WHERE id = $1`, [queued.body.id]);
+    const inchikey = `${suffix.toUpperCase().replace(/[^A-Z]/g, 'Q').padEnd(14, 'Q')}-UHFFFAOYSA-N`;
+    const [{ id: metaboliteId }] = await dataSource.query<Array<{ id: string }>>(`INSERT INTO metabolites (inchikey, preferred_name, molecular_formula, exact_mass, canonical_smiles,
+      structure_source, rdkit_version, np_pathway) VALUES ($1, 'Molécule test', 'C15H10O7', 302.042653, 'O=c1c(O)c(-c2ccc(O)c(O)c2)oc2cc(O)cc(O)c12', 'pubchem', '2026.09.2', 'Shikimates and Phenylpropanoids')
+      RETURNING id`, [inchikey]);
+    const evidence = await dataSource.query<Array<{ id: string }>>(`INSERT INTO species_metabolite_evidence (species_id, metabolite_id, evidence_level, source, reference_doi, analysis_id, created_by)
+      VALUES ($1, $2, 'reported', 'manual', '10.0000/a', $3, $4), ($1, $2, 'identified', 'manual', '10.0000/b', $3, $4) RETURNING id`, [validated, metaboliteId, queued.body.id, adminId]);
+
+    const collectorView = await request(server).get(`/api/v1/insilico/species/${validated}`).set(auth(token)).expect(200);
+    expect(collectorView.body).toMatchObject({ canLaunch: true, canReview: false, accepted: [], pending: [], counts: { pending: { evidence: 2, metabolites: 1 } } });
+    expect(collectorView.body.analyses.map((row: { id: string }) => row.id)).toContain(started.body.id);
+    await request(server).get(`/api/v1/insilico/species/${draft}`).set(auth(token)).expect(404);
+    const reviewerView = await request(server).get(`/api/v1/insilico/species/${validated}`).set(auth(reviewerToken)).expect(200);
+    expect(reviewerView.body.pending).toHaveLength(1);
+    expect(reviewerView.body.pending[0]).toMatchObject({ inchikey, highestLevel: 'identified', evidence: [{ reviewStatus: 'pending' }, { reviewStatus: 'pending' }] });
+
+    const ids = evidence.map((row) => row.id);
+    await request(server).patch('/api/v1/insilico/evidence/review').set(auth(token)).send({ ids, decision: 'accepted' }).expect(403);
+    await request(server).patch('/api/v1/insilico/evidence/review').set(auth(reviewerToken)).send({ ids: [], decision: 'accepted' }).expect(400);
+    await request(server).patch('/api/v1/insilico/evidence/review').set(auth(reviewerToken)).send({ ids, decision: 'accepted', note: 'Références vérifiées' }).expect(200)
+      .expect(({ body }) => expect(body).toEqual({ updated: 2, completedAnalyses: 1 }));
+    const [analysis] = await dataSource.query<Array<{ status: string; validated_at: string | null }>>('SELECT status, validated_at FROM insilico_analyses WHERE id = $1', [queued.body.id]);
+    expect(analysis.status).toBe('completed');
+    expect(analysis.validated_at).not.toBeNull();
+
+    // Seules les relations acceptées sont dans la fiche (mise en cache) et dans le paquet catalogue hors ligne.
+    const detail = await request(server).get(`/api/v1/species/${validated}`).set(auth(token)).expect(200);
+    expect(detail.body.phytochemistry.attribution).toContain('CC BY 4.0');
+    expect(detail.body.phytochemistry.metabolites).toHaveLength(1);
+    expect(detail.body.phytochemistry.metabolites[0]).toMatchObject({ smiles: 'O=c1c(O)c(-c2ccc(O)c(O)c2)oc2cc(O)cc(O)c12', evidence: [{ doi: '10.0000/a' }, { doi: '10.0000/b' }] });
+    const created = await request(server).post('/api/v1/catalog-packages').set(auth(adminToken))
+      .send({ slug: `phyto-${suffix}`, name: 'Phytochimie test', scopeType: 'family', filters: { genus: `Testchemia${suffix}` } }).expect(201);
+    await request(server).patch(`/api/v1/catalog-packages/${created.body.id}/publish`).set(auth(adminToken)).expect(200);
+    const offline = await request(server).get(`/api/v1/catalog-packages/${created.body.id}/phytochemistry`).set(auth(token)).expect(200);
+    expect(offline.body).toMatchObject({ total: 1, pages: 1, items: [{ speciesId: validated, metabolites: [{ inchikey }] }] });
+    const [{ count }] = await dataSource.query<Array<{ count: number }>>(`SELECT count(*)::int AS count FROM audit_events WHERE entity_type = 'species_metabolite_evidence' AND entity_id = ANY($1::uuid[])`, [ids]);
+    expect(count).toBe(2);
+  }, 30_000);
+
   it('restricts role changes to administrators and invalidates stale-role tokens', async () => {
     await request(app.getHttpServer())
       .patch(`/api/v1/users/${otherUserId}/role`)

@@ -359,3 +359,53 @@ Non vérifié sur l’appareil : export avec âges réels et données sensibles 
   - écran des localités : doublon refusé avec message, sans rechargement de la page ;
   - statistiques : pourcentages au format français (« 66,7 % ») et tuiles « Fiches à vérifier » et « Pistes à investiguer » ;
   - aucun débordement.
+
+## Jalon J7, moteur phytochimique — 21 et 22 novembre 2026
+
+- `npm run lint` : réussi, frontend et backend.
+- Frontend `npm test -- --watch=false` : 20 fichiers, 82 tests réussis. Le nouveau fichier couvre :
+  - le résumé d’une analyse, avec le nom trouvé, les structures écartées et l’indisponibilité de GBIF ;
+  - la saisie manuelle ;
+  - les messages de refus (quota, analyse déjà en cours, réseau).
+- Backend `npm test` : 11 fichiers, 36 tests réussis. Ils couvrent :
+  - les quotas simultanés et sur 24 heures ;
+  - la forme canonique d’un DOI ;
+  - le regroupement des relations par molécule (niveau le plus fort, avertissements internes masqués).
+- Backend `npm run test:e2e` (PostgreSQL) : 23 tests réussis. Le nouveau test parcourt la chaîne J7 :
+  - réglage des quotas : collecteur `403`, valeur hors bornes `400` ;
+  - lancement : sans jeton `401`, espèce en brouillon `400`, champ inconnu `400`, quota atteint `429`, analyse déjà en file `409` ;
+  - annulation : par un autre utilisateur `403`, par le demandeur, puis une seconde fois `409` ;
+  - saisie manuelle : DOI ou niveau invalide `400`, DOI normalisé ;
+  - visibilité des molécules à valider selon le rôle, revue par un collecteur `403`, lot vide `400` ;
+  - acceptation : l’analyse passe à `completed`, avec audit ;
+  - molécule présente dans le détail de l’espèce et dans le paquet catalogue.
+- Programme de calcul, `python -m pytest` : 21 tests réussis, dont 5 sur PostgreSQL (schéma E2E, transaction annulée). Ils couvrent :
+  - les 35 structures LOTUS réelles du ndolé : RDKit retrouve exactement l’InChIKey, la formule et la masse publiées ;
+  - le rejet d’un squelette différent et le signalement d’une stéréochimie différente ;
+  - la résolution GBIF *Vernonia amygdalina* → *Gymnanthemum amygdalinum* (réponses GBIF réelles) ;
+  - le contrôle des MD5 et la lecture des fichiers au format Zenodo ;
+  - l’analyse du ndolé : 48 relations « rapportées » en attente, idempotence et empreinte identique à la relance, aucun résultat sans les synonymes GBIF ;
+  - le refus d’une espèce non validée ;
+  - l’annulation sans résultat partiel ;
+  - la saisie manuelle : quercétine, DOI vérifié, classe NPClassifier reprise de LOTUS, DOI inconnu refusé.
+- Import réel de LOTUS 260413 (`lotus_import`) : MD5 vérifiés, 674 422 occurrences et 227 298 structures en 11 min 18 s.
+- Worker réel (`--once`, schéma E2E) : saisie de la quercétine (CID 5280343), avec PubChem et doi.org en direct. Résultat : `awaiting_validation`, versions et empreinte archivées.
+- Essai réel sur le ndolé, base de développement, GBIF en direct, dans une transaction annulée :
+  - 18 noms recherchés ;
+  - 48 occurrences, 35 structures, toutes valides, 48 relations ;
+  - 4,7 s ;
+  - empreinte `f82fe1ac…`.
+- `npm run build`, `npm run android:build` et `npm run db:migrate` (`Phytochemistry1764000000000`) : réussis. L’APK contient `RDKit_minimal.js` et `RDKit_minimal.wasm`.
+- Navigateur (Chrome headless, 384 px, administrateur), avec le worker en boucle :
+  - sur une espèce fictive créée puis supprimée :
+    - saisie manuelle de la quercétine, traitée par le worker en 4 à 8 s ;
+    - carte dessinée par RDKit.js ;
+    - acceptation groupée : « 1 molécule(s) acceptée(s) » ;
+    - API bloquée : fiche et molécule affichées hors ligne, structure redessinée sur l’appareil ;
+  - sur le ndolé, passé en « validée » le temps de l’essai puis remis en brouillon :
+    - analyse lancée depuis l’interface et traitée en 9 s ;
+    - 35 molécules à valider, dessinées ;
+    - même empreinte que l’essai précédent ;
+  - aucun débordement.
+- Constat, toujours ouvert et antérieur à J7 : pendant la recette, la fiche plante a mis 5 à 10 s à revenir. Mesurée seule, elle répond en 0,1 s (1,7 s au premier appel après redémarrage), et ses requêtes SQL prennent environ 200 ms au total. Le délai de 10 s du frontend peut alors afficher « Fiche indisponible ».
+- Non vérifié : test sur téléphone. L’APK est compilé mais n’a pas été installé, à la demande de l’utilisatrice.

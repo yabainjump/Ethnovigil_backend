@@ -1,0 +1,231 @@
+{
+ "_source": "GBIF API v1, retrieved 2026-11-21 (api.gbif.org/v1/species/5397785, /3130899, /3130899/synonyms)",
+ "usage_5397785": {
+  "key": 5397785,
+  "acceptedKey": 3130899,
+  "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+  "canonicalName": "Vernonia amygdalina",
+  "scientificName": "Vernonia amygdalina Delile",
+  "rank": "SPECIES",
+  "taxonomicStatus": "HOMOTYPIC_SYNONYM"
+ },
+ "usage_3130899": {
+  "key": 3130899,
+  "canonicalName": "Gymnanthemum amygdalinum",
+  "scientificName": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+  "rank": "SPECIES",
+  "taxonomicStatus": "ACCEPTED"
+ },
+ "synonyms_3130899": {
+  "endOfRecords": true,
+  "results": [
+   {
+    "key": 3125243,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Bracheilema paniculatum",
+    "scientificName": "Bracheilema paniculatum R.Br.",
+    "rank": "SPECIES",
+    "taxonomicStatus": "SYNONYM"
+   },
+   {
+    "key": 5397789,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Cacalia amygdalina",
+    "scientificName": "Cacalia amygdalina (Delile) Kuntze",
+    "rank": "SPECIES",
+    "taxonomicStatus": "SYNONYM"
+   },
+   {
+    "key": 8093855,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Cheliusia abyssinica",
+    "scientificName": "Cheliusia abyssinica Sch.Bip.",
+    "rank": "SPECIES",
+    "taxonomicStatus": "SYNONYM"
+   },
+   {
+    "key": 3125241,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Cheliusia abyssinica",
+    "scientificName": "Cheliusia abyssinica Sch.Bip. ex A.Rich., 1848",
+    "rank": "SPECIES",
+    "taxonomicStatus": "SYNONYM"
+   },
+   {
+    "key": 5397791,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Decaneurum amygdalinum",
+    "scientificName": "Decaneurum amygdalinum (Delile) DC.",
+    "rank": "SPECIES",
+    "taxonomicStatus": "SYNONYM"
+   },
+   {
+    "key": 8617539,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Gymnanthemum abyssinicum",
+    "scientificName": "Gymnanthemum abyssinicum Sch.Bip.",
+    "rank": "SPECIES",
+    "taxonomicStatus": "HOMOTYPIC_SYNONYM"
+   },
+   {
+    "key": 3125240,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Gymnanthemum abyssinicum",
+    "scientificName": "Gymnanthemum abyssinicum Sch.Bip. ex Walp.",
+    "rank": "SPECIES",
+    "taxonomicStatus": "SYNONYM"
+   },
+   {
+    "key": 7966101,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Gymnanthemum amygdalinum",
+    "scientificName": "Gymnanthemum amygdalinum (Delile) Sch.Bip.",
+    "rank": "SPECIES",
+    "taxonomicStatus": "HOMOTYPIC_SYNONYM"
+   },
+   {
+    "key": 4217873,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Keringa amygdalina",
+    "scientificName": "Keringa amygdalina (Delile) Raf.",
+    "rank": "SPECIES",
+    "taxonomicStatus": "SYNONYM"
+   },
+   {
+    "key": 3130901,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Vernonanthura condensata",
+    "scientificName": "Vernonanthura condensata (Baker) H.Rob.",
+    "rank": "SPECIES",
+    "taxonomicStatus": "SYNONYM"
+   },
+   {
+    "key": 7651677,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Vernonanthura condensata",
+    "scientificName": "Vernonanthura condensata Baker, 1992",
+    "rank": "SPECIES",
+    "taxonomicStatus": "SYNONYM"
+   },
+   {
+    "key": 8691894,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Vernonia adenosticta",
+    "scientificName": "Vernonia adenosticta Fenzl",
+    "rank": "SPECIES",
+    "taxonomicStatus": "HOMOTYPIC_SYNONYM"
+   },
+   {
+    "key": 5397792,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Vernonia adenosticta",
+    "scientificName": "Vernonia adenosticta Fenzl ex Walp.",
+    "rank": "SPECIES",
+    "taxonomicStatus": "SYNONYM"
+   },
+   {
+    "key": 5397785,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Vernonia amygdalina",
+    "scientificName": "Vernonia amygdalina Delile",
+    "rank": "SPECIES",
+    "taxonomicStatus": "HOMOTYPIC_SYNONYM"
+   },
+   {
+    "key": 5399728,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Vernonia bahiensis",
+    "scientificName": "Vernonia bahiensis Toledo",
+    "rank": "SPECIES",
+    "taxonomicStatus": "SYNONYM"
+   },
+   {
+    "key": 5386777,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Vernonia condensata",
+    "scientificName": "Vernonia condensata Baker",
+    "rank": "SPECIES",
+    "taxonomicStatus": "SYNONYM"
+   },
+   {
+    "key": 5397786,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Vernonia eritreana",
+    "scientificName": "Vernonia eritreana Klatt",
+    "rank": "SPECIES",
+    "taxonomicStatus": "SYNONYM"
+   },
+   {
+    "key": 5397788,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Vernonia giorgii",
+    "scientificName": "Vernonia giorgii De Wild.",
+    "rank": "SPECIES",
+    "taxonomicStatus": "SYNONYM"
+   },
+   {
+    "key": 11263212,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Vernonia giorgii",
+    "scientificName": "Vernonia giorgii DeWild.",
+    "rank": "SPECIES",
+    "taxonomicStatus": "SYNONYM"
+   },
+   {
+    "key": 5397793,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Vernonia randii",
+    "scientificName": "Vernonia randii S.Moore",
+    "rank": "SPECIES",
+    "taxonomicStatus": "SYNONYM"
+   },
+   {
+    "key": 5399729,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Vernonia sylvestris",
+    "scientificName": "Vernonia sylvestris Glaz.",
+    "rank": "SPECIES",
+    "taxonomicStatus": "SYNONYM"
+   },
+   {
+    "key": 5397790,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Vernonia vogeliana",
+    "scientificName": "Vernonia vogeliana Benth.",
+    "rank": "SPECIES",
+    "taxonomicStatus": "SYNONYM"
+   },
+   {
+    "key": 5397787,
+    "acceptedKey": 3130899,
+    "accepted": "Gymnanthemum amygdalinum (Delile) Sch.Bip. ex Walp.",
+    "canonicalName": "Vernonia weisseana",
+    "scientificName": "Vernonia weisseana Muschl.",
+    "rank": "SPECIES",
+    "taxonomicStatus": "SYNONYM"
+   }
+  ]
+ }
+}

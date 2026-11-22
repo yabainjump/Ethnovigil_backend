@@ -1,3 +1,4 @@
+import { LOTUS_ATTRIBUTION, readPhytochemistry } from '../insilico/phytochemistry-read.js';
 import {
   BadRequestException,
   ConflictException,
@@ -216,6 +217,7 @@ export class SpeciesService {
       bibliography,
       externalSources,
       observations,
+      phytochemistry,
     ] = await Promise.all([
       this.db.query(
         'SELECT * FROM species_synonyms WHERE species_id=$1 ORDER BY scientific_name',
@@ -249,6 +251,7 @@ export class SpeciesService {
         `SELECT o.id,o.local_name,o.identification_status,o.client_updated_at,s.region,s.locality FROM observations o JOIN surveys s ON s.id=o.survey_id WHERE o.confirmed_species_id=$1 AND o.deleted_at IS NULL AND ($2<>'collector' OR s.owner_id=$3) ORDER BY o.client_updated_at DESC LIMIT 100`,
         [id, user.role, user.id],
       ),
+      readPhytochemistry(this.db, [id], ['accepted']),
     ]);
     return {
       ...item,
@@ -260,6 +263,8 @@ export class SpeciesService {
       bibliography,
       externalSources,
       observations,
+      // Relations plante–métabolite acceptées par un réviseur (J7, ADR-0026), mises en cache avec la fiche.
+      phytochemistry: { attribution: LOTUS_ATTRIBUTION, metabolites: phytochemistry.get(id) ?? [] },
     };
   }
   async comparison(id: string, user: AuthenticatedUser) {

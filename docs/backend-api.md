@@ -140,4 +140,13 @@ Les erreurs externes sont bornées et ne renvoient ni secret ni contenu scientif
   - `GET /api/v1/literature/species` : espèces reliées au terrain (identification validée ou nom présumé) ou documentées, avec leurs effectifs ;
   - `GET /api/v1/literature/species/:id` : termes retrouvés dans les deux sources, terrain seul, littérature seule, et affirmations sans terme, avec leurs références (`404` sans donnée) ;
   - `GET /api/v1/literature/signals` : pistes à investiguer (`frequent-system`, `undocumented-term`, `serious-outcome`).
+
+**Phytochimie in silico (J7, ADR-0026)**, routes authentifiées. Le calcul est fait par le worker `science/`, qui n’a pas de port réseau :
+  - `GET /api/v1/insilico/species/:id` : compteurs, version LOTUS, quotas, analyses récentes et molécules acceptées ; les molécules à valider sont réservées aux réviseurs et à l’administrateur. Un collecteur reçoit `404` pour une espèce non validée ;
+  - `POST /api/v1/insilico/analyses` `{ speciesId, useGbifSynonyms? }` : tout utilisateur connecté. Espèce non validée `400`, quota atteint `429`, analyse déjà en file ou en cours `409` ;
+  - `POST /api/v1/insilico/manual-metabolites` `{ speciesId, pubchemCid, referenceDoi, evidenceLevel, plantPart?, extractType?, method?, note? }` : DOI et CID validés à l’entrée (`400`), puis vérifiés par le worker ;
+  - `PATCH /api/v1/insilico/analyses/:id/cancel` : demandeur ou administrateur (`403` sinon, `409` si l’analyse est finie) ;
+  - `PATCH /api/v1/insilico/evidence/review` `{ ids (1 à 500), decision, note? }` : réviseurs et administrateur, audité par relation. Une analyse dont toutes les relations sont examinées passe à `completed` ;
+  - `GET|PATCH /api/v1/insilico/settings` : quotas par utilisateur, administrateur seulement ;
+  - `GET /api/v1/catalog-packages/:id/phytochemistry?page=` : molécules acceptées des espèces d’un paquet publié, par 20 espèces, pour la consultation hors ligne. Le détail `GET /api/v1/species/:id` contient aussi `phytochemistry`.
 - **Statistiques** : `GET /api/v1/statistics` accepte le filtre `normalizedTerm`, et ses totaux ajoutent `manifestationsToNormalize` et `observationsToVerify`.
