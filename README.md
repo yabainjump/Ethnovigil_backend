@@ -32,4 +32,6 @@ Les chemins `ethnovigil_frontend/…` cités dans la documentation désignent le
 
 ## Programme de calcul in silico
 
-Le dossier `science/` contient le worker Python des analyses in silico (J7, ADR-0026) : import de LOTUS, moteur phytochimique contrôlé par RDKit, saisie manuelle par CID PubChem et DOI. Il n’a pas de port réseau et lit ses jobs dans PostgreSQL. Installation, import, lancement et tests : `science/README.md`.
+Le dossier `science/` contient le worker Python des analyses in silico : import de LOTUS, moteur phytochimique contrôlé par RDKit et saisie manuelle par CID PubChem et DOI (J7, ADR-0026), puis lecture des fichiers de prédiction toxicologique déposés par un chercheur (J8, ADR-0027). Il n’a pas de port réseau et lit ses jobs dans PostgreSQL. Installation, import, lancement et tests : `science/README.md`.
+
+La toxicologie procède par **import contrôlé** : aucun outil de prédiction n'offrant aujourd'hui un accès automatisé couvrant le besoin, le chercheur exécute l'outil lui-même et dépose son fichier de résultats. Le worker le relit, vérifie son empreinte, rapproche chaque ligne d'une molécule soumise et n'écrit que ce que le fichier contient. Le format de chaque outil est décrit dans `science/toxicity-profiles.json`.
