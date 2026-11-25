@@ -5,13 +5,13 @@ import { dirname, extname, isAbsolute, resolve, sep } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { appEnvironment } from '../config/environment.js';
 
+/**
+ * Stockage privé de fichiers, hors racine web (ADR-0009). Écriture atomique, vérification d'empreinte et refus de
+ * toute clé qui sortirait de la racine. Servait aux photographies ; les fichiers in silico (J8) la réutilisent.
+ */
 @Injectable()
-export class PrivatePhotoStorageService {
-  private readonly root = resolve(appEnvironment().mediaStoragePath);
-
-  objectKey(ownerId: string, observationId: string, photoId: string, mimeType: string): string {
-    return `${ownerId}/${observationId}/${photoId}.${mimeType === 'image/png' ? 'png' : 'jpg'}`;
-  }
+export class PrivateFileStorageService {
+  protected readonly root = resolve(appEnvironment().mediaStoragePath);
 
   async store(objectKey: string, content: Buffer, expectedSha256: string): Promise<void> {
     const destination = this.pathFor(objectKey);
@@ -46,14 +46,14 @@ export class PrivatePhotoStorageService {
     });
   }
 
-  private pathFor(objectKey: string): string {
+  protected pathFor(objectKey: string): string {
     if (isAbsolute(objectKey) || extname(objectKey) === '.part') throw new Error('Invalid media object key');
     const path = resolve(this.root, objectKey);
     if (!path.startsWith(`${this.root}${sep}`)) throw new Error('Invalid media object key');
     return path;
   }
 
-  private async matches(path: string, expectedSha256: string): Promise<boolean> {
+  protected async matches(path: string, expectedSha256: string): Promise<boolean> {
     try {
       const digest = createHash('sha256').update(await readFile(path)).digest('hex');
       return digest === expectedSha256;
@@ -61,5 +61,12 @@ export class PrivatePhotoStorageService {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
       throw error;
     }
+  }
+}
+
+@Injectable()
+export class PrivatePhotoStorageService extends PrivateFileStorageService {
+  objectKey(ownerId: string, observationId: string, photoId: string, mimeType: string): string {
+    return `${ownerId}/${observationId}/${photoId}.${mimeType === 'image/png' ? 'png' : 'jpg'}`;
   }
 }

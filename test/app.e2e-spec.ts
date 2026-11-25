@@ -1699,6 +1699,92 @@ describe('EthnoVigil API (e2e)', () => {
     expect(count).toBe(2);
   }, 30_000);
 
+  it('submits accepted molecules for toxicity prediction, imports a results file and keeps every value the tool gave (J8)', async () => {
+    const server = app.getHttpServer();
+    const auth = (value: string) => ({ Authorization: `Bearer ${value}` });
+    const suffix = randomUUID().slice(0, 8);
+    const [{ id: adminId }] = await dataSource.query<Array<{ id: string }>>(`SELECT id FROM users WHERE role = 'admin' LIMIT 1`);
+    const species = async (status: string, genus: string) => (await dataSource.query<Array<{ id: string }>>(
+      `INSERT INTO botanical_species (scientific_name, genus, family, created_by, validation_status) VALUES ($1, $2, 'Testaceae', $3, $4) RETURNING id`,
+      [`${genus} toxica ${suffix}`, genus, adminId, status]))[0].id;
+    const validated = await species('validated', `Testtoxa${suffix}`);
+    const draft = await species('draft', `Testtoxd${suffix}`);
+    const empty = await species('validated', `Testtoxe${suffix}`);
+    const smiles = 'C1=CC(=C(C=C1C2=C(C(=O)C3=C(C=C(C=C3O2)O)O)O)O)O';
+    const inchikey = `${suffix.toUpperCase().replace(/[^A-Z]/g, 'Q').padEnd(14, 'Q')}-UHFFFAOYSA-N`;
+    const [{ id: metaboliteId }] = await dataSource.query<Array<{ id: string }>>(`INSERT INTO metabolites (inchikey, preferred_name, molecular_formula,
+      canonical_smiles, structure_source, rdkit_version) VALUES ($1, 'Molécule test J8', 'C15H10O7', $2, 'pubchem', '2026.09.2') RETURNING id`, [inchikey, smiles]);
+    await dataSource.query(`INSERT INTO species_metabolite_evidence (species_id, metabolite_id, evidence_level, source, reference_doi, review_status, created_by)
+      VALUES ($1, $2, 'identified', 'manual', '10.0000/j8', 'accepted', $3)`, [validated, metaboliteId, adminId]);
+
+    // Un lot ne part que d'une espèce validée dont la phytochimie a été revue.
+    await request(server).post('/api/v1/insilico/toxicity/submissions').send({ speciesId: validated, tool: 'protox3', toolVersion: '3.0' }).expect(401);
+    await request(server).post('/api/v1/insilico/toxicity/submissions').set(auth(token)).send({ speciesId: draft, tool: 'protox3', toolVersion: '3.0' }).expect(400);
+    await request(server).post('/api/v1/insilico/toxicity/submissions').set(auth(token)).send({ speciesId: empty, tool: 'protox3', toolVersion: '3.0' }).expect(400);
+    await request(server).post('/api/v1/insilico/toxicity/submissions').set(auth(token)).send({ speciesId: validated, tool: 'inconnu', toolVersion: '3.0' }).expect(400);
+    const submission = await request(server).post('/api/v1/insilico/toxicity/submissions').set(auth(token))
+      .send({ speciesId: validated, tool: 'protox3', toolVersion: '3.0', predictedOn: '2026-11-25', note: 'Recette J8' }).expect(201);
+    expect(submission.body).toMatchObject({ status: 'awaiting_results', moleculeCount: 1 });
+    await request(server).post('/api/v1/insilico/toxicity/submissions').set(auth(token)).send({ speciesId: validated, tool: 'protox3', toolVersion: '3.0' }).expect(409);
+
+    // Le fichier à soumettre à l'outil contient les structures figées du lot.
+    const molecules = await request(server).get(`/api/v1/insilico/toxicity/submissions/${submission.body.id}/molecules`).set(auth(token)).expect(200);
+    expect(molecules.headers['content-type']).toContain('text/csv');
+    expect(molecules.text).toContain(`${smiles},${inchikey}`);
+
+    // Dépôt du fichier de résultats : empreinte vérifiée, propriétaire seul autorisé.
+    const results = `input,type,Target,Prediction,Probability\r\n${smiles},acute toxicity,LD50,1234 mg/kg,67\r\n${smiles},toxicity model,Hepatotoxicity,0,\r\n`;
+    const sha256 = createHash('sha256').update(Buffer.from(results)).digest('hex');
+    const upload = (value: string, body: string, query = `fileName=protox.csv&sha256=${sha256}`) => request(server)
+      .put(`/api/v1/insilico/toxicity/submissions/${submission.body.id}/results?${query}`).set(auth(value)).set('Content-Type', 'text/csv').send(body);
+    await upload(reviewerToken, results).expect(403);
+    await upload(token, results, `fileName=protox.exe&sha256=${sha256}`).expect(400);
+    await upload(token, `${results}x`).expect(400);
+    const uploaded = await upload(token, results).expect(200);
+    expect(uploaded.body).toMatchObject({ status: 'importing', sha256, bytes: Buffer.byteLength(results) });
+    const [stored] = await dataSource.query<Array<{ kind: string; parameters: Record<string, unknown> }>>(
+      'SELECT kind, parameters FROM insilico_analyses WHERE id = $1', [uploaded.body.analysisId]);
+    expect(stored.kind).toBe('toxicity_import');
+    expect(stored.parameters).toMatchObject({ submissionId: submission.body.id, fileName: 'protox.csv' });
+
+    // Résultat tel que l'écrit le serveur de calcul : une valeur mesurable et un point sans confiance.
+    await dataSource.query(`UPDATE toxicity_submissions SET status = 'awaiting_validation', imported_at = now() WHERE id = $1`, [submission.body.id]);
+    const predictions = await dataSource.query<Array<{ id: string }>>(`INSERT INTO toxicity_predictions (submission_id, metabolite_id, category,
+      endpoint_key, endpoint_label, outcome, numeric_value, unit, probability, raw_row, model_name, model_version) VALUES
+      ($1, $2, 'acute', 'ld50', 'LD50', 'value', 1234, 'mg/kg', 0.67, '{}'::jsonb, 'ProTox 3.0', '3.0'),
+      ($1, $2, 'organ', 'hepatotoxicity', 'Hepatotoxicity', 'inactive', NULL, NULL, NULL, '{}'::jsonb, 'ProTox 3.0', '3.0') RETURNING id`,
+      [submission.body.id, metaboliteId]);
+
+    const collectorView = await request(server).get(`/api/v1/insilico/toxicity/species/${validated}`).set(auth(token)).expect(200);
+    expect(collectorView.body.notice).toContain('ne mesurent rien');
+    expect(collectorView.body).toMatchObject({ canReview: false, canSubmit: true, pending: [], counts: { pending: 2, accepted: 0 } });
+    await request(server).get(`/api/v1/insilico/toxicity/species/${draft}`).set(auth(token)).expect(404);
+    const reviewerView = await request(server).get(`/api/v1/insilico/toxicity/species/${validated}`).set(auth(reviewerToken)).expect(200);
+    expect(reviewerView.body.pending).toHaveLength(1);
+    expect(reviewerView.body.pending[0].predictions).toHaveLength(2);
+    const acute = reviewerView.body.pending[0].predictions.find((row: { endpointKey: string }) => row.endpointKey === 'ld50');
+    expect(acute).toMatchObject({ numericValue: 1234, unit: 'mg/kg', probability: 0.67, modelName: 'ProTox 3.0' });
+    const organ = reviewerView.body.pending[0].predictions.find((row: { endpointKey: string }) => row.endpointKey === 'hepatotoxicity');
+    expect(organ).toMatchObject({ outcome: 'inactive', numericValue: null, probability: null, unit: null });
+
+    const ids = predictions.map((row) => row.id);
+    await request(server).patch('/api/v1/insilico/toxicity/predictions/review').set(auth(token)).send({ ids, decision: 'accepted' }).expect(403);
+    await request(server).patch('/api/v1/insilico/toxicity/predictions/review').set(auth(reviewerToken)).send({ ids: [], decision: 'accepted' }).expect(400);
+    await request(server).patch('/api/v1/insilico/toxicity/predictions/review').set(auth(reviewerToken))
+      .send({ ids, decision: 'accepted', note: 'Modèle et version vérifiés' }).expect(200)
+      .expect(({ body }) => expect(body).toEqual({ updated: 2, completedSubmissions: 1 }));
+    const [{ status }] = await dataSource.query<Array<{ status: string }>>('SELECT status FROM toxicity_submissions WHERE id = $1', [submission.body.id]);
+    expect(status).toBe('completed');
+    const accepted = await request(server).get(`/api/v1/insilico/toxicity/species/${validated}`).set(auth(token)).expect(200);
+    expect(accepted.body.accepted[0].predictions.map((row: { endpointKey: string }) => row.endpointKey)).toEqual(['ld50', 'hepatotoxicity']);
+    const [{ count }] = await dataSource.query<Array<{ count: number }>>(
+      `SELECT count(*)::int AS count FROM audit_events WHERE entity_type = 'toxicity_prediction' AND entity_id = ANY($1::uuid[])`, [ids]);
+    expect(count).toBe(2);
+    // Le lot terminé ne reprend pas de fichier, et un nouveau lot redevient possible.
+    await upload(token, results).expect(409);
+    await request(server).post('/api/v1/insilico/toxicity/submissions').set(auth(token)).send({ speciesId: validated, tool: 'protox3', toolVersion: '3.0' }).expect(201);
+  }, 30_000);
+
   it('restricts role changes to administrators and invalidates stale-role tokens', async () => {
     await request(app.getHttpServer())
       .patch(`/api/v1/users/${otherUserId}/role`)

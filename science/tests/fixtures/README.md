@@ -1,6 +1,6 @@
 # Jeux de test du programme de calcul
 
-Toutes les données sont réelles et publiques. Aucune n'a été inventée.
+Les structures, les noms, les identifiants et les références sont réels et publics. **Une seule exception, signalée ci-dessous : les valeurs de prédiction toxicologique du fichier d'exemple sont fictives.**
 
 | Fichier | Contenu | Source et licence |
 |---|---|---|
@@ -9,5 +9,6 @@ Toutes les données sont réelles et publiques. Aucune n'a été inventée.
 | `gbif_ndole.json` | Fiches GBIF 5397785 et 3130899 et synonymes de 3130899, réduits aux champs utilisés | API GBIF v1, consultée le 21 novembre 2026 |
 | `pubchem_cid_5280343.json` | Propriétés de la quercétine (CID 5280343) | PubChem PUG-REST, consulté le 21 novembre 2026 |
 | `doi_handle_10.1055_s-2007-969351.json` | Existence d'un DOI cité par LOTUS pour le ndolé | API des handles de doi.org, consultée le 21 novembre 2026 |
+| `toxicity_results_example.csv` | **Valeurs de prédiction fictives**, au format décrit par la FAQ de ProTox 3.0 | Construit pour tester la lecture du format (J8). La structure est celle de la quercétine, réelle, mais **aucune valeur de ce fichier ne décrit la toxicité d'une molécule** et aucune ne doit être citée |
 
 Les fichiers LOTUS ont été extraits de la base après import (script de développement, non versionné). Les colonnes reprennent celles des tables `lotus_occurrences` et `lotus_structures`.

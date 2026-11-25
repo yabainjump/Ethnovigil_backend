@@ -30,6 +30,13 @@ def database_url() -> str:
     return url
 
 
+def media_storage_path() -> Path:
+    """Stockage privé des fichiers déposés (ADR-0009) : même racine que l'API, hors racine web."""
+    value = os.environ.get('MEDIA_STORAGE_PATH') or _dotenv(BACKEND_DIR / '.env').get('MEDIA_STORAGE_PATH', '.local/media')
+    path = Path(value)
+    return path if path.is_absolute() else (BACKEND_DIR / path)
+
+
 def database_schema() -> str | None:
     """Schéma facultatif (tests sur le schéma E2E). Restreint à un identifiant simple."""
     schema = os.environ.get('SCIENCE_DB_SCHEMA', '').strip()

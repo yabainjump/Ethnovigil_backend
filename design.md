@@ -278,6 +278,16 @@ Le formulaire garde ses 7 étapes. Les champs de la fiche papier s’insèrent d
 - **Saisie manuelle** : `details` « Ajouter un métabolite publié (CID PubChem + DOI) », avec les champs CID, DOI, niveau de preuve, partie, extrait, méthode et remarque, puis le bouton plein « Envoyer pour vérification ».
 - **Hors ligne** : une phrase d’état remplace le lancement, et seules les molécules acceptées et mises en cache s’affichent, dessinées sur l’appareil. Une fiche reconstituée depuis un paquet catalogue porte une note ambre en tête. L’attribution LOTUS (CC BY 4.0) et la mention RDKit.js figurent en pied de carte.
 
+## Toxicologie — J8
+
+- **Rubrique « Toxicologie prédictive »** (fiche plante, tous les rôles, en ligne) : carte placée après la phytochimie, icône flacon. La note en Fond Ambre Léger rappelle qu'une prédiction vient d'un modèle appliqué à la seule structure, ne mesure rien et n'exclut rien.
+  - **Compteurs** : trois tuiles Menthe (acceptées, à valider, rejetées).
+  - **Lot en cours** : bloc Menthe à liseré gauche, ambre pendant la lecture du fichier, rouge en cas d'échec. Il contient une **liste numérotée de trois étapes** : télécharger la liste des molécules, la soumettre à l'outil, déposer le fichier de résultats. Le bouton de dépôt est un champ de fichier masqué derrière un libellé de 44 px.
+  - **Préparer un lot** : `details` avec l'outil, sa version (obligatoire), la date du calcul et une remarque.
+- **Tableau des prédictions** : une table par famille (toxicité aiguë, toxicité d'organe, effets étudiés, métabolisme, voies, événements initiateurs, cibles), dans cet ordre. Colonnes : point étudié, résultat du modèle, confiance. Une valeur absente s'écrit en gris italique (« Non renseigné par le modèle », « confiance non fournie ») et n'est jamais remplacée par zéro. Sous chaque molécule, une ligne de provenance donne le modèle, sa version et la date.
+- **Revue** (réviseurs, administrateur) : même disposition qu'en phytochimie — case « Tout sélectionner », motif facultatif, boutons « Accepter » et « Rejeter la sélection », molécules sélectionnables encadrées en Vert Émeraude.
+- **Hors ligne** : la rubrique affiche une phrase d'état. Les prédictions ne sont pas enregistrées sur l'appareil.
+
 ---
 
 ## 7. Règles Spécifiques : Mode Hors-Ligne & Cache Local

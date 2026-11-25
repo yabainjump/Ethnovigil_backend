@@ -1,0 +1,15 @@
+# VALEURS FICTIVES — jeu de test du format de lecture (J8). Ne decrit la toxicite d aucune molecule.
+input,type,Target,Prediction,Probability
+C1=CC(=C(C=C1C2=C(C(=O)C3=C(C=C(C=C3O2)O)O)O)O)O,acute toxicity,LD50,1234 mg/kg,67
+C1=CC(=C(C=C1C2=C(C(=O)C3=C(C=C(C=C3O2)O)O)O)O)O,acute toxicity,Predicted Toxicity Class,4,67
+C1=CC(=C(C=C1C2=C(C(=O)C3=C(C=C(C=C3O2)O)O)O)O)O,toxicity model,Hepatotoxicity,0,0.55
+C1=CC(=C(C=C1C2=C(C(=O)C3=C(C=C(C=C3O2)O)O)O)O)O,toxicity model,Nephrotoxicity,1,0.61
+C1=CC(=C(C=C1C2=C(C(=O)C3=C(C=C(C=C3O2)O)O)O)O)O,toxicity model,Mutagenicity,1,0.72
+C1=CC(=C(C=C1C2=C(C(=O)C3=C(C=C(C=C3O2)O)O)O)O)O,toxicity model,Carcinogenicity,0,0.58
+C1=CC(=C(C=C1C2=C(C(=O)C3=C(C=C(C=C3O2)O)O)O)O)O,toxicity model,Cytotoxicity,0,
+C1=CC(=C(C=C1C2=C(C(=O)C3=C(C=C(C=C3O2)O)O)O)O)O,toxicity model,CYP3A4,1,0.64
+C1=CC(=C(C=C1C2=C(C(=O)C3=C(C=C(C=C3O2)O)O)O)O)O,toxicity target,NR-AR,0,0.42
+C1=CC(=C(C=C1C2=C(C(=O)C3=C(C=C(C=C3O2)O)O)O)O)O,toxicity model,Hepatotoxicity,1,0.90
+O=c1c(O)c(-c2ccc(O)c(O)c2)oc2cc(O)cc(O)c12,toxicity model,Immunotoxicity,1,0.81
+CCO,toxicity model,Hepatotoxicity,1,0.33
+C1=CC(=C(C=C1C2=C(C(=O)C3=C(C=C(C=C3O2)O)O)O)O)O,toxicity model,,1,0.50

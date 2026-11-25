@@ -22,7 +22,8 @@ from typing import Any
 
 from .db import connect
 from .http import HttpClient
-from .phytochemistry import ENGINES, AnalysisError, Cancelled
+from .analysis import AnalysisError, Cancelled
+from .engines import ENGINES
 
 LOG = logging.getLogger('ethnovigil_science.worker')
 STALE_MINUTES = 10

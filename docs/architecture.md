@@ -128,7 +128,17 @@ L’ADR-0026 met en œuvre le module 1 de l’ADR-0022. Il comprend trois partie
 - **Module NestJS** `insilico` : lancement sous quotas, annulation, revue groupée et réglages. Le détail d’une espèce et les paquets catalogue exposent les relations acceptées (`phytochemistry-read.ts`).
 - **Frontend** : rubrique `app-phytochemistry-panel` et carte `app-molecule-card` sur la fiche plante. `MoleculeRendererService` charge RDKit.js (WebAssembly, copié dans `assets/rdkit`) à la première molécule. Le cache `ethnovigil-phytochemistry` (IndexedDB) garde les molécules des paquets téléchargés.
 
-## Évolution acceptée : module d’analyse in silico — J8 à J10 (J7 livré)
+## Toxicologie prédictive — J8
+
+L’ADR-0027 met en œuvre le module 2 de l’ADR-0022, par **import contrôlé** : aucun outil de prédiction n’offre aujourd’hui un accès automatisé couvrant les points demandés, et la plateforme n’exécute aucun modèle de toxicité.
+
+- **Serveur** : module `insilico` étendu (`toxicity.controller`, `toxicity.service`, `toxicity.repository`). Il fige la liste des molécules acceptées d’un lot, reçoit le fichier de résultats en `text/csv`, l’enregistre dans le stockage privé réutilisé des photographies (`PrivateFileStorageService`) et crée un job `toxicity_import`.
+- **Serveur de calcul** : `ethnovigil_science.toxicity` relit le fichier, vérifie son empreinte, rapproche chaque ligne d’une molécule soumise par InChIKey recalculé avec RDKit, puis écrit les prédictions en attente de validation. Le format de chaque outil est décrit dans `science/toxicity-profiles.json`, pas dans le code.
+- **Frontend** : `app-toxicity-panel` sur la fiche plante — trois étapes guidées, tableaux par famille de points, revue groupée. En ligne uniquement.
+
+Les éléments communs aux moteurs (erreurs, résultat, versions, lecture de l’espèce) vivent dans `ethnovigil_science.analysis`, et la table des moteurs dans `ethnovigil_science.engines`.
+
+## Évolution acceptée : module d’analyse in silico — J8.1 à J10 (J7 et J8 livrés)
 
 ```mermaid
 flowchart LR

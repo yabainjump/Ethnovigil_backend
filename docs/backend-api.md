@@ -149,4 +149,12 @@ Les erreurs externes sont bornées et ne renvoient ni secret ni contenu scientif
   - `PATCH /api/v1/insilico/evidence/review` `{ ids (1 à 500), decision, note? }` : réviseurs et administrateur, audité par relation. Une analyse dont toutes les relations sont examinées passe à `completed` ;
   - `GET|PATCH /api/v1/insilico/settings` : quotas par utilisateur, administrateur seulement ;
   - `GET /api/v1/catalog-packages/:id/phytochemistry?page=` : molécules acceptées des espèces d’un paquet publié, par 20 espèces, pour la consultation hors ligne. Le détail `GET /api/v1/species/:id` contient aussi `phytochemistry`.
+
+**Toxicologie prédictive (J8, ADR-0027)**, routes authentifiées. Le serveur n’exécute aucun modèle et n’appelle aucun service de prédiction :
+  - `GET /api/v1/insilico/toxicity/species/:id` : avertissement, compteurs, lots et prédictions acceptées ; les prédictions à valider sont réservées aux réviseurs et à l’administrateur ;
+  - `POST /api/v1/insilico/toxicity/submissions` `{ speciesId, tool, toolVersion, predictedOn?, note? }` : fige les molécules acceptées du dossier. Espèce non validée ou sans molécule acceptée `400`, lot déjà en attente pour cette espèce et cet outil `409` ;
+  - `GET /api/v1/insilico/toxicity/submissions/:id/molecules` : fichier CSV des molécules à soumettre (`smiles,inchikey,name`) ;
+  - `PUT /api/v1/insilico/toxicity/submissions/:id/results?fileName=&sha256=` : dépôt du fichier en `text/csv`, 4 Mo au plus (`413`). L’empreinte déclarée est vérifiée (`400`), le dépôt est réservé au demandeur ou à l’administrateur (`403`), et un lot déjà validé le refuse (`409`). Crée le job `toxicity_import` ;
+  - `PATCH /api/v1/insilico/toxicity/submissions/:id/cancel` : demandeur ou administrateur ;
+  - `PATCH /api/v1/insilico/toxicity/predictions/review` `{ ids (1 à 1000), decision, note? }` : réviseurs et administrateur, audité par prédiction. Un lot entièrement examiné passe à `completed`.
 - **Statistiques** : `GET /api/v1/statistics` accepte le filtre `normalizedTerm`, et ses totaux ajoutent `manifestationsToNormalize` et `observationsToVerify`.

@@ -2,6 +2,10 @@
 
 ## Jalon courant
 
+**J8 (toxicologie prédictive, ADR-0027) est implémenté et vérifié le 25 novembre 2026.** Aucun outil de prédiction n'offre aujourd'hui un accès automatisé couvrant le besoin : ProTox 3.0 a perdu son script d'interrogation et garde le choix des modèles dans le navigateur ; TEST ne prédit ni l'hépato-, ni la néphro-, ni la cancérogénicité. J8 procède donc par **import contrôlé** : l'application fige les molécules acceptées, le chercheur exécute l'outil, puis dépose son fichier de résultats, que le serveur de calcul relit et rapproche molécule par molécule. Rien n'est complété : une confiance absente reste « non fournie ». Les prédictions sont validées par un réviseur et affichées avec le modèle, sa version et la date.
+
+Le format de lecture de ProTox a été écrit d'après sa documentation publique : il devra être confronté à un fichier réel lors de la première utilisation.
+
 **J7 (moteur phytochimique, ADR-0026) est implémenté et vérifié les 21 et 22 novembre 2026.** Il comprend :
 - le programme de calcul Python et RDKit, dans `ethnovigil_backend/science/` ;
 - LOTUS 260413 importé, avec empreintes vérifiées ;
@@ -142,6 +146,8 @@ Aucune reconnaissance IA, normalisation automatique de terme, inférence de caus
    - *T. glaucescens* : aucune, d’où la saisie manuelle (CID et DOI tirés de publications).
 6. Déploiement du programme de calcul sur le VPS : Python 3.13, `science/requirements.txt`, import LOTUS, worker en service permanent (`science/README.md`).
 7. Constat à investiguer : la fiche plante met 5 à 10 s à s’afficher pendant une navigation chargée, alors que l’API répond en 0,1 s quand on la mesure seule (`testing.md`).
-8. J8 à J10 (ADR-0022) : prédiction toxicologique et rapports (J8), docking (J9), IA documentaire et fiche intégrée (J10).
+8. Confronter le profil de lecture de ProTox 3.0 à un vrai fichier de résultats, et corriger `science/toxicity-profiles.json` si le format diffère.
+9. Recette de J8 sur téléphone, reportée à J8.1 : le dépôt d'un fichier depuis Android n'a pas encore été exercé.
+10. J8.1 à J10 (ADR-0022) : rapports par plante en PDF et CSV (J8.1), docking (J9), IA documentaire et fiche intégrée (J10).
 
 Publication : le code est publié en deux dépôts, `ethnovigil_frontend` et `ethnovigil_backend` (ADR-0018) ; la documentation vit dans le dépôt backend.

@@ -1,0 +1,78 @@
+{
+  "_comment": [
+    "Lecture des fichiers de résultats des outils de prédiction toxicologique (J8, ADR-0027).",
+    "Le format de ProTox 3.0 est décrit d'après sa FAQ publique (tox.charite.de/protox3, consultée le 25 novembre 2026) :",
+    "colonnes input, type, Target, Prediction, Probability. La FAQ ne précise ni le séparateur ni la casse exacte des",
+    "en-têtes ; le parseur les détecte. Si un fichier réel diffère, corriger ce profil plutôt que le code.",
+    "Aucune valeur n'est déduite : une colonne absente ou vide reste nulle."
+  ],
+  "profiles": {
+    "protox3": {
+      "label": "ProTox 3.0 (Charité Berlin)",
+      "homepage": "https://tox.charite.de/protox3/",
+      "citation": "Banerjee P., Kemmler E., Dunkel M., Preissner R. ProTox 3.0: a webserver for the prediction of toxicity of chemicals. Nucleic Acids Research, 2024.",
+      "usage": "Service gratuit réservé aux usages académiques et non commerciaux, 250 requêtes par jour et par adresse IP.",
+      "columns": {
+        "input": ["input", "compound", "molecule", "query"],
+        "kind": ["type", "model type", "category"],
+        "target": ["target", "endpoint", "model"],
+        "prediction": ["prediction", "value", "result"],
+        "probability": ["probability", "confidence", "score"]
+      },
+      "kinds": {
+        "acute toxicity": "acute",
+        "acute_tox": "acute",
+        "toxicity model": "endpoint",
+        "toxicity_model": "endpoint",
+        "toxicity target": "target",
+        "toxicity_target": "target"
+      },
+      "categories": {
+        "hepatotoxicity": "organ",
+        "neurotoxicity": "organ",
+        "nephrotoxicity": "organ",
+        "respiratory toxicity": "organ",
+        "cardiotoxicity": "organ",
+        "carcinogenicity": "endpoint",
+        "immunotoxicity": "endpoint",
+        "mutagenicity": "endpoint",
+        "cytotoxicity": "endpoint",
+        "clinical toxicity": "endpoint",
+        "nutritional toxicity": "endpoint",
+        "ecotoxicity": "endpoint",
+        "bbb-barrier": "endpoint",
+        "cyp1a2": "metabolism",
+        "cyp2c19": "metabolism",
+        "cyp2c9": "metabolism",
+        "cyp2d6": "metabolism",
+        "cyp3a4": "metabolism",
+        "cyp2e1": "metabolism"
+      },
+      "category_prefixes": { "nr-": "pathway", "sr-": "pathway", "mie": "mie" },
+      "acute": {
+        "ld50_keys": ["ld50", "predicted ld50", "oral ld50"],
+        "class_keys": ["toxicity class", "predicted toxicity class", "class"],
+        "unit": "mg/kg",
+        "probability_is_percent": true
+      },
+      "active_values": ["1", "active", "yes", "true", "positive"],
+      "inactive_values": ["0", "inactive", "no", "false", "negative"]
+    },
+    "generic": {
+      "label": "Fichier générique (une ligne par molécule et par point)",
+      "columns": {
+        "input": ["input", "smiles", "compound", "molecule"],
+        "kind": ["type", "category"],
+        "target": ["target", "endpoint", "model"],
+        "prediction": ["prediction", "value", "result"],
+        "probability": ["probability", "confidence", "score"]
+      },
+      "kinds": {},
+      "categories": {},
+      "category_prefixes": {},
+      "acute": { "ld50_keys": ["ld50"], "class_keys": ["toxicity class"], "unit": "mg/kg", "probability_is_percent": false },
+      "active_values": ["1", "active", "yes", "true", "positive"],
+      "inactive_values": ["0", "inactive", "no", "false", "negative"]
+    }
+  }
+}

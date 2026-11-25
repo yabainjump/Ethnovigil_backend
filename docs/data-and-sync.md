@@ -88,9 +88,20 @@ Le téléphone ne reçoit que les relations **acceptées**, en lecture seule :
 
 Ce sont des données publiques. Elles ne passent ni par SQLCipher ni par le protocole J3.2, et rien n’est renvoyé au serveur.
 
+## Toxicologie — J8
+
+Migration `Toxicity1764100000000`, additive et réservée au serveur (ADR-0027) :
+- `toxicity_submissions` : lot par espèce et par outil, avec la version de l’outil, la date du calcul, le nom du fichier déposé, sa taille et son empreinte SHA-256. Un index partiel n’autorise qu’un lot en attente par espèce et par outil ;
+- `toxicity_submission_molecules` : molécules réellement soumises, avec leur structure, figées à la création du lot ;
+- `toxicity_predictions` : une ligne par couple (molécule, point étudié). `outcome`, `numeric_value`, `unit`, `class_label` et `probability` sont **nullables** : une valeur absente du fichier n’est jamais remplacée. La ligne d’origine est conservée dans `raw_row`, et la revue suit le même schéma qu’ailleurs.
+
+`insilico_analyses.kind` accepte en plus `toxicity_import`.
+
+Rien n’est synchronisé vers le téléphone : contrairement aux molécules acceptées de J7, les prédictions se lisent en ligne, avec leur contexte. Les fichiers déposés restent dans le stockage privé (`MEDIA_STORAGE_PATH`), hors racine web, et sont conservés avec leur lot.
+
 ## Évolution acceptée, non implémentée
 
-- **Module in silico, J8 à J10 (ADR-0022)** : prédictions, docking et rapports resteront côté serveur. Seules les relations plante–métabolite acceptées de J7 sont copiées sur l’appareil, en lecture seule (ADR-0026). Le protocole J3.2 et les données d’enquête restent inchangés.
+- **Module in silico, J8.1 à J10 (ADR-0022)** : rapports, docking et IA documentaire resteront côté serveur. Seules les relations plante–métabolite acceptées de J7 sont copiées sur l’appareil, en lecture seule (ADR-0026). Le protocole J3.2 et les données d’enquête restent inchangés.
 
 ## Migration des jalons 1/1.5
 

@@ -418,3 +418,41 @@ Non vérifié sur l’appareil : export avec âges réels et données sensibles 
   - ndolé (vue réviseur) : 35 molécules à valider, les 12 premières dessinées en 3,7 à 5 s, lancement refusé avec explication tant que l’espèce est en brouillon ;
   - aucun débordement (384 px).
 - Défaut trouvé sur le téléphone, puis corrigé : en thème sombre, le WebView Android dessinait les cases à cocher natives non cochées en carrés gris foncé pleins, confondus avec des cases cochées. Un style explicite et commun est ajouté dans `global.scss` (case blanche à bord gris, verte avec coche une fois cochée, contour de focus). Il vaut aussi pour la base bibliographique et l’enrichissement. Vérifié sur le téléphone : case vide blanche, case cochée verte, compteur « 1/35 » puis « 0/35 », carte sélectionnée encadrée. Aucune décision n’a été enregistrée.
+
+## Jalon J8, toxicologie prédictive — 25 novembre 2026
+
+- `npm run lint` : réussi, frontend et backend.
+- Frontend `npm test -- --watch=false` : 21 fichiers, 84 tests réussis. Le nouveau fichier couvre le nettoyage du nom de fichier déposé (seul le dernier segment est gardé, aucun chemin ne part vers le serveur) et les messages de refus.
+- Backend `npm test` : 12 fichiers, 41 tests réussis. Ils couvrent le fichier de molécules à soumettre (échappement des virgules), l'empreinte du lot indépendante de l'ordre, le regroupement par molécule et le fait qu'une valeur absente reste nulle.
+- Backend `npm run test:e2e` (PostgreSQL) : 24 tests réussis. Le nouveau test parcourt la chaîne J8 :
+  - création du lot : sans jeton `401`, espèce en brouillon `400`, espèce sans molécule acceptée `400`, outil inconnu `400`, second lot `409` ;
+  - fichier des molécules servi en `text/csv`, contenant la structure et l'InChIKey figés ;
+  - dépôt : par un tiers `403`, extension refusée `400`, empreinte fausse `400`, puis dépôt réussi avec création du job `toxicity_import` ;
+  - visibilité selon le rôle, revue par un collecteur `403`, lot vide `400` ;
+  - acceptation : le lot passe à `completed`, avec audit par prédiction ;
+  - valeurs conservées telles quelles : `1234 mg/kg` avec sa confiance, et un point sans confiance qui reste nul ;
+  - lot terminé refusant un nouveau fichier `409`, puis nouveau lot possible.
+- Serveur de calcul, `python -m pytest` : 35 tests réussis, dont 10 sur PostgreSQL. Les nouveaux couvrent :
+  - la lecture de chaque famille de points (aiguë, organe, effets, cytochromes, voies) ;
+  - une confiance absente qui reste nulle, et une probabilité hors bornes écartée ;
+  - la classe de toxicité gardée comme libellé, jamais prise pour une dose ;
+  - le rapprochement par structure recalculée : la même molécule écrite autrement est reconnue, une autre molécule ne l'est pas ;
+  - les fichiers refusés plutôt que devinés (sans en-tête, colonnes manquantes, vide) ;
+  - le séparateur point-virgule, la virgule décimale et les lignes de commentaire précédant l'en-tête ;
+  - en base : import complet, fichier ne correspondant pas au lot, fichier illisible, fichier altéré ou absent (empreinte vérifiée), espèce non validée.
+- `npm run build`, `npm run android:build` et `npm run db:migrate` (`Toxicity1764100000000`) : réussis.
+- Navigateur (Chrome headless, 384 px, administrateur), avec le serveur de calcul en boucle, sur une espèce fictive créée puis supprimée :
+  - lot créé avec 1 molécule acceptée ; liste servie avec structure, InChIKey et nom ;
+  - fichier de résultats déposé depuis l'interface, lu par le serveur de calcul en 4,4 à 4,7 s ;
+  - 6 prédictions affichées par famille, dans l'ordre : « LD50 1 234 mg/kg · confiance 67 % », « Predicted Toxicity Class 4 », « Hepatotoxicity Inactif · confiance 55 % », « Cytotoxicity Inactif · **confiance non fournie** », « Mutagenicity Actif », « CYP3A4 Actif » ;
+  - la ligne d'une molécule absente du lot (éthanol) a été écartée et comptée ;
+  - provenance affichée : « ProTox 3.0 (Charité Berlin) · version 3.0 · calculé le 25/11/2026 » ;
+  - acceptation groupée, puis 6 prédictions validées ;
+  - aucun débordement.
+- Défauts trouvés pendant la recette, puis corrigés :
+  - l'en-tête d'autorisation était étalé au lieu d'être complété, ce qui empêchait tout dépôt de fichier ;
+  - la classe de toxicité était cherchée dans la colonne du résultat au lieu de celle du point étudié ;
+  - le rapprochement échouait si l'outil renvoyait la structure écrite autrement : l'empreinte des structures soumises est maintenant recalculée ;
+  - des noms de points étaient coupés en plein milieu dans le tableau, et la provenance était répétée à chaque famille.
+- **Non vérifié** : le profil de lecture de ProTox 3.0 a été écrit d'après la FAQ publique du service, pas d'après un fichier réel. Le séparateur et la casse exacte des en-têtes ne sont pas documentés. La première utilisation réelle devra confirmer le format, et corriger `science/toxicity-profiles.json` si nécessaire.
+- **Non vérifié** : test sur téléphone, reporté à J8.1 à la demande de l'utilisatrice. Le dépôt d'un fichier depuis Android passe par le sélecteur de fichiers du système et n'a pas encore été exercé.

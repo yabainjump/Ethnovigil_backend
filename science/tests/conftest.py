@@ -22,6 +22,11 @@ def read_csv(name: str) -> list[dict[str, str]]:
 
 
 @pytest.fixture(scope='session')
+def fixtures_dir() -> Path:
+    return FIXTURES
+
+
+@pytest.fixture(scope='session')
 def ndole_structures() -> list[dict[str, str]]:
     return read_csv('lotus_ndole_structures.csv')
 
