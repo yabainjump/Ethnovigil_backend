@@ -10,7 +10,7 @@
 - la revue groupée par les réviseurs ;
 - les molécules acceptées consultables hors ligne et dessinées par RDKit.js.
 
-L’essai réel sur le ndolé a produit 48 relations sur 35 molécules. Elles restent « à valider », et l’espèce est en brouillon.
+La recette sur téléphone (SM-S9180) a été faite le 25 novembre 2026 : saisie, revue, consultation hors ligne et paquet catalogue. L’essai réel sur le ndolé a produit 48 relations sur 35 molécules. Elles restent « à valider », et l’espèce est en brouillon.
 
 **Le jalon 6 est clos le 21 novembre 2026.** J6.2 (ADR-0025) rend la base bibliographique utilisable : références acceptées, affirmations rattachées au dictionnaire et validées. Il compare, par espèce, le terrain et la littérature, et liste les pistes à investiguer, sans conclusion de toxicité. Les compléments de J6 sont livrés : export des décisions de normalisation, filtre par terme normalisé, tableau de bord chercheur.
 

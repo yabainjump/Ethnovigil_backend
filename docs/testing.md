@@ -408,4 +408,13 @@ Non vérifié sur l’appareil : export avec âges réels et données sensibles 
     - même empreinte que l’essai précédent ;
   - aucun débordement.
 - Constat, toujours ouvert et antérieur à J7 : pendant la recette, la fiche plante a mis 5 à 10 s à revenir. Mesurée seule, elle répond en 0,1 s (1,7 s au premier appel après redémarrage), et ses requêtes SQL prennent environ 200 ms au total. Le délai de 10 s du frontend peut alors afficher « Fiche indisponible ».
-- Non vérifié : test sur téléphone. L’APK est compilé mais n’a pas été installé, à la demande de l’utilisatrice.
+- Téléphone SM-S9180 (25 novembre 2026). APK J7 installé par `adb install -r`, sans perte de données. API par le proxy HTTPS local et `adb reverse`, compte administrateur déconnecté ensuite, adresse du serveur d’origine remise. Espèce et paquet fictifs créés puis supprimés, sur le serveur comme sur le téléphone :
+  - fiche plante : rubrique affichée en 3,3 s, quotas lisibles ;
+  - saisie manuelle de la quercétine depuis le téléphone, traitée par le worker en 5,6 s, structure dessinée par RDKit.js sur l’appareil ;
+  - acceptation groupée : « 1 molécule acceptée » ;
+  - hors ligne (tunnel coupé, application redémarrée) : fiche en 1,5 s, quercétine dessinée sur l’appareil, avec formule, famille, niveau de preuve et attribution ;
+  - paquet catalogue téléchargé : « 1 taxon(s) enregistrés hors ligne, avec leurs molécules acceptées », molécule présente dans `ethnovigil-phytochemistry` ;
+  - plante jamais ouverte en ligne, hors ligne : fiche résumée depuis le paquet, avec sa note, et molécule dessinée ;
+  - ndolé (vue réviseur) : 35 molécules à valider, les 12 premières dessinées en 3,7 à 5 s, lancement refusé avec explication tant que l’espèce est en brouillon ;
+  - aucun débordement (384 px).
+- Défaut trouvé sur le téléphone, puis corrigé : en thème sombre, le WebView Android dessinait les cases à cocher natives non cochées en carrés gris foncé pleins, confondus avec des cases cochées. Un style explicite et commun est ajouté dans `global.scss` (case blanche à bord gris, verte avec coche une fois cochée, contour de focus). Il vaut aussi pour la base bibliographique et l’enrichissement. Vérifié sur le téléphone : case vide blanche, case cochée verte, compteur « 1/35 » puis « 0/35 », carte sélectionnée encadrée. Aucune décision n’a été enregistrée.
