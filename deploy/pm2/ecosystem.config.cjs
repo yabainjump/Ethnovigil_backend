@@ -48,8 +48,28 @@ const shared = {
   min_uptime: '30s',
 };
 
+// PostgreSQL 18 installé dans le compte par `deploy/setup-ethnovigil-postgres.sh` : le PostgreSQL du système (10)
+// est trop ancien pour les migrations et n'est pas modifiable sans root (ADR-0028).
+const PG_HOME = process.env.PG_HOME || path.join(HOME, 'apps', 'ethnovigil-postgres');
+const PG_DATA = process.env.PG_DATA || path.join(HOME, 'apps', 'ethnovigil-data', 'postgres');
+
 module.exports = {
   apps: [
+    {
+      ...shared,
+      name: 'ethnovigil-postgres',
+      script: path.join(PG_HOME, 'bin', 'postgres'),
+      args: ['-D', PG_DATA],
+      interpreter: 'none',
+      cwd: PG_DATA,
+      // PM2 arrête par SIGINT : pour PostgreSQL, c'est l'arrêt rapide et propre (transactions annulées, données
+      // écrites). Un SIGKILL forcerait une récupération au redémarrage : on lui laisse donc une minute.
+      kill_timeout: 60_000,
+      min_uptime: '10s',
+      max_memory_restart: process.env.PM2_POSTGRES_MAX_MEMORY || '1G',
+      out_file: path.join(HOME, 'apps', 'ethnovigil-data', 'logs', 'postgres-out.log'),
+      error_file: path.join(HOME, 'apps', 'ethnovigil-data', 'logs', 'postgres-error.log'),
+    },
     {
       ...shared,
       name: 'ethnovigil-api',

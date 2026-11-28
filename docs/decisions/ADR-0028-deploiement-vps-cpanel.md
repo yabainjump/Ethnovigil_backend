@@ -5,7 +5,9 @@
 Accepté le 28 novembre 2026, avant la poursuite du module in silico (J8.1). L'utilisatrice a retenu :
 
 - **deux sous-domaines** : l'application web d'un côté, l'API de l'autre ;
-- **PostgreSQL déjà installé** sur le VPS, base créée par ses soins ;
+- **PostgreSQL déjà installé** sur le VPS, base créée par ses soins. Le contrôle du serveur a montré ensuite
+  un PostgreSQL 10 et l'absence de `sudo` : l'utilisatrice a alors retenu **un PostgreSQL 18 installé dans le
+  compte, sans root, sous PM2** (point 13), plutôt qu'un accès root ou une base hébergée ailleurs ;
 - **les trois composants déployés ensemble**, programme de calcul Python compris.
 
 Cet ADR fixe la mise en production décidée le 20 novembre 2026 (VPS Hostinger, ADR-0022) et ne modifie aucune
@@ -35,8 +37,8 @@ sur un autre projet est **PM2 plus un script de déploiement lancé à la main e
 2. **Rien n'écoute sur l'extérieur.** L'API est liée à `127.0.0.1` (`HOST=127.0.0.1`) et n'est joignable que par
    le proxy Apache, qui apporte TLS. Le worker de calcul n'écoute rien du tout. PostgreSQL reste sur la boucle
    locale.
-3. **Deux processus PM2**, décrits par `deploy/pm2/ecosystem.config.cjs` : `ethnovigil-api` et
-   `ethnovigil-science`. Une seule instance chacun. Le worker reçoit un `kill_timeout` de 30 s : sur SIGTERM il
+3. **Trois processus PM2**, décrits par `deploy/pm2/ecosystem.config.cjs` : `ethnovigil-postgres`,
+   `ethnovigil-api` et `ethnovigil-science`. Une seule instance chacun. Le worker reçoit un `kill_timeout` de 30 s : sur SIGTERM il
    annule sa transaction et rend le job à la file, et un arrêt plus bref ferait passer l'analyse par la reprise
    des jobs perdus. La persistance au redémarrage du serveur passe par `pm2 save` et un cron `@reboot`
    `pm2 resurrect`, faute de systemd accessible.
@@ -76,6 +78,27 @@ sur un autre projet est **PM2 plus un script de déploiement lancé à la main e
     démarré le démon : l'écosystème fixe donc l'interpréteur de l'API par son chemin absolu
     (`NODE_INTERPRETER`). Partager le démon garde une seule liste `pm2 save` et le cron
     `@reboot pm2 resurrect` déjà en place.
+13. **PostgreSQL 18 dans le compte, sous PM2.** Le serveur du système est PostgreSQL 10.23 (paquet AlmaLinux 8),
+    hors support depuis novembre 2022. Les migrations exigent au moins la version 13 : `gen_random_uuid()` n'y
+    est natif qu'à partir de 13, et `pg_trgm` n'y devient une extension « de confiance », activable par le
+    propriétaire de la base, qu'à partir de 13. Le compte n'a pas de `sudo`.
+    - `setup-ethnovigil-postgres.sh` installe PostgreSQL 18 de conda-forge (licence PostgreSQL, extensions
+      contrib comprises) avec `micromamba`, dans `~/apps/ethnovigil-postgres`. La famille 18 est celle du
+      développement (18.3).
+    - Les données vivent dans `~/apps/ethnovigil-data/postgres` (`chmod 700`). Le serveur n'écoute que
+      `127.0.0.1:5433` et une socket privée.
+    - Le super-utilisateur porte le nom du compte et ne se connecte que par la socket, en `peer`. L'application
+      a son propre rôle, propriétaire de sa seule base, en `scram-sha-256` sur la boucle locale. Son mot de
+      passe est aléatoire, passé par l'entrée standard et affiché une seule fois.
+    - Aucune requête n'est journalisée (`log_statement = 'none'`) : elles portent des paroles de répondants.
+    - PM2 arrête le serveur par SIGINT, qui est l'arrêt rapide et propre de PostgreSQL, avec une minute de délai
+      avant SIGKILL.
+    - `deploy-ethnovigil-backend.sh` sauvegarde avec le `pg_dump` 18 du compte : celui du système, en
+      version 10, refuserait de lire une base plus récente.
+
+    Le PostgreSQL 10 de cPanel n'est pas touché et continue de servir les autres sites. La contrepartie est
+    l'entretien : les correctifs de sécurité ne viennent plus du système, ils s'appliquent à la main
+    (`micromamba update`, dans la famille 18), et un changement de version majeure demandera `pg_upgrade`.
 
 ## Alternatives écartées
 
@@ -93,6 +116,12 @@ sur un autre projet est **PM2 plus un script de déploiement lancé à la main e
 - **Docker Compose** pour tout l'ensemble. Le `compose.yaml` du dépôt reste réservé au PostgreSQL de
   développement. Sur un VPS cPanel, superposer Docker à Apache et à cPanel complique l'exploitation sans rien
   apporter ici.
+- **Adapter les migrations au PostgreSQL 10 du système.** Il aurait fallu réécrire des migrations déjà livrées
+  et validées, et l'activation de `pg_trgm` exigerait encore un super-utilisateur. On aurait surtout placé les
+  données d'enquête sur une version qui ne reçoit plus de correctifs.
+- **Un accès root pour installer PostgreSQL 18 du dépôt officiel**, ou **une base hébergée ailleurs.** Proposés,
+  non retenus : le premier demande un accès que le compte n'a pas, le second confierait les données d'enquête à
+  un tiers.
 - **Plusieurs instances de l'API.** Inutile à cette échelle, et la reprise des imports de catalogue suppose un
   seul écrivain.
 

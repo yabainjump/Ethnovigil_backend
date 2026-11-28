@@ -19,6 +19,11 @@ REPO_URL="${REPO_URL:-https://github.com/yabainjump/Ethnovigil_backend.git}"
 BRANCH="${BRANCH:-main}"
 NPM_BIN="${NPM_BIN:-npm}"
 BACKUP_DIR="${BACKUP_DIR:-$HOME/backups/ethnovigil}"
+# pg_dump doit être de la même version que le serveur : celui du PostgreSQL 18 installé dans le compte, s'il
+# existe, sinon celui du système.
+DEFAULT_PG_DUMP="$HOME/apps/ethnovigil-postgres/bin/pg_dump"
+[ -x "$DEFAULT_PG_DUMP" ] || DEFAULT_PG_DUMP='pg_dump'
+PG_DUMP_BIN="${PG_DUMP_BIN:-$DEFAULT_PG_DUMP}"
 PM2_APP_NAME='ethnovigil-api'
 
 # --- Garde-fou : ni le code ni le .env ne doivent être servis par Apache ---
@@ -106,9 +111,9 @@ if [ "${SKIP_MIGRATIONS:-0}" = '1' ]; then
 else
   mkdir -p "$BACKUP_DIR"
   chmod 700 "$BACKUP_DIR"
-  if command -v pg_dump >/dev/null 2>&1; then
+  if command -v "$PG_DUMP_BIN" >/dev/null 2>&1; then
     DUMP_FILE="$BACKUP_DIR/ethnovigil-$(date +%F-%H%M%S).dump"
-    pg_dump --format=custom --file="$DUMP_FILE" "$DATABASE_URL"
+    "$PG_DUMP_BIN" --format=custom --file="$DUMP_FILE" "$DATABASE_URL"
     chmod 600 "$DUMP_FILE"
     echo "==> Sauvegarde avant migration : $DUMP_FILE"
   elif [ "${ALLOW_MIGRATION_WITHOUT_BACKUP:-0}" = '1' ]; then

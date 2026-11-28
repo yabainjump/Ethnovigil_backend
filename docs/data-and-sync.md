@@ -99,6 +99,13 @@ Migration `Toxicity1764100000000`, additive et réservée au serveur (ADR-0027) 
 
 Rien n’est synchronisé vers le téléphone : contrairement aux molécules acceptées de J7, les prédictions se lisent en ligne, avec leur contexte. Les fichiers déposés restent dans le stockage privé (`MEDIA_STORAGE_PATH`), hors racine web, et sont conservés avec leur lot.
 
+## Base de production — ADR-0028
+
+En production, PostgreSQL 18 est installé dans le compte cPanel (`~/apps/ethnovigil-postgres`), ses données dans
+`~/apps/ethnovigil-data/postgres`, et il ne sert que la base `ethnovigil`. Le PostgreSQL 10 du système, trop ancien
+pour les migrations, n'est pas utilisé. Chaque déploiement de l'API prend un `pg_dump` avant d'appliquer les
+migrations ; la sauvegarde quotidienne et la rotation restent à mettre en place.
+
 ## Évolution acceptée, non implémentée
 
 - **Module in silico, J8.1 à J10 (ADR-0022)** : rapports, docking et IA documentaire resteront côté serveur. Seules les relations plante–métabolite acceptées de J7 sont copiées sur l’appareil, en lecture seule (ADR-0026). Le protocole J3.2 et les données d’enquête restent inchangés.

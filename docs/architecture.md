@@ -134,9 +134,11 @@ Le déploiement visé est un VPS administré par cPanel, avec Apache en frontal 
 
 - **deux sous-domaines** : l'un sert le build statique de l'application, l'autre ne contient qu'un `.htaccess`
   de proxy vers l'API. Les chemins publics gardent le préfixe `/api` ;
-- **deux processus PM2** : `ethnovigil-api` (NestJS lié à `127.0.0.1`) et `ethnovigil-science` (worker Python,
-  aucun port). Ni l'API ni la base ne sont joignables depuis l'extérieur ;
-- **trois scripts lancés à la main, depuis `~`**, comme pour Tinguilin : `deploy-ethnovigil-backend.sh`,
+- **trois processus PM2** : `ethnovigil-postgres` (PostgreSQL 18 installé dans le compte, `127.0.0.1:5433`,
+  car celui du système est en version 10), `ethnovigil-api` (NestJS lié à `127.0.0.1`) et `ethnovigil-science`
+  (worker Python, aucun port). Ni l'API ni la base ne sont joignables depuis l'extérieur ;
+- **des scripts lancés à la main, depuis `~`**, comme pour Tinguilin : `setup-ethnovigil-postgres.sh` une fois,
+  puis `deploy-ethnovigil-backend.sh`,
   `deploy-ethnovigil-science.sh` et `deploy-ethnovigil-frontend.sh`, versionnés dans `deploy/` du dépôt backend
   et copiés dans le dossier personnel du compte. Aucun déploiement n'est déclenché par un `push`, et les
   migrations sont précédées d'un `pg_dump`.
