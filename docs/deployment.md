@@ -250,8 +250,10 @@ Sur https://ethnovigil.yaba-in.com :
 4. sur une fiche plante validée, la rubrique « Phytochimie » dessine les structures (RDKit.js bien servi) ;
 5. une analyse lancée passe de « en attente » à « à valider » (le worker répond).
 
-L'APK construit depuis la branche publiée pointe déjà sur `https://api.ethnovigil.yaba-in.com/api`. L'écran
-**Plus → Synchronisation** permet d'en changer pour une recette.
+L'APK construit depuis la branche publiée pointe sur `https://api.ethnovigil.yaba-in.com/api`, et cette adresse est
+fixée à la compilation : la version de production ne propose plus de la changer, et efface une adresse enregistrée
+auparavant sur l'appareil. Pour une recette contre un poste local, il faut une version de développement, qui garde
+le réglage dans Profil → ⋮ → Synchronisation.
 
 ---
 

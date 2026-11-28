@@ -76,7 +76,7 @@ npm run start:dev
 1. Lancer le backend sur `127.0.0.1:3000`.
 2. Depuis PowerShell 7 et `ethnovigil_backend`, exécuter `./scripts/start-https-lan.ps1`. Le script choisit l’IPv4 LAN active, génère ou réutilise une autorité locale dans le magasin Windows et lance le proxy sur cette seule adresse, port `3443`.
 3. Installer manuellement et uniquement sur le téléphone de recette le fichier `.local/https/ethnovigil-local-ca.cer`. Le build debug accepte les autorités utilisateur; le build release ne les accepte pas.
-4. Installer l’APK par `adb install -r` afin de préserver SQLite, puis renseigner l’URL affichée par le script dans l’écran Synchronisation.
+4. Construire une **version de développement** de l’application : le réglage de l’adresse n’existe pas en production, où elle est fixée à la compilation. Installer l’APK par `adb install -r` afin de préserver SQLite, puis renseigner l’URL affichée par le script dans Profil → ⋮ → Synchronisation.
 5. Si le port n’est pas déjà joignable, autoriser uniquement TCP 3443 sur le profil de pare-feu privé et retirer cette règle après la recette. Ne jamais exposer PostgreSQL au téléphone.
 
 Le téléphone et l’ordinateur doivent être sur le même réseau. `localhost` désignerait le téléphone. Le HTTP clair reste interdit dans tous les variants.

@@ -130,7 +130,7 @@ Aucune reconnaissance IA, normalisation automatique de terme, inférence de caus
 ## Prochaine reprise
 
 1. Relecture des définitions de comptage de l’ADR-0023 par l’équipe de recherche avant l’analyse finale.
-2. Relecture de la liste de départ des termes normalisés (40 termes, synonymes, systèmes) par l’équipe de recherche, depuis « Plus → Gérer le dictionnaire ».
+2. Relecture de la liste de départ des termes normalisés (40 termes, synonymes, systèmes) par l’équipe de recherche, depuis « Profil → ⋮ → Dictionnaire des termes ».
 3. Constituer la base bibliographique (références acceptées, affirmations validées et rattachées au dictionnaire) et valider les identifications : la comparaison J6.2 en dépend. Faire revoir par l’équipe les seuils des pistes (ADR-0025).
 4. Revue scientifique des 10 propositions J4.2 et des candidats J4.1 par un réviseur habilité. Elle est aussi requise pour le module in silico, qui ne rapproche que les observations à identification confirmée.
 5. Démonstration J7 sur les plantes retenues le 21 novembre 2026 :

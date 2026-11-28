@@ -17,7 +17,7 @@ Une observation porte désormais `plantOrigins` et une liste ordonnée `adverseE
 
 ## Export et sauvegarde — J5.2
 
-L’écran **Plus → Export et sauvegarde** produit cinq CSV compatibles Excel, calculés hors ligne : coordonnées exclues par défaut, pseudonymes facultatifs, formules neutralisées. La sauvegarde `.evbackup` chiffre en AES-GCM, avec une clé dérivée par PBKDF2 (600 000 itérations), les fiches de l’identité courante sans les octets photo. La restauration est additive et passe par le dépôt local, donc par l’outbox. Voir l’ADR-0020.
+L’écran **Profil → ⋮ → Export et sauvegarde** produit cinq CSV compatibles Excel, calculés hors ligne : coordonnées exclues par défaut, pseudonymes facultatifs, formules neutralisées. La sauvegarde `.evbackup` chiffre en AES-GCM, avec une clé dérivée par PBKDF2 (600 000 itérations), les fiches de l’identité courante sans les octets photo. La restauration est additive et passe par le dépôt local, donc par l’outbox. Voir l’ADR-0020.
 
 ## Fiche d’enquête terrain — J5.3
 

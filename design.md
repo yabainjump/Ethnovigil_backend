@@ -116,7 +116,8 @@ Dans un contexte médical de terrain, les ombres grasses sont proscrites au prof
   - Logo officiel EthnoVigil à gauche (emblème rond de 34 px, 32 px sur petit écran ; voir 1.2).
   - Titre de la page avec tag de pays (*CM* dans un badge émeraude léger).
   - Statut de connectivité radio : puce verte avec icône Wi-Fi/Antenne (indique l'état synchronisé ou hors-ligne).
-  - Avatar rond du chercheur (36 px x 36 px) avec liseré blanc.
+  - Avatar rond du chercheur (36 px x 36 px) avec liseré blanc ; il ouvre la page Profil.
+  - **Sur la page Profil**, l'avatar, qui mènerait à la page courante, est remplacé par un bouton **⋮** de 44 px (icône `ellipsis-vertical`, Vert Forêt). Il déroule, sous lui et aligné à droite, le **menu du profil** : carte blanche d'au moins 240 px, entrées de 48 px avec icône à gauche — Synchronisation, Export et sauvegarde, puis pour l'administrateur seulement Localités proposées et Dictionnaire des termes — et, séparée par un filet, « Fermer la session » en rouge.
 
 ### 5.2 Barre de Navigation Inférieure (Bottom Tab Bar)
 - **Disposition** : 5 onglets réguliers fixes en bas d'écran.
@@ -127,7 +128,8 @@ Dans un contexte médical de terrain, les ombres grasses sont proscrites au prof
   2. `Enquêtes` : Icône Presse-papier / Formulaires.
   3. `Plantes` : Icône Feuille / Botanique.
   4. `Analyse` : Icône Flacon / Laboratoire NLP (état actif : surlignage émeraude `#198368` et fond pilule doux).
-  5. `Plus` : Icône Roue crantée / Paramètres & Export.
+  5. `Profil` : Icône Personne cerclée. Depuis le 28 novembre 2026, il remplace l'onglet « Plus » : ce que celui-ci contenait passe dans le menu ⋮ de la page Profil (voir 5.1). L'ancienne adresse `/more` mène au profil.
+- **Synchronisation** : la page reste entière (`/sync`), ouverte depuis le menu ⋮, avec un bouton retour vers le profil. Le panneau « Serveur », qui permettait de changer l'adresse de l'API, n'existe que dans une version de développement : en production, l'adresse est fixée à la compilation et une adresse enregistrée auparavant sur l'appareil est effacée.
 
 ### 5.3 Boutons d'Action (Buttons)
 - **Hauteur minimale tactile** : 44 px (idéal terrain : 48 px à 52 px pour les boutons primaires).
@@ -190,7 +192,7 @@ L’administration conserve une seule page. Le bloc d’enrichissement y ajoute 
 
 - **Étape « Manifestations rapportées »** : 6ᵉ étape du formulaire d’observation (7 étapes au total). Le bouton « Ajouter » et le liseré des cartes de manifestation utilisent l’Ambre Pharmacovigilance (§ 2.3). Une note en Fond Ambre Léger rappelle en permanence qu’une manifestation enregistrée n’établit ni causalité ni toxicité. Le terme rapporté reste un champ libre obligatoire, placé en tête de carte; le système/appareil est un classement manuel signalé comme tel.
 - **Listes contrôlées** : les choix uniques passent par `ion-select`; les choix multiples (préparation, voie, conséquences, produits concomitants) utilisent le composant partagé `app-choice-chips`, qui reprend les Chips Botaniques du § 5.4 (pilule, cible tactile de 44 px, coche, `aria-pressed`). Les valeurs « inconnu » ou « aucune » sont exclusives et désélectionnent les autres. La valeur « inconnu » est toujours proposée pour ne pas pousser l’enquêteur à compléter une information absente.
-- **Écran « Export et sauvegarde »** (`/data-export`, accessible depuis Synchronisation) : trois panneaux empilés : export CSV, sauvegarde chiffrée, restauration. Chaque panneau porte un sur-titre, un titre et une explication courte. Les options de confidentialité (coordonnées exclues, arrondies ou exactes; pseudonymes des répondants) sont visibles avant l’action. Un avertissement rappelle qu’un fichier exporté n’est plus chiffré. La restauration n’est qu’additive et l’annonce avant l’action. Ses résultats sont annoncés par `aria-live`.
+- **Écran « Export et sauvegarde »** (`/data-export`, accessible depuis le menu ⋮ du profil) : trois panneaux empilés : export CSV, sauvegarde chiffrée, restauration. Chaque panneau porte un sur-titre, un titre et une explication courte. Les options de confidentialité (coordonnées exclues, arrondies ou exactes; pseudonymes des répondants) sont visibles avant l’action. Un avertissement rappelle qu’un fichier exporté n’est plus chiffré. La restauration n’est qu’additive et l’annonce avant l’action. Ses résultats sont annoncés par `aria-live`.
 - **Accueil** : la tuile « Manifestations rapportées » rejoint les indicateurs en tonalité ambre. La colonne de la page est bornée (`minmax(0, 1fr)`) : le bandeau des plantes récentes défile dans sa carte sans jamais élargir l’écran.
 
 ## Fiche d’enquête terrain — J5.3
@@ -202,7 +204,7 @@ Le formulaire garde ses 7 étapes. Les champs de la fiche papier s’insèrent d
 - **Âge** : l’âge réel est un champ numérique facultatif, suivi de la tranche d’âge en `ion-select`. Quand l’âge réel suffit à fixer la tranche, celle-ci se remplit seule et une indication « Tranche déduite de l’âge réel » s’affiche. Pour la personne ayant présenté l’effet, l’âge s’accompagne d’une unité (ans, mois, jours). Une indication rappelle que l’informateur et cette personne peuvent être différents et qu’aucun nom n’est demandé.
 - **Suggestions de saisie** : sous un champ libre vide, des pastilles proposent les valeurs de la fiche : Medumba pour la langue, les quatre localités pour l’enquête. Elles reprennent le gabarit des Chips Botaniques (44 px, `focus-visible`) et ne remplacent jamais la saisie libre.
 - **Numéro de fiche** : premier champ de l’étape Identification, facultatif. Un numéro déjà utilisé dans l’enquête ramène à cette étape avec un message d’erreur sous le champ.
-- **Localités** : écran `/localities-admin`, accessible à l’administrateur depuis « Plus ». Un panneau unique contient le champ d’ajout et la liste. Chaque ligne porte le nom, deux boutons ↑ ↓ de 44 px pour l’ordre, et un interrupteur « proposée ». Une localité désactivée est barrée en texte secondaire. Il n’y a pas de suppression.
+- **Localités** : écran `/localities-admin`, accessible à l’administrateur depuis le menu ⋮ du profil. Un panneau unique contient le champ d’ajout et la liste. Chaque ligne porte le nom, deux boutons ↑ ↓ de 44 px pour l’ordre, et un interrupteur « proposée ». Une localité désactivée est barrée en texte secondaire. Il n’y a pas de suppression.
 - **Choix longs** : la valeur affichée d’un `ion-select` passe à la ligne au lieu d’être tronquée (style global).
 - **Restauration** : une indication rappelle de choisir le fichier avec le bouton de l’application (Documents › EthnoVigil), et non depuis l’application Fichiers du téléphone.
 - **Export** : deux réglages s’ajoutent avant l’action : « Âges » (tranches, tranches et âges réels, exclus) et « Inclure sexe, grossesse et allaitement », désactivé par défaut. Une indication en texte secondaire rappelle le risque de réidentification.
@@ -229,7 +231,7 @@ Le formulaire garde ses 7 étapes. Les champs de la fiche papier s’insèrent d
   - Terme retenu : le terme est en gras, suivi de « proposition acceptée », « terme corrigé » ou « harmonisé par un réviseur », et d’un lien texte « Revoir ». Si le système du terme n’est pas coché, un bouton contour propose de l’ajouter.
   - Un `ion-select` en feuille d’actions permet de choisir un autre terme du dictionnaire.
   - Une indication rappelle que le terme rapporté reste la référence.
-- **Dictionnaire des termes** (`/terms-admin`, administrateur, depuis « Plus ») : même gabarit que les localités.
+- **Dictionnaire des termes** (`/terms-admin`, administrateur, depuis le menu ⋮ du profil) : même gabarit que les localités.
   - Le formulaire d’ajout et de modification s’ouvre en tête : terme, système, synonymes un par ligne.
   - Chaque ligne affiche le terme, puis en texte secondaire le système, « validé » ou « à valider » et les synonymes. Elle porte un bouton « Modifier » et deux interrupteurs : terme validé, terme proposé.
   - Une ligne désactivée est barrée.
