@@ -257,6 +257,7 @@ L'APK construit depuis la branche publiée pointe déjà sur `https://api.ethnov
 | `api…/api/health` en 503 ou 500 | API arrêtée (`pm2 status`), ou port du `.htaccess` différent de `PORT` |
 | « blocked by CORS policy » dans le navigateur | Ajouter l'origine à `CORS_ORIGINS`, puis relancer le script backend |
 | Structures chimiques non dessinées | Relancer le script front : son `.htaccess` déclare le type `.wasm` |
+| Deux en-têtes `Cache-Control` sur le site ou l'API | Le `.htaccess` du site principal de `public_html` s'applique aux sous-dossiers. Relancer le script front, et recopier `api.htaccess` (étape 6) : tous deux annulent cet héritage |
 | Analyses bloquées « en attente » | `pm2 logs ethnovigil-science --lines 50 --nostream` |
 | Message « In-memory PM2 is out-of-date » | Deux versions de PM2 se croisent : utiliser partout le même `PM2_BIN` |
 

@@ -102,7 +102,16 @@ Options -Indexes -MultiViews
 # RDKit.js est compilé par le navigateur : le type doit être exact, sinon la compilation en flux échoue.
 AddType application/wasm .wasm
 
+# Le docroot est sous public_html : le .htaccess du site principal s'applique aussi ici, et il y interdit toute mise
+# en cache (no-store, Expires 0). On annule cet héritage pour poser notre propre politique de cache.
+<IfModule mod_expires.c>
+  ExpiresActive Off
+</IfModule>
+
 <IfModule mod_headers.c>
+  Header unset Cache-Control
+  Header unset Pragma
+  Header unset Expires
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Frame-Options "DENY"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"

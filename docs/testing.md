@@ -456,3 +456,30 @@ Non vérifié sur l’appareil : export avec âges réels et données sensibles 
   - des noms de points étaient coupés en plein milieu dans le tableau, et la provenance était répétée à chaque famille.
 - **Non vérifié** : le profil de lecture de ProTox 3.0 a été écrit d'après la FAQ publique du service, pas d'après un fichier réel. Le séparateur et la casse exacte des en-têtes ne sont pas documentés. La première utilisation réelle devra confirmer le format, et corriger `science/toxicity-profiles.json` si nécessaire.
 - **Non vérifié** : test sur téléphone, reporté à J8.1 à la demande de l'utilisatrice. Le dépôt d'un fichier depuis Android passe par le sélecteur de fichiers du système et n'a pas encore été exercé.
+
+## Mise en production sur le VPS cPanel — 28 novembre 2026
+
+ADR-0028, `docs/deployment.md`. Deux temps : une recette complète en conteneur, puis le déploiement réel.
+
+**Recette en conteneur AlmaLinux 8**, sous un compte sans root qui reproduit `yabain`. Le démon PM2 y est démarré par Node 20, comme celui de Tinguilin sur le VPS.
+- `setup-ethnovigil-postgres.sh` : PostgreSQL 18.7 installé depuis conda-forge, sur `127.0.0.1:5433`. Le rejeu ne change rien et ne réaffiche pas le mot de passe.
+- Backend : 15 migrations, `pg_trgm` 1.6, sauvegarde `pg_dump` 18 prise avant de migrer. L'API tourne sur Node 22.23.5 malgré le démon lancé par Node 20.
+- Calcul et front : worker en ligne, site publié.
+- Une connexion réseau sans mot de passe à la base est refusée.
+- `pm2 kill` puis `pm2 resurrect` relancent les trois processus. Le second déploiement prend une nouvelle sauvegarde et répond « No migrations are pending ».
+
+**Sur le VPS** (AlmaLinux 8, cPanel, shell `jailshell`, PostgreSQL du système en version 10, pas de `sudo`) :
+- PostgreSQL 18 installé dans le compte. Backend en ligne : `https://api.ethnovigil.yaba-in.com/api/health` répond `200` à travers le proxy Apache.
+- Worker en ligne, et site publié : `/` et `/tabs/dashboard` répondent `200`.
+- Compte administrateur créé.
+- LOTUS 260413 importé : MD5 conformes, 674 422 occurrences et 227 298 structures.
+- En-têtes : CSP avec `'wasm-unsafe-eval'` et `connect-src` limité à l'API, HSTS, `X-Frame-Options: DENY`. Le `.wasm` est servi en `application/wasm`.
+- CORS : l'origine du site est acceptée, une origine inconnue est refusée.
+- Les ports 3020 (API) et 5433 (base) n'écoutent que sur `127.0.0.1`.
+
+Écarts trouvés et corrigés pendant le déploiement :
+- **PostgreSQL du système en version 10**, trop ancien pour les migrations : PostgreSQL 18 est installé dans le compte (ADR-0028, point 13).
+- **Contrôle du worker par `kill -0`** : il échouait sous `jailshell`, car la session SSH ne voit pas les processus lancés par le démon PM2. Il passe désormais par `pm2 jlist`, testé sur cinq cas simulés.
+- **Cache hérité** : le `.htaccess` du site principal de `public_html` impose `no-store` et `Expires 0` aux sous-dossiers. Le `.wasm` recevait donc deux `Cache-Control` contradictoires. Nos deux `.htaccess` annulent cet héritage (`Header unset`, `ExpiresActive Off`). Le correctif et sa contre-épreuve ont été vérifiés dans Apache 2.4.
+
+Non vérifié à ce stade : la connexion dans le navigateur, le dessin des structures et le traitement d'une analyse par le worker, la synchronisation de l'APK avec la production, le redémarrage réel du VPS.
