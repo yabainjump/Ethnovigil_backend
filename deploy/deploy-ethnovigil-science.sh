@@ -79,9 +79,13 @@ if not schema:
 print('Base joignable, schéma in silico présent.')
 PY
 
-# --- PM2 ---
+# --- PM2 : (re)démarrage propre, pour appliquer toute la configuration (journaux compris) ---
+mkdir -p "$HOME/apps/ethnovigil-data/logs"
+chmod 700 "$HOME/apps/ethnovigil-data/logs"
+# Sur l'arrêt, le worker annule sa transaction et rend son job à la file (kill_timeout de 30 s).
+"$PM2_BIN" delete "$PM2_APP_NAME" >/dev/null 2>&1 || true
 SCIENCE_PYTHON="$VENV_PY" APP_CWD="$APP_DIR" \
-  "$PM2_BIN" startOrReload "$APP_DIR/deploy/pm2/ecosystem.config.cjs" --only "$PM2_APP_NAME" --update-env
+  "$PM2_BIN" start "$APP_DIR/deploy/pm2/ecosystem.config.cjs" --only "$PM2_APP_NAME"
 "$PM2_BIN" save
 
 # --- Contrôle : le worker doit rester en vie (il boucle en attendant les jobs) ---

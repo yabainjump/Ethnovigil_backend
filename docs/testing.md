@@ -482,4 +482,11 @@ ADR-0028, `docs/deployment.md`. Deux temps : une recette complète en conteneur,
 - **Contrôle du worker par `kill -0`** : il échouait sous `jailshell`, car la session SSH ne voit pas les processus lancés par le démon PM2. Il passe désormais par `pm2 jlist`, testé sur cinq cas simulés.
 - **Cache hérité** : le `.htaccess` du site principal de `public_html` impose `no-store` et `Expires 0` aux sous-dossiers. Le `.wasm` recevait donc deux `Cache-Control` contradictoires. Nos deux `.htaccess` annulent cet héritage (`Header unset`, `ExpiresActive Off`). Le correctif et sa contre-épreuve ont été vérifiés dans Apache 2.4.
 
+**Recette de persistance** (même conteneur, le 28 novembre 2026). Des données témoins ont été déposées entre deux déploiements complets (backend, calcul, front) :
+- conservés : une photo d'enquête et un fichier de résultats sous `MEDIA_STORAGE_PATH`, un fichier LOTUS, un compte en base, et un fichier posé à la main dans chacun des deux dépôts (les scripts n'utilisent plus `git clean`) ;
+- `.env` : inchangé (même empreinte SHA-256), toujours en `600`, sauvegardé à chaque passage dans `~/backups/ethnovigil/env` (dossier en `700`). Sur 25 passages simulés, seules les 20 dernières copies sont gardées, et la dernière est identique à l'original ;
+- journaux : ils sont dans `~/apps/ethnovigil-data/logs`, le dépôt n'a plus de dossier `logs/`. Hors Git, il ne reste que `.env`, `dist/`, `node_modules/` et les caches de compilation ;
+- l'API tourne toujours sur Node 22.23.5 après sa suppression et son redémarrage par PM2 ;
+- une branche piégée contenant un `.env` est refusée (code 1), et le `.env` de production reste intact.
+
 Non vérifié à ce stade : la connexion dans le navigateur, le dessin des structures et le traitement d'une analyse par le worker, la synchronisation de l'APK avec la production, le redémarrage réel du VPS.

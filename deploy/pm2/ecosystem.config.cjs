@@ -8,6 +8,8 @@ const path = require('node:path');
 
 const APP_CWD = process.env.APP_CWD || process.cwd();
 const HOME = process.env.HOME || '';
+// Journaux hors du dépôt, avec les autres données : le dépôt ne contient que du code et le .env.
+const LOG_DIR = path.join(HOME, 'apps', 'ethnovigil-data', 'logs');
 
 // Même lecture que `ethnovigil_science.config` : lignes `CLE=valeur`, commentaires et lignes vides ignorés.
 function dotenv(file) {
@@ -67,8 +69,8 @@ module.exports = {
       kill_timeout: 60_000,
       min_uptime: '10s',
       max_memory_restart: process.env.PM2_POSTGRES_MAX_MEMORY || '1G',
-      out_file: path.join(HOME, 'apps', 'ethnovigil-data', 'logs', 'postgres-out.log'),
-      error_file: path.join(HOME, 'apps', 'ethnovigil-data', 'logs', 'postgres-error.log'),
+      out_file: path.join(LOG_DIR, 'postgres-out.log'),
+      error_file: path.join(LOG_DIR, 'postgres-error.log'),
     },
     {
       ...shared,
@@ -82,8 +84,8 @@ module.exports = {
       // `enableShutdownHooks()` ferme Fastify et TypeORM : on lui laisse le temps de finir les requêtes en cours.
       kill_timeout: 10_000,
       max_memory_restart: process.env.PM2_API_MAX_MEMORY || '512M',
-      out_file: path.join(APP_CWD, 'logs', 'api-out.log'),
-      error_file: path.join(APP_CWD, 'logs', 'api-error.log'),
+      out_file: path.join(LOG_DIR, 'api-out.log'),
+      error_file: path.join(LOG_DIR, 'api-error.log'),
       // Le reste de la configuration est lu par `dist/main.js` lui-même (`process.loadEnvFile()` sur `cwd`).
       env: { NODE_ENV: 'production' },
     },
@@ -98,8 +100,8 @@ module.exports = {
       // demander plusieurs secondes : un arrêt trop bref la ferait repasser par la reprise des jobs perdus.
       kill_timeout: 30_000,
       max_memory_restart: process.env.PM2_SCIENCE_MAX_MEMORY || '2G',
-      out_file: path.join(APP_CWD, 'logs', 'science-out.log'),
-      error_file: path.join(APP_CWD, 'logs', 'science-error.log'),
+      out_file: path.join(LOG_DIR, 'science-out.log'),
+      error_file: path.join(LOG_DIR, 'science-error.log'),
       env: scienceEnv,
     },
   ],

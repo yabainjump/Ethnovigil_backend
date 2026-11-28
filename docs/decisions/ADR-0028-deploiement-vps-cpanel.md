@@ -52,8 +52,16 @@ sur un autre projet est **PM2 plus un script de déploiement lancé à la main e
 5. **Le dépôt vit hors de la racine web.** `$HOME/apps/…` pour le code, `$HOME/public_html/<sous-domaine>` pour
    ce qui est publié. Les scripts refusent de s'exécuter si le dépôt, l'environnement Python ou le stockage privé
    se trouvent sous `public_html`, car le `.env`, le code source ou les photographies deviendraient publics.
+   **Les dépôts ne contiennent que du code.** Photos, fichiers déposés, base, journaux et sauvegardes vivent dans
+   `~/apps/ethnovigil-data` et `~/backups/ethnovigil`, hors de toute opération Git. Les scripts n'emploient pas
+   `git clean`, qui effacerait un fichier non suivi : `git reset --hard` suffit à mettre le code à jour. Les
+   processus sont supprimés puis redémarrés à chaque déploiement, comme pour Tinguilin, pour que toute la
+   configuration de l'écosystème s'applique.
 6. **Le `.env` de production ne quitte jamais le serveur.** Il est créé à la main depuis
-   `production.env.example`, protégé en `chmod 600`, préservé par chaque déploiement, et jamais versionné.
+   `production.env.example`, protégé en `chmod 600`, préservé par chaque déploiement, et jamais versionné. Il est
+   **sauvegardé avant chaque déploiement** dans `~/backups/ethnovigil/env` (les 20 dernières copies), et le
+   script refuse une branche qui contiendrait un `.env` : `git reset --hard` le substituerait à celui de
+   production.
    `CORS_ORIGINS` liste l'origine de l'application web et `https://localhost`, qui est celle de l'application
    Android (Capacitor, `androidScheme: 'https'`).
 7. **Migrations précédées d'une sauvegarde.** `deploy-ethnovigil-backend.sh` prend un `pg_dump` au format `custom` dans

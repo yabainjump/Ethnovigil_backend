@@ -73,8 +73,9 @@ if [ ! -d "$APP_DIR/.git" ]; then
 fi
 cd "$APP_DIR"
 git fetch --prune origin "$BRANCH"
+# Pas de `git clean` : il effacerait tout fichier non suivi posé dans le dépôt. `git reset --hard` suffit, et le
+# build Angular vide lui-même son dossier de sortie.
 git reset --hard "origin/$BRANCH"
-git clean -fd
 
 # --- Adresse de l'API inscrite dans le build ---
 cat > src/environments/environment.prod.ts <<ENVIRONMENT
@@ -142,6 +143,9 @@ AddType application/wasm .wasm
 HTACCESS
 
 # --- Publication ---
+# Le docroot devient l'exact reflet du build : tout autre fichier y est supprimé, sauf .well-known (certificats).
+# C'est sans risque, car l'application n'y écrit jamais rien : les fichiers déposés partent dans MEDIA_STORAGE_PATH,
+# hors racine web. Ne jamais ranger de fichier à la main dans ce dossier.
 mkdir -p "$WEB_DIR"
 if command -v rsync >/dev/null 2>&1; then
   rsync -a --delete --exclude '.well-known' "$BUILD_DIR"/ "$WEB_DIR"/

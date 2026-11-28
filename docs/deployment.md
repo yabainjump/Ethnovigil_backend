@@ -24,6 +24,31 @@ sinon.
 
 ---
 
+## Ce qu'un déploiement touche, et ce qu'il ne touche jamais
+
+Les dépôts ne contiennent que du code. Toutes les données vivent ailleurs, et aucun script ne les efface.
+
+| Emplacement | Contenu | Au déploiement |
+|---|---|---|
+| `~/apps/ethnovigil_backend` | Code de l'API et du calcul, `.env`, `node_modules`, `dist` | Code remis à jour par `git reset --hard`. Le `.env` est **sauvegardé avant**, puis conservé. Un fichier posé à la main est conservé |
+| `~/apps/ethnovigil_frontend` | Code de l'application | Code remis à jour, build régénéré |
+| `~/public_html/ethnovigil.yaba-in.com` | Le site publié | **Remplacé à l'identique du build** (sauf `.well-known`). Ne rien y ranger à la main |
+| `~/apps/ethnovigil-data/media` | Photos d'enquête, fichiers de résultats déposés, photos de profil, justificatifs | **Jamais touché** |
+| `~/apps/ethnovigil-data/postgres` | La base de données | **Jamais touché**. Une sauvegarde est prise avant chaque migration |
+| `~/apps/ethnovigil-data/logs`, `…/lotus` | Journaux, fichiers LOTUS | Jamais touchés |
+| `~/backups/ethnovigil` | Sauvegardes de la base, et du `.env` (les 20 dernières, dans `env/`) | Complétées à chaque déploiement |
+| `~/apps/ethnovigil-science-venv`, `~/apps/ethnovigil-postgres` | Python et PostgreSQL installés | Mis à jour seulement si les versions épinglées changent |
+
+Garde-fous :
+- Le script refuse de démarrer si `MEDIA_STORAGE_PATH` pointe dans le dépôt ou sous `public_html`.
+- Il refuse aussi une branche qui contiendrait un fichier `.env`, car celui-ci remplacerait celui de production.
+- Les scripts n'utilisent pas `git clean` : un fichier inconnu de Git n'est jamais effacé.
+
+Pour retrouver un `.env` : `ls -lt ~/backups/ethnovigil/env/`, puis le recopier dans
+`~/apps/ethnovigil_backend/.env` (et `chmod 600`).
+
+---
+
 ## Déploiement courant (après un `push`)
 
 ```bash
