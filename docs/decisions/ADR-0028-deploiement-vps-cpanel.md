@@ -108,6 +108,13 @@ sur un autre projet est **PM2 plus un script de déploiement lancé à la main e
     l'entretien : les correctifs de sécurité ne viennent plus du système, ils s'appliquent à la main
     (`micromamba update`, dans la famille 18), et un changement de version majeure demandera `pg_upgrade`.
 
+14. **Session de 12 heures en production** (`JWT_EXPIRES_IN_SECONDS=43200`), retenue le 28 novembre 2026 au lieu de
+    15 minutes. Le jeton n'est pas renouvelé : avec 15 minutes, il fallait se reconnecter sans cesse en ligne, et
+    un collecteur qui redémarrait l'application hors ligne restait bloqué jusqu'à retrouver du réseau. Douze heures
+    couvrent une journée de terrain. La contrepartie est l'exposition d'un jeton volé, stocké dans le stockage
+    sécurisé d'Android, pendant au plus 12 heures. Un refus 401 renvoie désormais à la connexion sur tous les écrans
+    en ligne ; la synchronisation garde sa propre gestion, sans interrompre la saisie.
+
 ## Alternatives écartées
 
 - **Un seul sous-domaine, l'API proxifiée sous `/api` de l'application.** C'est ce que le code attendait, et cela

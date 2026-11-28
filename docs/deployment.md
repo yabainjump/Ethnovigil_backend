@@ -146,6 +146,7 @@ CORS_ORIGINS=https://ethnovigil.yaba-in.com,https://localhost
 DATABASE_URL=            ← la ligne affichée à l'étape 3
 DATABASE_SSL=false
 JWT_SECRET=              ← résultat de : openssl rand -base64 48
+JWT_EXPIRES_IN_SECONDS=43200   ← session de 12 h, une journée de terrain
 MEDIA_STORAGE_PATH=/home/yabain/apps/ethnovigil-data/media
 ```
 

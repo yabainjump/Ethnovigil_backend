@@ -504,4 +504,11 @@ ADR-0028, `docs/deployment.md`. Deux temps : une recette complète en conteneur,
 - cinq tests unitaires couvrent le bloc : décisions proposées selon l'état, motif et date affichés, motif nettoyé, motif trop long refusé sans appel, erreurs en français ;
 - lint et build de production réussis.
 
+**Logo officiel** (28 novembre 2026). Il est extrait de la planche fournie (variante en haut à gauche, environ 190 px), remis rond (la planche était étirée en largeur d'environ 12 %), et décliné en 30 fichiers. L'écran de connexion et l'écran d'inscription ont été contrôlés dans Chrome, avec la CSP de production : le logo est chargé, aucune erreur. Les icônes Android ont été simulées sous trois formes (rond, carré arrondi, goutte) : le disque reste entier. `npm run android:build` a réussi ; l'APK contient la nouvelle icône, les écrans de démarrage et le logo. Cet APK est antérieur à l'intercepteur de session : il faut le recompiler avant la recette sur téléphone.
+
+**Photographies du catalogue et session expirée** (28 novembre 2026), deux défauts vus dans la console du site publié :
+- Les photographies de référence, servies par Wikimedia Commons, étaient bloquées par `img-src`. Seuls `upload.wikimedia.org` et `thumb.wikimedia.org` sont désormais autorisés. Vérifié dans Chrome : deux images Wikimedia chargées, une image d'un autre site bloquée.
+- Le jeton expirait au bout de 15 minutes. Seule la synchronisation réagissait au 401, et le profil, les accréditations et l'envoi de photo échouaient en silence. L'intercepteur `session-expiry` ferme désormais la session et renvoie à la connexion. Quatre tests unitaires le couvrent : 401 sur un écran en ligne ; connexion, inscription et synchronisation laissées à leur propre gestion ; autres erreurs, autres serveurs et session déjà fermée ignorés. La session passe à 12 heures (ADR-0028, point 14).
+- Suite complète, lancée depuis `d:\` : frontend 93 tests, serveur 41, bout en bout 25. Lint et build de production réussis.
+
 Non vérifié à ce stade : la connexion dans le navigateur, le dessin des structures et le traitement d'une analyse par le worker, la synchronisation de l'APK avec la production, le redémarrage réel du VPS.

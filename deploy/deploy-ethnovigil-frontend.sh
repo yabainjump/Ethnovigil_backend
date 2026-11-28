@@ -120,7 +120,9 @@ AddType application/wasm .wasm
   Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
   # 'wasm-unsafe-eval' : RDKit.js dessine les structures hors ligne. Les SVG produits sont servis en data:
   # dans une balise <img>, donc isolés du document. Aucune autre origine n'est jointe que celle de l'API.
-  Header always set Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' $API_ORIGIN; worker-src 'self' blob:; manifest-src 'self'"
+  # Les photographies de référence des fiches sont affichées depuis Wikimedia Commons, seule source d'images du
+  # catalogue : ses deux serveurs d'images sont autorisés, et eux seuls.
+  Header always set Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://upload.wikimedia.org https://thumb.wikimedia.org; font-src 'self' data:; connect-src 'self' $API_ORIGIN; worker-src 'self' blob:; manifest-src 'self'"
   # Les noms des fichiers construits portent une empreinte : ils ne changent jamais sous le même nom.
   <FilesMatch "\.(js|css|woff2?|wasm|png|svg|ico)\$">
     Header always set Cache-Control "public, max-age=31536000, immutable"
