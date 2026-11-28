@@ -128,6 +128,21 @@ L’ADR-0026 met en œuvre le module 1 de l’ADR-0022. Il comprend trois partie
 - **Module NestJS** `insilico` : lancement sous quotas, annulation, revue groupée et réglages. Le détail d’une espèce et les paquets catalogue exposent les relations acceptées (`phytochemistry-read.ts`).
 - **Frontend** : rubrique `app-phytochemistry-panel` et carte `app-molecule-card` sur la fiche plante. `MoleculeRendererService` charge RDKit.js (WebAssembly, copié dans `assets/rdkit`) à la première molécule. Le cache `ethnovigil-phytochemistry` (IndexedDB) garde les molécules des paquets téléchargés.
 
+## Mise en production — ADR-0028
+
+Le déploiement visé est un VPS administré par cPanel, avec Apache en frontal :
+
+- **deux sous-domaines** : l'un sert le build statique de l'application, l'autre ne contient qu'un `.htaccess`
+  de proxy vers l'API. Les chemins publics gardent le préfixe `/api` ;
+- **deux processus PM2** : `ethnovigil-api` (NestJS lié à `127.0.0.1`) et `ethnovigil-science` (worker Python,
+  aucun port). Ni l'API ni la base ne sont joignables depuis l'extérieur ;
+- **trois scripts lancés à la main, depuis `~`**, comme pour Tinguilin : `deploy-ethnovigil-backend.sh`,
+  `deploy-ethnovigil-science.sh` et `deploy-ethnovigil-frontend.sh`, versionnés dans `deploy/` du dépôt backend
+  et copiés dans le dossier personnel du compte. Aucun déploiement n'est déclenché par un `push`, et les
+  migrations sont précédées d'un `pg_dump`.
+
+La marche à suivre est dans `docs/deployment.md`.
+
 ## Toxicologie prédictive — J8
 
 L’ADR-0027 met en œuvre le module 2 de l’ADR-0022, par **import contrôlé** : aucun outil de prédiction n’offre aujourd’hui un accès automatisé couvrant les points demandés, et la plateforme n’exécute aucun modèle de toxicité.

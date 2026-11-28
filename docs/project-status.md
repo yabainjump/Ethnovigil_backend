@@ -144,7 +144,7 @@ Aucune reconnaissance IA, normalisation automatique de terme, inférence de caus
    - *P. angulata* : 100 ;
    - *A. cordifolia* : 9 ;
    - *T. glaucescens* : aucune, d’où la saisie manuelle (CID et DOI tirés de publications).
-6. Déploiement du programme de calcul sur le VPS : Python 3.13, `science/requirements.txt`, import LOTUS, worker en service permanent (`science/README.md`).
+6. **Premier déploiement sur le VPS cPanel** : la méthode et les scripts existent (ADR-0028, `docs/deployment.md`), mais **rien n’a encore été exécuté sur le serveur**. Le premier passage vaudra vérification, en particulier la présence de `mod_proxy` pour le proxy du sous-domaine d’API et l’installation de RDKit sur le Python du VPS. Il comprend l’import LOTUS, qui reste un geste manuel d’une dizaine de minutes.
 7. Constat à investiguer : la fiche plante met 5 à 10 s à s’afficher pendant une navigation chargée, alors que l’API répond en 0,1 s quand on la mesure seule (`testing.md`).
 8. Confronter le profil de lecture de ProTox 3.0 à un vrai fichier de résultats, et corriger `science/toxicity-profiles.json` si le format diffère.
 9. Recette de J8 sur téléphone, reportée à J8.1 : le dépôt d'un fichier depuis Android n'a pas encore été exercé.

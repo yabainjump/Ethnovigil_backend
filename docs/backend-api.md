@@ -83,7 +83,7 @@ Le téléphone et l’ordinateur doivent être sur le même réseau. `localhost`
 
 ## Production, sauvegarde et restauration
 
-Utiliser `ethnovigil_backend/production.env.example` comme liste de variables, injectées par le gestionnaire de secrets de la plateforme. Exécuter `npm run db:migrate` comme étape contrôlée avant le démarrage; ne jamais activer `synchronize`. Terminer HTTPS au proxy/ingress, limiter les tentatives de connexion à ce niveau et restreindre PostgreSQL au réseau privé.
+La mise en production effective est décrite pas à pas dans [`deployment.md`](deployment.md) (ADR-0028). Utiliser `ethnovigil_backend/production.env.example` comme liste de variables; sur le VPS cPanel actuel, elles vivent dans le `.env` du dépôt déployé, protégé en `chmod 600` et absent de Git. Exécuter `npm run db:migrate` comme étape contrôlée avant le démarrage; ne jamais activer `synchronize`. Terminer HTTPS au proxy/ingress, limiter les tentatives de connexion à ce niveau et restreindre PostgreSQL au réseau privé.
 
 Sauvegarde logique : `pg_dump --format=custom --file=ethnovigil.dump "$env:DATABASE_URL"`. Restaurer d’abord dans une base vide de validation avec `pg_restore --clean --if-exists --no-owner --dbname "$env:RESTORE_DATABASE_URL" ethnovigil.dump`, vérifier migrations, contraintes et comptages, puis planifier la restauration de production. Chiffrer le fichier, limiter sa rétention et tester régulièrement la procédure. Sauvegarder `MEDIA_STORAGE_PATH` séparément, en conservant les clés relatives et en vérifiant les SHA-256 PostgreSQL après restauration.
 # Référentiel scientifique J4.1

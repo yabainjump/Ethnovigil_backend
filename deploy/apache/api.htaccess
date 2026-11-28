@@ -1,0 +1,29 @@
+# Sous-domaine de l'API EthnoVigil (ADR-0028).
+#
+# À copier sous le nom `.htaccess` dans le docroot du sous-domaine API, par exemple
+# ~/public_html/api.ethnovigil.yaba-in.com/.htaccess . Ce docroot ne contient que ce fichier :
+# l'API elle-même tourne sous PM2 sur la boucle locale et n'est jamais exposée directement.
+#
+# Les chemins publics gardent le préfixe `/api` du serveur NestJS : https://api.<domaine>/api/v1/...
+# L'adresse à donner à l'application est donc https://api.<domaine>/api .
+
+Options -Indexes -MultiViews
+DirectoryIndex disabled
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # Laisser passer la validation des certificats Let's Encrypt.
+  RewriteRule ^\.well-known/ - [L]
+  # Tout le reste part vers l'API locale. Ajuste le port s'il diffère de PORT dans le .env.
+  RewriteRule ^(.*)$ http://127.0.0.1:3000/$1 [P,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "no-referrer"
+  # Une réponse d'API n'a aucune raison d'être affichée dans un cadre, ni conservée par un intermédiaire :
+  # elle peut contenir des photographies et des paroles de répondants.
+  Header always set X-Frame-Options "DENY"
+  Header always set Cache-Control "no-store"
+</IfModule>

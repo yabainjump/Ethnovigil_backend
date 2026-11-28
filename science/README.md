@@ -37,11 +37,18 @@ python -m ethnovigil_science.worker            # boucle, attente de 5 s sans job
 python -m ethnovigil_science.worker --once     # au plus un job
 ```
 
-Sur le VPS (ADR-0022), le worker tourne comme service permanent, par exemple une unité systemd :
-- `Restart=on-failure` ;
-- utilisateur dédié sans shell ;
-- `DATABASE_URL` dans un fichier d'environnement lisible par ce seul utilisateur ;
-- `CPUQuota` limité à 2 ou 3 cœurs.
+Sur le VPS, le worker tourne comme service permanent. Deux voies, selon les droits disponibles :
+
+- **PM2** (voie retenue sur le VPS cPanel actuel, ADR-0028) : `deploy/deploy-ethnovigil-science.sh` installe
+  l'environnement Python hors du dépôt et démarre le processus `ethnovigil-science` décrit par
+  `deploy/pm2/ecosystem.config.cjs`. Aucun privilège n'est nécessaire. Marche à suivre complète dans le guide
+  de déploiement du dépôt, `docs/deployment.md`.
+- **systemd**, préférable quand la racine est disponible : `Restart=on-failure`, utilisateur dédié sans shell,
+  `DATABASE_URL` dans un fichier d'environnement lisible par ce seul utilisateur, `CPUQuota` limité à 2 ou
+  3 cœurs.
+
+Dans les deux cas, l'arrêt doit laisser au worker le temps de finir : PM2 reçoit `kill_timeout: 30000`, et une
+unité systemd demande un `TimeoutStopSec` équivalent.
 
 Le worker s'arrête proprement sur SIGTERM : le job en cours revient en file. Il ne journalise que des identifiants et des types d'erreur, jamais de contenu.
 
