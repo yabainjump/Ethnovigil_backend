@@ -85,12 +85,27 @@ SCIENCE_PYTHON="$VENV_PY" APP_CWD="$APP_DIR" \
 "$PM2_BIN" save
 
 # --- Contrôle : le worker doit rester en vie (il boucle en attendant les jobs) ---
+# On interroge PM2 plutôt que le système : sur un compte cPanel isolé, la session SSH ne voit pas toujours les
+# processus lancés par le démon PM2, et `kill -0` échouerait alors qu'il tourne. Un worker qui plante en boucle
+# reste « online » moins d'une seconde à chaque essai : on exige donc 5 s de fonctionnement continu.
 sleep 8
-WORKER_PID="$("$PM2_BIN" pid "$PM2_APP_NAME" 2>/dev/null | tr -d '[:space:]')"
-if [ -n "$WORKER_PID" ] && [ "$WORKER_PID" != '0' ] && kill -0 "$WORKER_PID" 2>/dev/null; then
-  echo "✅ Programme de calcul en ligne (PID $WORKER_PID)"
+WORKER_STATE="$("$PM2_BIN" jlist 2>/dev/null | node -e '
+  let raw = "";
+  process.stdin.on("data", (chunk) => (raw += chunk)).on("end", () => {
+    let apps = [];
+    try { apps = JSON.parse(raw.slice(raw.indexOf("["))); } catch { process.stdout.write("illisible"); return; }
+    const app = apps.find((entry) => entry.name === process.argv[1]);
+    if (!app) { process.stdout.write("absent"); return; }
+    const env = app.pm2_env || {};
+    const uptime = env.status === "online" ? Math.round((Date.now() - env.pm_uptime) / 1000) : 0;
+    process.stdout.write(`${env.status} ${uptime} ${app.pid}`);
+  });' "$PM2_APP_NAME" || echo 'illisible')"
+read -r WORKER_STATUS WORKER_UPTIME WORKER_PID <<<"$WORKER_STATE"
+if [ "$WORKER_STATUS" = 'online' ] && [ "${WORKER_UPTIME:-0}" -ge 5 ]; then
+  echo "✅ Programme de calcul en ligne (PID $WORKER_PID, depuis ${WORKER_UPTIME} s)"
   exit 0
 fi
+echo "État PM2 du worker : ${WORKER_STATE:-inconnu}"
 echo "❌ Le worker ne tient pas. Dernières lignes du journal :"
 "$PM2_BIN" logs "$PM2_APP_NAME" --lines 40 --nostream || true
 exit 1
