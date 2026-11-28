@@ -18,6 +18,7 @@ import {
   ReviewCatalogItemDto,
   SpeciesDto,
   SpeciesImportDto,
+  SpeciesValidationDto,
 } from './species.dto.js';
 import { SpeciesService } from './species.service.js';
 @Controller('v1/species')
@@ -79,6 +80,14 @@ export class SpeciesController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.service.update(id, input, user);
+  }
+  // Validation, remise en brouillon ou retrait d'une fiche, auditée (ADR-0029).
+  @Patch(':id/validation') @Roles('reviewer', 'admin') validation(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: SpeciesValidationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.setValidation(id, input, user);
   }
   @Post(':id/assertions') @Roles('reviewer', 'admin') assertion(
     @Param('id', ParseUUIDPipe) id: string,

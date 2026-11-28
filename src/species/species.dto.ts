@@ -59,6 +59,11 @@ export class SpeciesDto {
   @IsOptional() @IsIn(['draft', 'validated', 'retired']) validationStatus?:
     'draft' | 'validated' | 'retired';
 }
+/** Décision sur une fiche d'espèce (ADR-0029) : réviseur ou administrateur, motif facultatif. */
+export class SpeciesValidationDto {
+  @IsIn(['draft', 'validated', 'retired']) status: 'draft' | 'validated' | 'retired';
+  @IsOptional() @IsString() @MaxLength(1000) note?: string;
+}
 export class SpeciesImportDto {
   @IsArray()
   @ArrayMaxSize(1000)

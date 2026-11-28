@@ -613,6 +613,69 @@ describe('EthnoVigil API (e2e)', () => {
       .expect(503);
   });
 
+  it('lets a reviewer validate, reset and retire a species, audited, and hides drafts from collectors (ADR-0029)', async () => {
+    const server = app.getHttpServer();
+    const created = await request(server)
+      .post('/api/v1/species')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        scientificName: 'Validatio fictiva',
+        genus: 'Validatio',
+        family: 'Testaceae',
+        taxonomicAuthor: '',
+        synonyms: [],
+        localNames: [],
+        description: 'Taxon fictif réservé aux tests de validation.',
+        morphologicalFeatures: {},
+        referencePhotos: [],
+        scientificReferences: [],
+      })
+      .expect(201);
+    const id = created.body.id as string;
+    const validation = `/api/v1/species/${id}/validation`;
+    // Un brouillon n'existe pas pour un collecteur, qui ne peut pas non plus le valider.
+    await request(server).get(`/api/v1/species/${id}`).set('Authorization', `Bearer ${token}`).expect(404);
+    await request(server).patch(validation).set('Authorization', `Bearer ${token}`).send({ status: 'validated' }).expect(403);
+    await request(server).patch(validation).send({ status: 'validated' }).expect(401);
+    // Entrées bornées.
+    await request(server).patch(validation).set('Authorization', `Bearer ${reviewerToken}`).send({ status: 'approved' }).expect(400);
+    await request(server).patch(validation).set('Authorization', `Bearer ${reviewerToken}`).send({ status: 'validated', note: 'x'.repeat(1001) }).expect(400);
+    await request(server).patch(`/api/v1/species/${randomUUID()}/validation`).set('Authorization', `Bearer ${reviewerToken}`).send({ status: 'validated' }).expect(404);
+
+    const validated = await request(server)
+      .patch(validation)
+      .set('Authorization', `Bearer ${reviewerToken}`)
+      .send({ status: 'validated', note: '  Contrôlé sur le référentiel GBIF.  ' })
+      .expect(200);
+    expect(validated.body).toMatchObject({ id, validationStatus: 'validated', validationNote: 'Contrôlé sur le référentiel GBIF.', validatedBy: reviewerId, version: 2 });
+    expect(validated.body.validatedAt).toBeTruthy();
+    // La même décision rejouée ne crée ni révision ni audit.
+    await request(server).patch(validation).set('Authorization', `Bearer ${reviewerToken}`).send({ status: 'validated', note: 'Contrôlé sur le référentiel GBIF.' }).expect(200)
+      .expect(({ body }) => expect(body.version).toBe(2));
+    // Le collecteur voit désormais la fiche, sans le motif échangé entre réviseurs.
+    await request(server).get(`/api/v1/species/${id}`).set('Authorization', `Bearer ${token}`).expect(200)
+      .expect(({ body }) => { expect(body.validation_status).toBe('validated'); expect(body).not.toHaveProperty('validation_note'); });
+    await request(server).get(`/api/v1/species/${id}`).set('Authorization', `Bearer ${reviewerToken}`).expect(200)
+      .expect(({ body }) => expect(body.validation_note).toBe('Contrôlé sur le référentiel GBIF.'));
+
+    // Remise en brouillon : plus personne ne garantit la fiche.
+    await request(server).patch(validation).set('Authorization', `Bearer ${adminToken}`).send({ status: 'draft' }).expect(200)
+      .expect(({ body }) => expect(body).toMatchObject({ validationStatus: 'draft', validatedBy: null, validatedAt: null, validationNote: '', version: 3 }));
+    await request(server).get(`/api/v1/species/${id}`).set('Authorization', `Bearer ${token}`).expect(404);
+    // Retrait motivé.
+    await request(server).patch(validation).set('Authorization', `Bearer ${reviewerToken}`).send({ status: 'retired', note: 'Doublon d’une autre fiche.' }).expect(200)
+      .expect(({ body }) => expect(body).toMatchObject({ validationStatus: 'retired', validatedBy: reviewerId, version: 4 }));
+    await request(server).get(`/api/v1/species/${id}`).set('Authorization', `Bearer ${token}`).expect(404);
+
+    const audit = await dataSource.query<Array<{ action: string; actor_id: string; revision: number }>>(
+      `SELECT action, actor_id, revision FROM audit_events WHERE entity_type = 'species' AND entity_id = $1 AND action LIKE 'validation_%' ORDER BY revision`, [id]);
+    expect(audit).toEqual([
+      { action: 'validation_validated', actor_id: reviewerId, revision: 2 },
+      { action: 'validation_draft', actor_id: expect.any(String), revision: 3 },
+      { action: 'validation_retired', actor_id: reviewerId, revision: 4 },
+    ]);
+  });
+
   it('keeps imported scientific metadata pending until a documented human review', async () => {
     const importId = randomUUID(),
       itemId = randomUUID();

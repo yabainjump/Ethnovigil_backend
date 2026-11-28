@@ -288,6 +288,16 @@ Le formulaire garde ses 7 étapes. Les champs de la fiche papier s’insèrent d
 - **Revue** (réviseurs, administrateur) : même disposition qu'en phytochimie — case « Tout sélectionner », motif facultatif, boutons « Accepter » et « Rejeter la sélection », molécules sélectionnables encadrées en Vert Émeraude.
 - **Hors ligne** : la rubrique affiche une phrase d'état. Les prédictions ne sont pas enregistrées sur l'appareil.
 
+## Validation des fiches d'espèce — ADR-0029
+
+- **Bloc « Validation de la fiche »** (fiche plante, réviseurs et administrateur, en ligne) : carte blanche à coins arrondis, comme les rubriques Phytochimie et Toxicologie, placée juste sous l'en-tête de la fiche. Icône bouclier vert.
+  - **État** : bandeau à liseré gauche — Vert Forêt pour « Validée », ambre sur Fond Ambre Léger pour « Brouillon », rouge sur fond rosé pour « Retirée ». La date de la dernière décision suit en gris (« depuis le 28 novembre 2026 »).
+  - **Conséquence** : une phrase grise rappelle ce que l'état implique pour les collecteurs, les paquets hors ligne et les analyses in silico.
+  - **Motif enregistré**, s'il existe, puis un champ « Motif de la décision (facultatif) », 1 000 caractères au plus, avec compteur.
+  - **Boutons** de 44 px de haut, seulement ceux qui changent l'état : « Valider la fiche » (plein, Vert Émeraude), « Remettre en brouillon » (contour), « Retirer » (contour rouge). Une fiche retirée propose « Valider de nouveau ».
+  - Confirmation en vert gras après la décision, erreur en rouge gras ; la fiche se recharge.
+- Les collecteurs ne voient ni le bloc ni le motif.
+
 ---
 
 ## 7. Règles Spécifiques : Mode Hors-Ligne & Cache Local

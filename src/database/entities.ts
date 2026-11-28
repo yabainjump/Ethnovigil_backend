@@ -85,6 +85,9 @@ export class BotanicalSpeciesEntity {
   @Column('integer', { default: 1 }) version: number;
   @Column('uuid', { name: 'created_by' }) createdBy: string;
   @Column('uuid', { name: 'validated_by', nullable: true }) validatedBy: string | null;
+  // Motif et date de la dernière décision de validation ou de retrait (ADR-0029).
+  @Column({ name: 'validation_note', length: 1000, default: '' }) validationNote: string;
+  @Column({ name: 'validated_at', type: 'timestamptz', nullable: true }) validatedAt: Date | null;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt: Date;
 }

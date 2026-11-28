@@ -494,4 +494,14 @@ ADR-0028, `docs/deployment.md`. Deux temps : une recette complète en conteneur,
 - Vérification dans Chrome sans extension, avec la politique exacte du serveur, sur `/`, `/tabs/dashboard` et `/login` : aucune violation, aucune erreur, feuille de style appliquée à l'écran, police Inter chargée.
 - Contre-épreuve avec l'ancien chargement : feuille réservée à l'impression, Times New Roman, une violation.
 
+**Échec de tous les tests en local, résolu le 28 novembre 2026.** Depuis le 26 novembre, tous les fichiers de test échouaient avant de démarrer, au frontend (« Vitest failed to find the runner ») comme au serveur (« Cannot read properties of undefined (reading 'config') »). Le code n'y était pour rien. Sous Windows, quand le dossier courant commence par une lettre de lecteur en minuscule (`d:\`, ce que fournissent l'éditeur et Git Bash), Vite charge Vitest deux fois.
+- Preuve : depuis `D:\`, 41/41 tests du serveur et 84/84 du frontend passent ; depuis `d:\`, 10 fichiers sur 12 échouent au serveur.
+- Correction : `tools/run-with-upper-drive.mjs`, dans chaque dépôt, remet la lettre en majuscule avant de lancer Vitest ou Angular. `npm test` et `npm run test:e2e` passent par lui.
+- Vérification : la commande racine `npm test`, lancée depuis `d:\`, passe entièrement : frontend 22 fichiers, serveur 41 tests, bout en bout 25 tests.
+
+**Validation des fiches d'espèce (ADR-0029)** :
+- un test de bout en bout couvre les droits (collecteur `403`, sans jeton `401`), les entrées refusées (statut inconnu, motif trop long, fiche inconnue), la validation, la décision rejouée sans nouvelle révision, la visibilité côté collecteur sans le motif, la remise en brouillon, le retrait et les trois événements d'audit ;
+- cinq tests unitaires couvrent le bloc : décisions proposées selon l'état, motif et date affichés, motif nettoyé, motif trop long refusé sans appel, erreurs en français ;
+- lint et build de production réussis.
+
 Non vérifié à ce stade : la connexion dans le navigateur, le dessin des structures et le traitement d'une analyse par le worker, la synchronisation de l'APK avec la production, le redémarrage réel du VPS.

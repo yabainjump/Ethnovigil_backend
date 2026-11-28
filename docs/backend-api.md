@@ -108,6 +108,7 @@ Sauvegarde logique : `pg_dump --format=custom --file=ethnovigil.dump "$env:DATAB
 - `GET /api/v1/scientific-enrichments/results?jobId=&status=&page=&pageSize=` : propositions paginées et comparaison, reviewer/admin.
 - `PATCH /api/v1/scientific-enrichments/results/:id/review` : décision motivée `accepted` ou `rejected`; une proposition obsolète renvoie 409, reviewer/admin.
 - `POST /api/v1/species/:id/assertions` et routes de revue images/assertions/sources : contenu normalisé, source acceptée obligatoire et audit.
+- `PATCH /api/v1/species/:id/validation` `{ status: 'draft' | 'validated' | 'retired', note? }` (ADR-0029) : réviseur ou administrateur (`403` sinon), motif de 1 000 caractères au plus (`400`), fiche inconnue `404`. Ne touche que le statut. Incrémente la version et ajoute un audit `validation_<statut>`, sauf si la même décision est rejouée. Renvoie `{ id, validationStatus, validationNote, validatedBy, validatedAt, version }`. Le motif (`validation_note`) est retiré de la fiche servie à un collecteur.
 
 Les erreurs externes sont bornées et ne renvoient ni secret ni contenu scientifique sensible. Les routes d’import ne sont jamais publiques.
 

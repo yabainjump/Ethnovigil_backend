@@ -99,6 +99,10 @@ Migration `Toxicity1764100000000`, additive et réservée au serveur (ADR-0027) 
 
 Rien n’est synchronisé vers le téléphone : contrairement aux molécules acceptées de J7, les prédictions se lisent en ligne, avec leur contexte. Les fichiers déposés restent dans le stockage privé (`MEDIA_STORAGE_PATH`), hors racine web, et sont conservés avec leur lot.
 
+## Validation des fiches d'espèce — ADR-0029
+
+Migration `SpeciesValidation1764200000000`, additive : `botanical_species` reçoit `validation_note` (1 000 caractères, vide par défaut) et `validated_at`. Avec `validated_by`, elles décrivent la dernière décision, validation ou retrait ; une remise en brouillon les efface. Les fiches existantes gardent leur statut. Rien ne change dans la synchronisation : une fiche validée entre dans les prochains paquets hors ligne, une fiche retirée en sort.
+
 ## Base de production — ADR-0028
 
 En production, PostgreSQL 18 est installé dans le compte cPanel (`~/apps/ethnovigil-postgres`), ses données dans

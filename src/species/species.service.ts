@@ -15,6 +15,7 @@ import type {
   CreateAssertionDto,
   ReviewCatalogItemDto,
   SpeciesDto,
+  SpeciesValidationDto,
 } from './species.dto.js';
 @Injectable()
 export class SpeciesService {
@@ -208,6 +209,7 @@ export class SpeciesService {
       (user.role === 'collector' && item['validation_status'] !== 'validated')
     )
       throw new NotFoundException();
+    if (user.role === 'collector') delete item['validation_note'];
     const [
       synonyms,
       names,
@@ -342,6 +344,43 @@ export class SpeciesService {
       revision: entity.version,
     });
     return entity;
+  }
+  /**
+   * Décision de validation d'une fiche (ADR-0029). Une fiche validée devient visible des collecteurs, entre dans les
+   * paquets hors ligne et ouvre les analyses in silico ; une fiche retirée en sort. Le motif et la date sont gardés
+   * sur la fiche, l'audit ne garde que l'auteur, l'action et la révision (ADR-0006).
+   */
+  async setValidation(id: string, input: SpeciesValidationDto, user: AuthenticatedUser) {
+    const note = (input.note ?? '').trim();
+    return this.db.transaction(async (manager) => {
+      const repo = manager.getRepository(BotanicalSpeciesEntity);
+      const entity = await repo.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+      if (!entity) throw new NotFoundException();
+      if (entity.validationStatus !== input.status || entity.validationNote !== note) {
+        entity.validationStatus = input.status;
+        entity.validationNote = note;
+        // Une remise en brouillon efface l'auteur de la décision : la fiche n'est plus garantie par personne.
+        entity.validatedBy = input.status === 'draft' ? null : user.id;
+        entity.validatedAt = input.status === 'draft' ? null : new Date();
+        entity.version += 1;
+        await repo.save(entity);
+        await manager.getRepository(AuditEventEntity).insert({
+          actorId: user.id,
+          entityType: 'species',
+          entityId: id,
+          action: `validation_${input.status}`,
+          revision: entity.version,
+        });
+      }
+      return {
+        id: entity.id,
+        validationStatus: entity.validationStatus,
+        validationNote: entity.validationNote,
+        validatedBy: entity.validatedBy,
+        validatedAt: entity.validatedAt,
+        version: entity.version,
+      };
+    });
   }
   async import(items: SpeciesDto[], user: AuthenticatedUser) {
     if (!items.length || items.length > 1000)
