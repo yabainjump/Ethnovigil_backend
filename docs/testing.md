@@ -518,3 +518,35 @@ ADR-0028, `docs/deployment.md`. Deux temps : une recette complète en conteneur,
 - Suite frontend : 96 tests réussis. Lint et build de production réussis.
 
 Non vérifié à ce stade : la connexion dans le navigateur, le dessin des structures et le traitement d'une analyse par le worker, la synchronisation de l'APK avec la production, le redémarrage réel du VPS.
+
+## Jalon J8.1, rapports scientifiques par plante — 28 novembre 2026
+
+ADR-0030. Données de test fictives, construites pour vérifier la forme du rapport.
+
+- **Tests unitaires du serveur** (5) :
+  - le terrain n'y figure qu'en effectifs, sans verbatim, ni alias, ni localité ;
+  - une valeur ou une confiance absente reste « non renseignée » ;
+  - un résultat clinique publié relève de la nature « expérimental » ;
+  - le CSV porte le BOM, le séparateur `;`, les cinq natures et la mention « Non réalisé » pour le docking, avec les formules neutralisées ;
+  - le PDF de 120 métabolites aux noms grecs fait plusieurs pages et embarque DejaVu Sans.
+- **Test de bout en bout** (PostgreSQL) :
+  - collecteur `403`, sans jeton `401`, fiche en brouillon `400`, fiche inconnue `404` ;
+  - production en version 1, brouillon ;
+  - PDF servi avec `ETag`, nom de fichier et empreinte conformes, CSV avec BOM et mention « Brouillon » ;
+  - décision invalide `400` ;
+  - validation par l'administrateur : même empreinte de données, nouvelle empreinte du PDF ;
+  - seconde décision `409`, nouvelle production en version 2, liste ordonnée ;
+  - audit : deux `report_generated`, un `report_validated`.
+- **Examen visuel d'un PDF d'exemple** (43 métabolites, 5 prédictions), converti en images avec PyMuPDF : 6 pages avec pied de page et pagination. Corrigés pendant l'examen :
+  - les pieds de page créaient chacun une page vide ;
+  - le texte des encadrés était écrit deux fois ;
+  - la date de validation s'affichait au format ISO ;
+  - le rang, le statut taxonomique et les analyses étaient en anglais ;
+  - la masse s'écrivait avec un point.
+
+  Le texte extrait confirme la présence des lettres grecques, l'absence du verbatim et la mention « Non réalisé à ce stade ».
+- **Rubrique de la fiche** : cinq tests unitaires (versions et statuts, production réservée aux fiches validées, production puis validation, erreurs en français, nom de fichier).
+- **Suite complète** : frontend 101 tests, serveur 46, bout en bout 26. Lint et build de production réussis. Audit des dépendances d'exécution du serveur : aucune vulnérabilité.
+
+Non vérifié à ce stade : la production d'un rapport en production, sur une plante validée avec ses métabolites et ses prédictions ; l'enregistrement du PDF sur Android.
+

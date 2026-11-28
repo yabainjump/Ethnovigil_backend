@@ -23,7 +23,8 @@ export class StatisticsService {
   }
 }
 
-function statObservation(entity: ObservationEntity): StatObservation {
+/** Conversion d'une observation en entrée du calcul descriptif ; réutilisée par les rapports (J8.1). */
+export function statObservation(entity: ObservationEntity): StatObservation {
   return {
     id: entity.id, surveyId: entity.surveyId, localName: entity.localName, presumedScientificName: entity.presumedScientificName,
     identificationStatus: entity.identificationStatus, validatedSpeciesId: entity.confirmedSpeciesId,

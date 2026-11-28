@@ -128,6 +128,17 @@ L’ADR-0026 met en œuvre le module 1 de l’ADR-0022. Il comprend trois partie
 - **Module NestJS** `insilico` : lancement sous quotas, annulation, revue groupée et réglages. Le détail d’une espèce et les paquets catalogue exposent les relations acceptées (`phytochemistry-read.ts`).
 - **Frontend** : rubrique `app-phytochemistry-panel` et carte `app-molecule-card` sur la fiche plante. `MoleculeRendererService` charge RDKit.js (WebAssembly, copié dans `assets/rdkit`) à la première molécule. Le cache `ethnovigil-phytochemistry` (IndexedDB) garde les molécules des paquets téléchargés.
 
+## Rapports scientifiques — J8.1
+
+L’ADR-0030 ajoute le module `reports` au serveur :
+- `report-model.ts` assemble l’instantané des douze rubriques, par une fonction pure ;
+- `report-pdf.ts` le rend avec `pdfkit` et la police DejaVu Sans ;
+- `report-csv.ts` le rend en CSV long ;
+- `reports.repository.ts` lit les données en réutilisant le calcul descriptif J6, les affirmations J6.2, les métabolites J7 et les prédictions J8 ;
+- `reports.service.ts` archive chaque version dans le stockage privé.
+
+Côté application, `app-species-reports` est la rubrique de la fiche plante, et `ReportsService` enregistre les fichiers par `DataExportService.saveBlob`.
+
 ## Mise en production — ADR-0028
 
 Le déploiement visé est un VPS administré par cPanel, avec Apache en frontal :
@@ -155,7 +166,7 @@ L’ADR-0027 met en œuvre le module 2 de l’ADR-0022, par **import contrôlé*
 
 Les éléments communs aux moteurs (erreurs, résultat, versions, lecture de l’espèce) vivent dans `ethnovigil_science.analysis`, et la table des moteurs dans `ethnovigil_science.engines`.
 
-## Évolution acceptée : module d’analyse in silico — J8.1 à J10 (J7 et J8 livrés)
+## Évolution acceptée : module d’analyse in silico — J9 et J10 (J7, J8 et J8.1 livrés)
 
 ```mermaid
 flowchart LR

@@ -99,6 +99,17 @@ Migration `Toxicity1764100000000`, additive et réservée au serveur (ADR-0027) 
 
 Rien n’est synchronisé vers le téléphone : contrairement aux molécules acceptées de J7, les prédictions se lisent en ligne, avec leur contexte. Les fichiers déposés restent dans le stockage privé (`MEDIA_STORAGE_PATH`), hors racine web, et sont conservés avec leur lot.
 
+## Rapports scientifiques — J8.1 (ADR-0030)
+
+Migration `SpeciesReports1764300000000`, additive : table `species_reports`, une ligne par version et par espèce (`UNIQUE (species_id, version)`). Chaque ligne porte :
+- le statut (brouillon, validé ou rejeté) et le format ;
+- l’auteur et la date ;
+- un résumé chiffré ;
+- les clés, empreintes SHA-256 et tailles de trois fichiers : instantané JSON, PDF et CSV ;
+- la décision du réviseur.
+
+Une contrainte lie le statut brouillon à l’absence de décision. Les fichiers vivent sous `MEDIA_STORAGE_PATH/reports/<espèce>/<rapport>/`, hors racine web, et sont sauvegardés avec le reste du stockage privé. L’instantané ne contient que des effectifs pour le terrain : ni parole de répondant, ni alias, ni lieu. Rien n’est synchronisé vers le téléphone.
+
 ## Validation des fiches d'espèce — ADR-0029
 
 Migration `SpeciesValidation1764200000000`, additive : `botanical_species` reçoit `validation_note` (1 000 caractères, vide par défaut) et `validated_at`. Avec `validated_by`, elles décrivent la dernière décision, validation ou retrait ; une remise en brouillon les efface. Les fiches existantes gardent leur statut. Rien ne change dans la synchronisation : une fiche validée entre dans les prochains paquets hors ligne, une fiche retirée en sort.

@@ -109,6 +109,11 @@ Sauvegarde logique : `pg_dump --format=custom --file=ethnovigil.dump "$env:DATAB
 - `PATCH /api/v1/scientific-enrichments/results/:id/review` : décision motivée `accepted` ou `rejected`; une proposition obsolète renvoie 409, reviewer/admin.
 - `POST /api/v1/species/:id/assertions` et routes de revue images/assertions/sources : contenu normalisé, source acceptée obligatoire et audit.
 - `PATCH /api/v1/species/:id/validation` `{ status: 'draft' | 'validated' | 'retired', note? }` (ADR-0029) : réviseur ou administrateur (`403` sinon), motif de 1 000 caractères au plus (`400`), fiche inconnue `404`. Ne touche que le statut. Incrémente la version et ajoute un audit `validation_<statut>`, sauf si la même décision est rejouée. Renvoie `{ id, validationStatus, validationNote, validatedBy, validatedAt, version }`. Le motif (`validation_note`) est retiré de la fiche servie à un collecteur.
+**Rapports scientifiques par plante (J8.1, ADR-0030)**, réservés aux réviseurs et à l’administrateur (`403` sinon) :
+  - `GET /api/v1/species/:id/reports` : versions archivées, de la plus récente à la plus ancienne, avec statut, auteur, décision, résumé et empreintes ;
+  - `POST /api/v1/species/:id/reports` : produit une nouvelle version, en brouillon. Fiche non validée `400`, fiche inconnue `404`. Fige l’instantané des données, rend le PDF et le CSV, et audite `report_generated` ;
+  - `PATCH /api/v1/reports/:id/review` `{ decision: 'validated' | 'rejected', note? }` : refait le PDF et le CSV depuis le même instantané, avec le tampon. Une version déjà examinée renvoie `409` ;
+  - `GET /api/v1/reports/:id/pdf` et `GET /api/v1/reports/:id/csv` : fichiers archivés, servis seulement si leur empreinte est intacte, avec `ETag` sha256 et `Cache-Control: private, no-store`.
 
 Les erreurs externes sont bornées et ne renvoient ni secret ni contenu scientifique sensible. Les routes d’import ne sont jamais publiques.
 

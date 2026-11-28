@@ -4,5 +4,5 @@ import { LiteratureController } from './literature.controller.js';
 import { LiteratureRepository } from './literature.repository.js';
 import { LiteratureService } from './literature.service.js';
 
-@Module({ imports: [AuthModule], controllers: [LiteratureController], providers: [LiteratureService, LiteratureRepository] })
+@Module({ imports: [AuthModule], controllers: [LiteratureController], providers: [LiteratureService, LiteratureRepository], exports: [LiteratureRepository] })
 export class LiteratureModule {}

@@ -46,6 +46,7 @@ La phase 1 du cahier des charges (« version fonctionnelle pour la thèse ») es
 |---|---|---|
 | J7 | Moteur phytochimique : recherche LOTUS/PubChem, structures, familles chimiques, provenance et niveau de preuve, sélection et validation par le chercheur, archivage. **Livré le 21 novembre 2026 (ADR-0026)** | Phase 1, points 1, 2, 4 et 5 |
 | J8 | Moteur toxicologique : prédictions sur les molécules validées, résultats tracés (modèle, version, date). **Livré le 25 novembre 2026 par import contrôlé (ADR-0027)**, faute d’accès automatisé disponible. Rapports reportés à J8.1 (PDF et CSV) | Phase 1, points 3 et 6 |
+| J8.1 | Rapports par plante, douze rubriques, en PDF et CSV, natures de données distinguées. **Livré le 28 novembre 2026 (ADR-0030)** : instantané figé, versions archivées, validation par un réviseur ; docking et synthèse IA indiqués « non réalisés » jusqu’à J9 et J10 | Phase 1, point 6 |
 | J9 | Docking : cibles RCSB PDB, préparation reproductible, exécution, visualisation 3D | Phase 1 si faisable, sinon phase 2 |
 | J10 | Couche IA documentaire et synthèse assistée, sous validation humaine ; fiche intégrée complète | Module 4 et module 5, phase 2 |
 

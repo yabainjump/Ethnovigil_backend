@@ -310,6 +310,25 @@ Le formulaire garde ses 7 étapes. Les champs de la fiche papier s’insèrent d
   - Confirmation en vert gras après la décision, erreur en rouge gras ; la fiche se recharge.
 - Les collecteurs ne voient ni le bloc ni le motif.
 
+## Rapports — J8.1 (ADR-0030)
+
+- **Rubrique « Rapport scientifique »** (fiche plante, réviseurs et administrateur, en ligne) : carte blanche à coins arrondis, placée après la toxicologie, icône document.
+  - Une phrase grise explique le contenu, puis le bouton « Produire un rapport » (44 px). Sur une fiche non validée, il est désactivé, avec la raison en gris dessous.
+  - **Versions**, de la plus récente à la plus ancienne : bloc à liseré gauche — ambre sur Fond Ambre Léger pour un brouillon, Vert Forêt sur Menthe pour un rapport validé, rouge sur fond rosé pour un rapport rejeté. Chaque bloc donne la version et une puce d'état, l'auteur et la date, la décision et son motif, un résumé (observations, manifestations, métabolites, prédictions, références), puis les boutons contour « PDF » et « CSV ».
+  - Un brouillon porte en plus un champ « Motif de la décision (facultatif) » et les boutons « Valider ce rapport » (plein) et « Rejeter » (contour rouge).
+- **Le PDF** (A4, DejaVu Sans) :
+  - **En-tête** : titre, nom scientifique en italique, famille, version et date, puis un bandeau d'état — ambre « BROUILLON — NON VALIDÉ PAR UN RÉVISEUR. Ne pas citer. », vert « VALIDÉ par … le … », rouge pour un rejet.
+  - **Légende** des natures, puis les douze rubriques numérotées. Chaque rubrique ouvre sur un trait de 4 px et un libellé à droite, dans la couleur de sa nature :
+    - terrain `#2B7A78` ;
+    - documentaire `#1F5C4A` ;
+    - expérimental `#3B5BA5` ;
+    - prédiction `#B7791F` ;
+    - méthode `#5F6B66`.
+  - **Tableaux** : en-tête sur le fond léger de la nature, lignes séparées d'un filet. Dans les tableaux mixtes, un trait à gauche de chaque ligne donne sa nature.
+  - **Encadrés** pour les avertissements, aux couleurs de leur nature.
+  - **Pied de page** sur chaque page : plante, version, état, début de l'empreinte des données, pagination.
+- **Le CSV** : une ligne par donnée, colonnes Rubrique, Nature, Élément, Attribut, Valeur, Effectif, Part, Source, Date ; s'ouvre dans Excel et se filtre par nature.
+
 ---
 
 ## 7. Règles Spécifiques : Mode Hors-Ligne & Cache Local

@@ -150,6 +150,6 @@ Aucune reconnaissance IA, normalisation automatique de terme, inférence de caus
 7. Constat à investiguer : la fiche plante met 5 à 10 s à s’afficher pendant une navigation chargée, alors que l’API répond en 0,1 s quand on la mesure seule (`testing.md`).
 8. Confronter le profil de lecture de ProTox 3.0 à un vrai fichier de résultats, et corriger `science/toxicity-profiles.json` si le format diffère.
 9. Recette de J8 sur téléphone, reportée à J8.1 : le dépôt d'un fichier depuis Android n'a pas encore été exercé.
-10. J8.1 à J10 (ADR-0022) : rapports par plante en PDF et CSV (J8.1), docking (J9), IA documentaire et fiche intégrée (J10).
+10. **J8.1 livré le 28 novembre 2026** (ADR-0030) : rapports par plante en PDF et CSV, versions archivées et validées par un réviseur. Reste à le voir fonctionner en production sur une plante validée, avec ses métabolites et ses prédictions. Ensuite : docking (J9), IA documentaire et fiche intégrée (J10).
 
 Publication : le code est publié en deux dépôts, `ethnovigil_frontend` et `ethnovigil_backend` (ADR-0018) ; la documentation vit dans le dépôt backend.

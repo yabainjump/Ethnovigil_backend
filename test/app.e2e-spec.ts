@@ -676,6 +676,67 @@ describe('EthnoVigil API (e2e)', () => {
     ]);
   });
 
+  it('produces, archives and validates a species report for reviewers only (J8.1, ADR-0030)', async () => {
+    const server = app.getHttpServer();
+    const binary = (res: NodeJS.ReadableStream, callback: (error: Error | null, body: Buffer) => void) => {
+      const chunks: Buffer[] = []; res.on('data', (chunk: Buffer) => chunks.push(chunk)); res.on('end', () => callback(null, Buffer.concat(chunks)));
+    };
+    const species = (scientificName: string, validationStatus: 'draft' | 'validated') => request(server).post('/api/v1/species')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ scientificName, genus: scientificName.split(' ')[0], family: 'Testaceae', taxonomicAuthor: 'Test', synonyms: [], localNames: [],
+        description: 'Taxon fictif réservé aux tests de rapport.', morphologicalFeatures: {}, referencePhotos: [], scientificReferences: [], validationStatus })
+      .expect(201);
+    const draftId = (await species('Rapportia provisoria', 'draft')).body.id as string;
+    const id = (await species('Rapportia validata', 'validated')).body.id as string;
+
+    // Réservé aux réviseurs et à l'administrateur ; une fiche en brouillon n'a pas de rapport.
+    await request(server).get(`/api/v1/species/${id}/reports`).set('Authorization', `Bearer ${token}`).expect(403);
+    await request(server).post(`/api/v1/species/${id}/reports`).set('Authorization', `Bearer ${token}`).expect(403);
+    await request(server).post(`/api/v1/species/${id}/reports`).expect(401);
+    await request(server).post(`/api/v1/species/${draftId}/reports`).set('Authorization', `Bearer ${reviewerToken}`).expect(400);
+    await request(server).post(`/api/v1/species/${randomUUID()}/reports`).set('Authorization', `Bearer ${reviewerToken}`).expect(404);
+
+    const first = await request(server).post(`/api/v1/species/${id}/reports`).set('Authorization', `Bearer ${reviewerToken}`).expect(201);
+    expect(first.body).toMatchObject({ version: 1, status: 'draft', generatedBy: 'Reviewer Test', reviewedAt: null, format: 'ethnovigil-rapport-1',
+      summary: { observations: 0, manifestations: 0, metabolites: 0, predictions: 0 } });
+    expect(first.body.dataSha256).toMatch(/^[0-9a-f]{64}$/);
+    const reportId = first.body.id as string;
+
+    const pdf = await request(server).get(`/api/v1/reports/${reportId}/pdf`).set('Authorization', `Bearer ${reviewerToken}`).buffer(true).parse(binary).expect(200);
+    expect(pdf.headers['content-type']).toContain('application/pdf');
+    expect(pdf.headers['content-disposition']).toContain('rapport-rapportia-validata-v1-brouillon.pdf');
+    expect(pdf.headers['etag']).toBe(`"sha256-${first.body.pdf.sha256}"`);
+    expect((pdf.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+    expect(createHash('sha256').update(pdf.body as Buffer).digest('hex')).toBe(first.body.pdf.sha256);
+    const csv = await request(server).get(`/api/v1/reports/${reportId}/csv`).set('Authorization', `Bearer ${reviewerToken}`).buffer(true).parse(binary).expect(200);
+    const csvText = (csv.body as Buffer).toString('utf8');
+    expect(csvText.startsWith('﻿"Rubrique";"Nature"')).toBe(true);
+    expect(csvText).toContain('Brouillon — non validé par un réviseur');
+    await request(server).get(`/api/v1/reports/${reportId}/pdf`).set('Authorization', `Bearer ${token}`).expect(403);
+
+    // Validation : mêmes données, nouveau rendu avec le tampon ; ensuite, la version ne change plus.
+    await request(server).patch(`/api/v1/reports/${reportId}/review`).set('Authorization', `Bearer ${reviewerToken}`).send({ decision: 'approved' }).expect(400);
+    const validated = await request(server).patch(`/api/v1/reports/${reportId}/review`).set('Authorization', `Bearer ${adminToken}`)
+      .send({ decision: 'validated', note: 'Relu et conforme.' }).expect(200);
+    expect(validated.body).toMatchObject({ status: 'validated', reviewNote: 'Relu et conforme.', dataSha256: first.body.dataSha256 });
+    expect(validated.body.reviewedAt).toBeTruthy();
+    expect(validated.body.pdf.sha256).not.toBe(first.body.pdf.sha256);
+    await request(server).patch(`/api/v1/reports/${reportId}/review`).set('Authorization', `Bearer ${reviewerToken}`).send({ decision: 'rejected' }).expect(409);
+    const validatedCsv = await request(server).get(`/api/v1/reports/${reportId}/csv`).set('Authorization', `Bearer ${reviewerToken}`).buffer(true).parse(binary).expect(200);
+    expect((validatedCsv.body as Buffer).toString('utf8')).toContain('Validé par');
+
+    const second = await request(server).post(`/api/v1/species/${id}/reports`).set('Authorization', `Bearer ${adminToken}`).expect(201);
+    expect(second.body.version).toBe(2);
+    await request(server).get(`/api/v1/species/${id}/reports`).set('Authorization', `Bearer ${reviewerToken}`).expect(200)
+      .expect(({ body }) => expect(body.map((item: { version: number; status: string }) => [item.version, item.status])).toEqual([[2, 'draft'], [1, 'validated']]));
+    await request(server).get(`/api/v1/reports/${randomUUID()}/pdf`).set('Authorization', `Bearer ${reviewerToken}`).expect(404);
+
+    const audit = await dataSource.query<Array<{ action: string; count: number }>>(
+      `SELECT action, count(*)::int AS count FROM audit_events WHERE entity_type = 'species_report' AND entity_id = ANY($1::uuid[]) GROUP BY action ORDER BY action`,
+      [[reportId, second.body.id]]);
+    expect(audit).toEqual([{ action: 'report_generated', count: 2 }, { action: 'report_validated', count: 1 }]);
+  }, 60_000);
+
   it('keeps imported scientific metadata pending until a documented human review', async () => {
     const importId = randomUUID(),
       itemId = randomUUID();
