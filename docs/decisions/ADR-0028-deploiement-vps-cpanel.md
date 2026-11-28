@@ -75,7 +75,7 @@ sur un autre projet est **PM2 plus un script de déploiement lancé à la main e
    permet toujours de pointer une autre API depuis un appareil, ce qui reste le moyen des recettes.
 9. **Politique de sécurité du contenu servie par Apache.** Le `.htaccess` de l'application interdit toute origine
    tierce, n'autorise que l'origine de l'API en `connect-src`, et ajoute `'wasm-unsafe-eval'` à `script-src`,
-   sans quoi RDKit.js ne pourrait plus dessiner les structures hors ligne. Les réponses de l'API sont en
+   sans quoi RDKit.js ne pourrait plus dessiner les structures hors ligne. Aucun script en ligne n'est admis : le build de production désactive donc l'insertion des styles critiques d'Angular (`inlineCritical: false`), qui charge sinon la feuille de style par un `onload` en ligne. Bloqué, celui-ci laissait la feuille réservée à l'impression. Les réponses de l'API sont en
    `no-store` : elles peuvent contenir des photographies et des paroles de répondants.
 10. **L'environnement Python vit hors du dépôt** (`$HOME/apps/ethnovigil-science-venv`), pour survivre aux
     `git reset --hard` et aux `git clean`. Les versions restent celles épinglées dans `science/requirements.txt`.

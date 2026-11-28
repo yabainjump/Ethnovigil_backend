@@ -489,4 +489,9 @@ ADR-0028, `docs/deployment.md`. Deux temps : une recette complète en conteneur,
 - l'API tourne toujours sur Node 22.23.5 après sa suppression et son redémarrage par PM2 ;
 - une branche piégée contenant un `.env` est refusée (code 1), et le `.env` de production reste intact.
 
+**Politique de sécurité dans le navigateur** (28 novembre 2026). Sur le site publié, la console signalait un gestionnaire d'événement en ligne bloqué. Angular insérait les styles critiques et chargeait la feuille complète par `media="print" onload="this.media='all'"`. Bloqué par `script-src`, ce `onload` laissait la feuille réservée à l'impression, et la page s'affichait en Times New Roman. Les autres messages de la console venaient d'extensions du navigateur (`content.js`, `adblock-…`).
+- Correction : `inlineCritical: false` dans la configuration de production.
+- Vérification dans Chrome sans extension, avec la politique exacte du serveur, sur `/`, `/tabs/dashboard` et `/login` : aucune violation, aucune erreur, feuille de style appliquée à l'écran, police Inter chargée.
+- Contre-épreuve avec l'ancien chargement : feuille réservée à l'impression, Times New Roman, une violation.
+
 Non vérifié à ce stade : la connexion dans le navigateur, le dessin des structures et le traitement d'une analyse par le worker, la synchronisation de l'APK avec la production, le redémarrage réel du VPS.
