@@ -19,6 +19,16 @@ EthnoVigil est une application scientifique destinée aux médecins, pharmacolog
 
 ---
 
+### 1.2 Logo
+
+Logo officiel retenu le 28 novembre 2026 : la variante « disque vert forêt » de la planche fournie (en haut à gauche).
+- **Emblème** : disque en dégradé du Vert Émeraude au Vert Forêt, cerclé d'un filet clair, portant un bouclier et une feuille vert tendre. Le bouclier dit la vigilance, la feuille la plante.
+- **Nom** : « EthnoVigil » s'écrit en texte, dans la typographie de l'application, et jamais comme une image : il reste net à toutes les tailles.
+- **Fichiers** : `src/assets/brand/ethnovigil-mark-128.png` (interface) et `-512.png` ; icône d'onglet `assets/icon/favicon.png` (64 px) ; icône d'écran d'accueil iOS `assets/icon/apple-touch-icon.png` (180 px, fond crème).
+- **Android** : icône adaptative à fond crème `#F8F3EF`, le disque occupant la zone toujours visible (66 dp sur 108), de sorte qu'aucune forme d'icône ne le rogne ; écran de démarrage crème, disque centré à 26 % du petit côté.
+- **Usages** : en-tête (34 px, 32 px sur petit écran), écrans de connexion et d'inscription (42 px). Taille minimale : 24 px. Ne pas déformer, recolorer ni poser sur un fond vert, où le disque se perd.
+- **Source** : la planche fournie ne fait que 1080 × 540 px, et chaque disque y mesure environ 190 px ; la planche avait en outre été étirée en largeur, et le disque a été remis rond à l'extraction. Les tailles jusqu'à 192 px sont nettes. Pour l'icône Android 432 px et les écrans de démarrage, une source vectorielle ou en haute définition donnerait un rendu plus net.
+
 ## 2. Palette Chromatique & Rôles Sémantiques
 
 La palette est inspirée de la canopée camerounaise, des herbiers nationaux et de la signalétique médicale de pharmacovigilance.
@@ -103,7 +113,7 @@ Dans un contexte médical de terrain, les ombres grasses sont proscrites au prof
 ### 5.1 En-tête Principal (Top App Bar)
 - **Hauteur** : 56 px à 64 px selon la densité d'icônes.
 - **Composants intégrés** :
-  - Logo officiel EthnoVigil à gauche (hauteur 28px).
+  - Logo officiel EthnoVigil à gauche (emblème rond de 34 px, 32 px sur petit écran ; voir 1.2).
   - Titre de la page avec tag de pays (*CM* dans un badge émeraude léger).
   - Statut de connectivité radio : puce verte avec icône Wi-Fi/Antenne (indique l'état synchronisé ou hors-ligne).
   - Avatar rond du chercheur (36 px x 36 px) avec liseré blanc.

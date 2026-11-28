@@ -110,7 +110,7 @@ Le plafond pilote historique de 50–200 espèces est abandonné par l’ADR-001
 - J5 a été validé sur le SM-S9180 le 19 novembre 2026 : migration SQLCipher v4 → v5 sans perte, saisie et synchronisation de deux manifestations, export CSV ouvert dans Excel, sauvegarde chiffrée et restauration additive (voir `testing.md`). Restent non vérifiés le sélecteur de fichiers natif pour `.evbackup` et la restauration sur un appareil vierge. `design.md` décrit les écrans J5, avec l’autorisation reçue le 19 novembre.
 - Les 5 alertes npm frontend restantes concernent l’outillage de développement (`undici` via Angular build et `uuid` via Capacitor CLI); les remédiations automatiques proposées sont incompatibles et n’ont pas été forcées.
 - Pas de service worker pour un démarrage web à froid hors ligne.
-- Logo officiel toujours absent; le monogramme temporaire reste utilisé.
+- Logo officiel en place depuis le 28 novembre 2026 (`design.md` § 1.2) : en-tête, connexion, inscription, onglet du navigateur, icône iOS, icône et écran de démarrage Android. Il a été extrait d'une planche de 1080 × 540 px : une source en haute définition rendrait l'icône Android et l'écran de démarrage plus nets.
 - La coupure/reprise a été exercée par création hors ligne, arrêt forcé, reconnexion et reprise d’opérations initialement rejetées; aucune donnée locale existante n’a été réinitialisée.
 - Les photos restent originales en local; J3.3 ajoute transfert privé, reprise persistante, intégrité, téléchargement autorisé et suppression coordonnée.
 
