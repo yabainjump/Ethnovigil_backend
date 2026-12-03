@@ -550,3 +550,22 @@ ADR-0030. Données de test fictives, construites pour vérifier la forme du rapp
 
 Non vérifié à ce stade : la production d'un rapport en production, sur une plante validée avec ses métabolites et ses prédictions ; l'enregistrement du PDF sur Android.
 
+
+## Page d'accueil web — 3 décembre 2026
+
+- **Tests automatisés** (`landing.page.spec.ts`, `landing.guard.spec.ts`) :
+  - un visiteur voit la connexion et l'inscription ; une session ouverte voit « Mon espace » et aucune inscription ;
+  - les onglets du parcours changent l'écran du téléphone, à la souris et au clavier (flèches, retour au début) ;
+  - le menu mobile s'ouvre puis se referme après le choix d'une section ;
+  - le titre du document suit l'entrée et la sortie de la page ;
+  - la démonstration propose « Douleur abdominale » et « Vertiges » sans modifier le terme saisi, ne propose rien pour un terme inconnu, efface la décision quand le terme change et borne la saisie à 120 caractères ;
+  - la racine `/` affiche la page d'accueil à un visiteur web ; le garde la refuse à une session ouverte et dans l'application Android.
+- Les deux blocs qui rendent la page entière ont un délai de 20 s : sous la charge de la suite complète, le premier rendu a pris près de 7 s.
+- **Suite complète** : frontend 113 tests (27 fichiers). Lint et build de production réussis, sans dépassement du budget de style par composant.
+- **Examen visuel** du build de production servi en local, dans Chrome sans interface, à 1440 × 900 et 390 × 844 (mobile). Corrigés pendant l'examen :
+  - le titre principal passait sur cinq lignes ;
+  - les onglets du parcours passaient à la ligne ;
+  - sur mobile, le contenu du parcours débordait à droite et la maquette de téléphone était tassée ;
+  - l'introduction des rôles et les intertitres héritaient de styles trop larges.
+
+Non vérifié : Firefox, Safari, un vrai téléphone, et la page servie en production derrière la CSP d'Apache.
