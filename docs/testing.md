@@ -551,6 +551,23 @@ ADR-0030. Données de test fictives, construites pour vérifier la forme du rapp
 Non vérifié à ce stade : la production d'un rapport en production, sur une plante validée avec ses métabolites et ses prédictions ; l'enregistrement du PDF sur Android.
 
 
+## Sauvegarde de la base et entretien de PostgreSQL — 10 décembre 2026
+
+`deploy/backup-ethnovigil-db.sh` et `deploy/update-ethnovigil-postgres.sh` sont nouveaux. Ils agissent sur la base
+de production : ils ont donc été exercés hors serveur, avec un faux PostgreSQL (`pg_isready`, `pg_dump` et
+`pg_restore` remplacés par des scripts) et une fausse date, pour parcourir plusieurs mois en quelques secondes.
+
+Avec `KEEP_DAILY=3` et `KEEP_MONTHLY=2`, sur huit passages du 28 décembre 2026 au 1er mars 2027 :
+
+- rotation respectée : 3 quotidiennes et 2 mensuelles conservées, les plus anciennes supprimées ;
+- une seule copie mensuelle par mois, prise au premier passage réussi du mois ;
+- `pg_dump` en échec : le script s'arrête, ne garde pas de fichier `.partial` et **ne supprime rien** ;
+- sauvegarde vide (aucune table à la relecture) : écartée, et **rien supprimé** non plus ;
+- `BACKUP_DIR` sous `public_html` : refusé avant toute écriture.
+
+Non vérifié : l'exécution réelle sur le serveur, la ligne cron, et `update-ethnovigil-postgres.sh` de bout en bout
+(il demande une vraie mise à jour `micromamba`). Les deux scripts passent `bash -n`.
+
 ## Page d'accueil web — 3 décembre 2026
 
 - **Tests automatisés** (`landing.page.spec.ts`, `landing.guard.spec.ts`) :

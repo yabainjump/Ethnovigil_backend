@@ -281,19 +281,60 @@ curl -sI https://ethnovigil.yaba-in.com/assets/social/ethnovigil-apercu-v1.jpg |
 
 ## Entretien de PostgreSQL
 
-- **Mises à jour de sécurité** : elles ne viennent pas toutes seules, contrairement à un paquet du système. Une fois
-  par mois, ou à chaque annonce de version mineure :
+Les deux tâches d'entretien ont leur script, versionné dans `deploy/` comme les autres. Copie-les dans `~` après
+un déploiement qui les modifie : `cp ~/apps/ethnovigil_backend/deploy/*.sh ~/`.
 
-  ```bash
-  ~/apps/ethnovigil-tools/bin/micromamba update --yes --prefix ~/apps/ethnovigil-postgres -c conda-forge "postgresql=18"
-  $HOME/.nvm/versions/node/v20.20.2/bin/pm2 restart ethnovigil-postgres
-  ```
+### Sauvegarde quotidienne
 
-  On reste sur la version 18 : une version majeure demande une migration des données (`pg_upgrade`), à préparer.
-- **Sauvegardes** : chaque déploiement backend en prend une avant de migrer. Une sauvegarde quotidienne par cron
-  et la rotation restent à mettre en place. Ces fichiers contiennent des données d'enquête réelles : ils ne sortent
-  pas du serveur sans chiffrement.
-- **Journal** : `pm2 logs ethnovigil-postgres --lines 50 --nostream`. Aucune requête n'est journalisée.
+```bash
+cd ~ && bash ./backup-ethnovigil-db.sh
+```
+
+Le script se connecte par la socket locale, donc sans mot de passe. Il écrit d'abord un fichier temporaire, le
+relit avec `pg_restore --list` et ne le garde que s'il contient des tables : une sauvegarde interrompue ou vide
+est écartée. Il garde les **14 dernières quotidiennes** dans `~/backups/ethnovigil/daily/`, et la première
+sauvegarde de chaque mois pendant **6 mois** dans `monthly/` (un lien physique, qui ne prend pas de place en
+plus). Rien n'est supprimé tant qu'une sauvegarde n'a pas réussi, ni si la place libre est insuffisante. Les
+sauvegardes prises avant les migrations par `deploy-ethnovigil-backend.sh` restent à la racine de
+`~/backups/ethnovigil/` et ne sont jamais touchées par la rotation.
+
+Pour la lancer chaque nuit, ajoute une ligne à la crontab du compte (`crontab -e`) :
+
+```cron
+17 3 * * * /bin/bash $HOME/backup-ethnovigil-db.sh >> $HOME/apps/ethnovigil-data/logs/backup.log 2>&1
+```
+
+Vérifie le lendemain : `tail -n 20 ~/apps/ethnovigil-data/logs/backup.log` et `ls -lh ~/backups/ethnovigil/daily/`.
+
+Ces fichiers contiennent des données d'enquête réelles. Ils restent dans le compte, en `chmod 600`, et ne sortent
+pas du serveur sans chiffrement. Une copie hors du serveur reste à organiser : une seule machine, c'est un seul
+incident matériel.
+
+Pour restaurer une sauvegarde :
+
+```bash
+~/apps/ethnovigil-postgres/bin/pg_restore --clean --if-exists --dbname "postgresql://…" ~/backups/ethnovigil/daily/ethnovigil-<date>.dump
+```
+
+### Mises à jour de sécurité
+
+Elles ne viennent pas toutes seules, contrairement à un paquet du système. Une fois par mois, ou à chaque annonce
+de version mineure :
+
+```bash
+cd ~
+APP_DIR="$HOME/apps/ethnovigil_backend" PM2_BIN="$HOME/.nvm/versions/node/v20.20.2/bin/pm2" bash ./update-ethnovigil-postgres.sh
+```
+
+Le script prend d'abord une sauvegarde vérifiée, reste dans la série 18, ne redémarre que si la version a changé,
+puis contrôle que la base répond et que `/api/health` répond aussi. En cas d'échec, il affiche la commande qui
+réinstalle la version précédente. `CHECK_ONLY=1` montre ce qu'il installerait, sans rien changer.
+
+On reste sur la version 18 : une version majeure demande une migration des données (`pg_upgrade`), à préparer.
+
+### Journal
+
+`pm2 logs ethnovigil-postgres --lines 50 --nostream`. Aucune requête n'est journalisée.
 
 ## Dépannage
 
@@ -324,7 +365,8 @@ cd ~
 BRANCH=retour SKIP_MIGRATIONS=1 APP_DIR="$HOME/apps/ethnovigil_backend" NPM_BIN=… PM2_BIN=… bash ./deploy-ethnovigil-backend.sh
 ```
 
-Pour la base, restaure la sauvegarde prise juste avant la migration fautive :
+Pour la base, restaure la sauvegarde prise juste avant la migration fautive (celles des déploiements sont à la
+racine de `~/backups/ethnovigil/`, les quotidiennes dans `daily/`) :
 
 ```bash
 ~/apps/ethnovigil-postgres/bin/pg_restore --clean --if-exists --dbname "postgresql://…" ~/backups/ethnovigil/ethnovigil-<date>.dump

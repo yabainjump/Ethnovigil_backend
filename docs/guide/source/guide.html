@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>EthnoVigil — Guide d'utilisation</title>
+<style>
+  @page { size: A4; margin: 15mm 15mm 17mm; }
+  :root { --ink: #16322A; --muted: #5F6B66; --forest: #1F5C4A; --emerald: #198368; --mint: #E8F7F1; --line: #D6E2DC; --amber: #B7791F; --amber-bg: #FDF3E1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 10.2pt/1.5 "Segoe UI", Arial, sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  h1, h2, h3 { color: var(--forest); line-height: 1.25; }
+  h1 { font-size: 19pt; margin: 0 0 4mm; break-after: avoid; }
+  h1::before { content: ""; display: inline-block; width: 2.2mm; height: 0.95em; margin-right: 3.5mm; vertical-align: -0.12em; background: var(--emerald); }
+  .cover h1::before { content: none; }
+  h2 { font-size: 13pt; margin: 7mm 0 2.5mm; break-after: avoid; }
+  h3 { font-size: 11pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ol, ul { margin: 0 0 3mm; padding-left: 5.5mm; }
+  li { margin-bottom: 1.2mm; }
+  .chapter { break-before: page; }
+  .lead { font-size: 11pt; color: var(--muted); margin-bottom: 5mm; }
+  .step { display: grid; grid-template-columns: 1fr 56mm; gap: 7mm; align-items: start; break-inside: avoid; margin: 0 0 7mm; }
+  .step.wide { grid-template-columns: 1fr 118mm; }
+  .phone { margin: 0; text-align: center; }
+  .phone img { width: 56mm; border: 1.4mm solid #1D2B26; border-radius: 6mm; display: block; margin: 0 auto; }
+  .pair { display: flex; gap: 5mm; justify-content: center; }
+  .pair img { width: 52mm; }
+  figcaption { font-size: 8.3pt; color: var(--muted); margin-top: 1.5mm; line-height: 1.35; }
+  .page img { width: 118mm; border: 0.3mm solid var(--line); box-shadow: 0 1mm 3mm rgba(0,0,0,.15); }
+  .note, .tip, .warn { border-radius: 3mm; padding: 3mm 4mm; margin: 0 0 4mm; break-inside: avoid; }
+  .note { background: var(--mint); border-left: 1.4mm solid var(--emerald); }
+  .tip { background: #F1F3F2; border-left: 1.4mm solid var(--muted); }
+  .warn { background: var(--amber-bg); border-left: 1.4mm solid var(--amber); }
+  .note strong, .tip strong, .warn strong { color: var(--forest); }
+  .warn strong { color: #714D18; }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 4mm; font-size: 9.4pt; break-inside: avoid; }
+  th, td { text-align: left; vertical-align: top; padding: 1.8mm 2.2mm; border-bottom: 0.25mm solid var(--line); }
+  th { background: var(--mint); color: var(--forest); }
+  .yes { color: var(--emerald); font-weight: 700; } .no { color: #9AA5A0; }
+  .badge { display: inline-block; padding: 0.3mm 2mm; border-radius: 3mm; font-size: 8.3pt; font-weight: 700; background: var(--mint); color: var(--forest); }
+  .ui { font-weight: 650; color: var(--forest); }
+  /* Couverture */
+  .cover { height: 263mm; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+  .cover img { width: 46mm; margin-bottom: 9mm; }
+  .cover h1 { border: 0; padding: 0; font-size: 30pt; margin: 0 0 2mm; color: var(--forest); }
+  .cover .sub { font-size: 13pt; color: var(--muted); margin-bottom: 14mm; }
+  .cover .box { max-width: 135mm; text-align: left; font-size: 9.5pt; }
+  .toc { columns: 2; column-gap: 10mm; font-size: 10pt; }
+  .toc li { break-inside: avoid; }
+  .legend span { display: inline-block; width: 3.2mm; height: 3.2mm; margin-right: 1.5mm; vertical-align: -0.4mm; border-radius: 0.6mm; }
+</style>
+</head>
+<body>
+
+<!-- ======================================================== Couverture -->
+<section class="cover">
+  <img src="img/logo.png" alt="">
+  <h1>EthnoVigil</h1>
+  <div class="sub">Guide d'utilisation de l'application<br>Collecte ethnobotanique, phytovigilance et analyse scientifique</div>
+  <div class="box note">
+    <p><strong>Pour qui ?</strong> Les enquêteurs de terrain, les réviseurs scientifiques et l'administrateur de la plateforme. Chaque chapitre indique le rôle concerné.</p>
+    <p><strong>Les captures d'écran</strong> ont été réalisées le 28 novembre 2026 sur un environnement de démonstration. Toutes les données affichées (enquête, informateur, manifestations, comptes) sont <strong>fictives</strong>. Les molécules et leurs identifiants sont des données publiques.</p>
+    <p style="margin:0"><strong>Où trouver l'application ?</strong> Sur un téléphone Android (application EthnoVigil) ou dans un navigateur, à l'adresse <span class="ui">https://ethnovigil.yaba-in.com</span>. Les écrans sont les mêmes sur les deux.</p>
+  </div>
+</section>
+
+<!-- ======================================================== Sommaire -->
+<section class="chapter">
+  <h1>Sommaire</h1>
+  <ol class="toc">
+    <li>Présentation de l'application</li>
+    <li>Se connecter et créer un compte</li>
+    <li>L'écran d'accueil</li>
+    <li>Créer une enquête de terrain</li>
+    <li>Documenter une plante (observation)</li>
+    <li>Synchroniser, exporter et sauvegarder</li>
+    <li>Votre profil</li>
+    <li>Le référentiel des plantes</li>
+    <li>L'identification botanique</li>
+    <li>L'espace Analyse des réviseurs</li>
+    <li>La fiche plante : validation et phytochimie</li>
+    <li>La toxicologie prédictive</li>
+    <li>Le rapport scientifique</li>
+    <li>L'administration</li>
+    <li>Bonnes pratiques et confidentialité</li>
+    <li>En cas de problème</li>
+  </ol>
+
+  <h2>Les trois rôles</h2>
+  <table>
+    <tr><th>Ce que l'on peut faire</th><th>Enquêteur</th><th>Réviseur</th><th>Administrateur</th></tr>
+    <tr><td>Créer des enquêtes et documenter des plantes, même hors ligne</td><td class="yes">oui</td><td class="yes">oui</td><td class="yes">oui</td></tr>
+    <tr><td>Synchroniser, exporter et sauvegarder ses fiches</td><td class="yes">oui</td><td class="yes">oui</td><td class="yes">oui</td></tr>
+    <tr><td>Consulter les plantes validées du catalogue</td><td class="yes">oui</td><td class="yes">oui</td><td class="yes">oui</td></tr>
+    <tr><td>Proposer une identification botanique</td><td class="yes">oui</td><td class="no">—</td><td class="yes">oui</td></tr>
+    <tr><td>Examiner les identifications, harmoniser les termes, voir les statistiques de toute l'étude</td><td class="no">—</td><td class="yes">oui</td><td class="yes">oui</td></tr>
+    <tr><td>Valider une fiche plante, des molécules, des prédictions ; produire et valider un rapport</td><td class="no">—</td><td class="yes">oui</td><td class="yes">oui</td></tr>
+    <tr><td>Importer des plantes dans le catalogue, gérer les localités et le dictionnaire des termes</td><td class="no">—</td><td class="no">—</td><td class="yes">oui</td></tr>
+  </table>
+</section>
+
+<!-- ======================================================== 1 -->
+<section class="chapter">
+  <h1>1. Présentation de l'application</h1>
+  <p class="lead">EthnoVigil aide à recueillir, sur le terrain, ce que les personnes rapportent de l'usage des plantes médicinales et des manifestations indésirables qui ont suivi. Elle relie ensuite ces informations à la littérature scientifique et à des analyses informatiques, toujours sous le contrôle d'un réviseur.</p>
+  <h2>Hors ligne d'abord</h2>
+  <p>Tout ce qui concerne la collecte (enquêtes, observations, photos) fonctionne <strong>sans connexion</strong>. Les fiches sont enregistrées dans le téléphone, chiffrées, puis envoyées au serveur à la prochaine synchronisation. Les fonctions scientifiques (catalogue complet, statistiques de l'étude, analyses, rapports) demandent une connexion.</p>
+  <h2>La barre du bas</h2>
+  <table>
+    <tr><th>Onglet</th><th>Contenu</th></tr>
+    <tr><td><span class="ui">Accueil</span></td><td>Tableau de bord : vos fiches, la collecte en cours, les indicateurs.</td></tr>
+    <tr><td><span class="ui">Enquêtes</span></td><td>Vos enquêtes de terrain et leurs observations.</td></tr>
+    <tr><td><span class="ui">Plantes</span></td><td>Le référentiel botanique et les fiches scientifiques des plantes.</td></tr>
+    <tr><td><span class="ui">Analyse</span></td><td>Identification botanique, statistiques, harmonisation des termes, comparaison avec la littérature.</td></tr>
+    <tr><td><span class="ui">Profil</span></td><td>Votre profil. Son menu <span class="ui">⋮</span> donne accès à la synchronisation, à l'export et à la déconnexion.</td></tr>
+  </table>
+  <div class="warn"><strong>Principe à garder en tête.</strong> Une information recueillie sur le terrain est une <em>déclaration</em>. Ni l'application, ni ses statistiques, ni ses analyses n'établissent à elles seules un lien de causalité entre une plante et une manifestation, ni l'efficacité ou la toxicité d'une plante.</div>
+</section>
+
+<!-- ======================================================== 2 -->
+<section class="chapter">
+  <h1>2. Se connecter et créer un compte</h1>
+  <div class="step">
+    <div>
+      <h2 style="margin-top:0">Se connecter</h2>
+      <ol>
+        <li>Ouvrez l'application, ou le site dans un navigateur.</li>
+        <li>Saisissez votre <span class="ui">numéro de téléphone</span> (indicatif +237 déjà rempli). Les comptes plus anciens peuvent utiliser leur adresse e-mail.</li>
+        <li>Saisissez votre <span class="ui">mot de passe</span>. L'icône en forme d'œil l'affiche pour vérifier la saisie.</li>
+        <li>Touchez <span class="ui">Connexion</span>.</li>
+      </ol>
+      <p>La session reste ouverte pendant une journée de travail. Quand elle expire, l'application vous ramène sur cet écran avec le message « Session expirée » : reconnectez-vous, vos fiches enregistrées sur le téléphone sont conservées.</p>
+      <div class="tip"><strong>Sur le terrain.</strong> Connectez-vous avant de partir, quand vous avez du réseau : la saisie hors ligne n'est possible qu'une fois connecté.</div>
+    </div>
+    <figure class="phone"><img src="img/01-connexion.jpg" alt=""><figcaption>Écran de connexion</figcaption></figure>
+  </div>
+  <div class="step">
+    <div>
+      <h2 style="margin-top:0">Créer un compte</h2>
+      <ol>
+        <li>Sur l'écran de connexion, touchez <span class="ui">S'inscrire</span>.</li>
+        <li>Renseignez votre prénom, votre nom et votre numéro de téléphone.</li>
+        <li>Choisissez un mot de passe d'au moins <strong>12 caractères</strong>, avec une majuscule, une minuscule, un chiffre et un symbole. La jauge « Robustesse » vous guide.</li>
+        <li>Confirmez le mot de passe, acceptez les protocoles éthiques de recherche, puis validez.</li>
+      </ol>
+      <p>Un compte créé ainsi est un compte d'<strong>enquêteur</strong>. L'administrateur peut ensuite lui attribuer un autre rôle.</p>
+    </div>
+    <figure class="phone"><img src="img/02-inscription.jpg" alt=""><figcaption>Création d'un compte</figcaption></figure>
+  </div>
+</section>
+
+<!-- ======================================================== 3 -->
+<section class="chapter">
+  <h1>3. L'écran d'accueil</h1>
+  <div class="step">
+    <div>
+      <p>L'accueil résume votre activité :</p>
+      <ul>
+        <li>le bandeau <span class="ui">Terrain connecté</span> indique combien de fiches et d'observations sont conservées sur l'appareil ;</li>
+        <li>le bouton <span class="ui">Démarrer une collecte</span> ouvre directement une nouvelle enquête ;</li>
+        <li>la carte <span class="ui">Module d'analyse scientifique</span> mène aux outils d'analyse ;</li>
+        <li>plus bas, les <span class="ui">Indicateurs de surveillance</span> donnent un aperçu de ce qui a été rapporté.</li>
+      </ul>
+      <p>En haut à droite, la pastille indique si l'appareil est <span class="ui">en ligne</span> ou <span class="ui">hors ligne</span>. Votre avatar ouvre votre profil.</p>
+    </div>
+    <figure class="phone"><img src="img/12-accueil-avec-donnees.jpg" alt=""><figcaption>Accueil d'une enquêtrice, avec une enquête et trois observations enregistrées</figcaption></figure>
+  </div>
+</section>
+
+<!-- ======================================================== 4 -->
+<section class="chapter">
+  <h1>4. Créer une enquête de terrain</h1>
+  <p class="lead">Une enquête regroupe les observations d'une même mission : un lieu, une période, un enquêteur.</p>
+  <div class="step">
+    <div>
+      <h2 style="margin-top:0">La liste des enquêtes</h2>
+      <p>L'onglet <span class="ui">Enquêtes</span> liste vos enquêtes. La barre de recherche trouve une enquête par son code, son titre, l'enquêteur ou le lieu. Les filtres séparent les <span class="ui">brouillons</span>, les enquêtes <span class="ui">terminées</span> et les <span class="ui">archivées</span>.</p>
+      <p>Touchez <span class="ui">Nouvelle enquête</span> pour en commencer une.</p>
+    </div>
+    <figure class="phone"><img src="img/04-enquetes-liste-vide.jpg" alt=""><figcaption>Liste des enquêtes, encore vide</figcaption></figure>
+  </div>
+  <div class="step">
+    <div>
+      <h2 style="margin-top:0">Remplir l'enquête</h2>
+      <ol>
+        <li>Donnez un <span class="ui">intitulé</span> clair à l'enquête.</li>
+        <li>Indiquez l'<span class="ui">enquêteur</span>.</li>
+        <li>Précisez le territoire : région, département, arrondissement et <span class="ui">localité</span>. Des localités sont proposées : touchez-en une pour la reprendre, ou saisissez-en une autre.</li>
+        <li>Décrivez l'<span class="ui">objectif</span> de la mission et ajoutez vos notes.</li>
+        <li>Enregistrez : l'enquête est conservée sur l'appareil, même sans réseau.</li>
+      </ol>
+      <p class="tip"><strong>Les champs marqués d'un astérisque (*)</strong> sont obligatoires.</p>
+    </div>
+    <figure class="phone"><img src="img/05-enquete-formulaire.jpg" alt=""><figcaption>Formulaire d'une nouvelle enquête</figcaption></figure>
+  </div>
+  <div class="step">
+    <div>
+      <h2 style="margin-top:0">La fiche de l'enquête</h2>
+      <p>Chaque enquête reçoit un code (ici <span class="ui">ENQ-2026-…</span>). Sa fiche permet de :</p>
+      <ul>
+        <li><span class="ui">Modifier</span> ses informations ;</li>
+        <li><span class="ui">Marquer terminée</span> quand la mission est close ;</li>
+        <li><span class="ui">Archiver</span> une enquête qui ne sert plus ;</li>
+        <li><span class="ui">Ajouter</span> une plante documentée, dans la partie « Plantes documentées » (voir le chapitre suivant).</li>
+      </ul>
+    </div>
+    <figure class="phone"><img src="img/11-enquete-fiche.jpg" alt=""><figcaption>Fiche d'une enquête et ses trois observations</figcaption></figure>
+  </div>
+</section>
+
+<!-- ======================================================== 5 -->
+<section class="chapter">
+  <h1>5. Documenter une plante (observation)</h1>
+  <p class="lead">Depuis la fiche d'une enquête, touchez <span class="ui">Ajouter</span>. L'observation se remplit en sept étapes : Identification, Description, Usages, Manifestations, Photos, Localisation, Sources. Les boutons <span class="ui">Précédent</span> et <span class="ui">Suivant</span> permettent de circuler ; <span class="ui">Enregistrer</span>, à la dernière étape, conserve la fiche.</p>
+  <div class="step">
+    <div>
+      <h2 style="margin-top:0">Étape 1 — Identification</h2>
+      <ul>
+        <li>Le <span class="ui">N° de la fiche papier</span>, si vous remplissez aussi un formulaire papier.</li>
+        <li>Le <span class="ui">nom local</span> de la plante (obligatoire) et sa langue. Les langues déjà utilisées sont proposées.</li>
+        <li>Le <span class="ui">nom scientifique présumé</span> et la famille, si vous les connaissez.</li>
+      </ul>
+      <div class="note"><strong>Un nom scientifique saisi reste « présumé »</strong> tant qu'un réviseur ne l'a pas confirmé (chapitre 9).</div>
+      <h3>Étape 2 — Description</h3>
+      <p>Le port de la plante, ses feuilles, fleurs, fruits, écorce et racines, et le lieu de récolte.</p>
+    </div>
+    <figure class="phone"><img src="img/06-observation-identification.jpg" alt=""><figcaption>Étape 1 sur 7 : identification de la plante</figcaption></figure>
+  </div>
+  <div class="step">
+    <div>
+      <h2 style="margin-top:0">Étape 3 — Usages</h2>
+      <p>Touchez <span class="ui">Ajouter</span> pour chaque usage déclaré, puis renseignez :</p>
+      <ul>
+        <li>la <span class="ui">catégorie</span> et l'<span class="ui">indication rapportée</span> (la maladie ou le symptôme traité, avec les mots du répondant) ;</li>
+        <li>les <span class="ui">parties utilisées</span>, les <span class="ui">préparations</span> et les <span class="ui">voies d'administration</span>, en touchant les puces ;</li>
+        <li>les quantités, la durée, et si la plante est utilisée seule ou en mélange.</li>
+      </ul>
+      <p class="tip"><strong>Ces informations ne sont pas des traitements validés</strong> : elles décrivent ce qui est déclaré.</p>
+    </div>
+    <figure class="phone"><img src="img/07-observation-usages.jpg" alt=""><figcaption>Étape 3 : un usage déclaré (exemple fictif)</figcaption></figure>
+  </div>
+  <div class="step">
+    <div>
+      <h2 style="margin-top:0">Étape 4 — Manifestations</h2>
+      <p>Si le répondant signale un effet survenu après l'usage, touchez <span class="ui">Ajouter</span> :</p>
+      <ol>
+        <li>Notez le <span class="ui">terme rapporté par le répondant</span> avec <strong>ses mots exacts</strong> (ici « mal au ventre »).</li>
+        <li>Indiquez l'usage concerné, les systèmes touchés, le délai d'apparition, l'évolution, la gravité et les autres produits pris en même temps.</li>
+        <li>Choisissez <span class="ui">inconnu</span> plutôt que de deviner une information absente.</li>
+      </ol>
+      <div class="warn"><strong>Information rapportée.</strong> L'enregistrement d'une manifestation n'établit ni causalité ni toxicité de la plante.</div>
+    </div>
+    <figure class="phone"><img src="img/08-observation-manifestation.jpg" alt=""><figcaption>Étape 4 : une manifestation rapportée (exemple fictif)</figcaption></figure>
+  </div>
+  <div class="step">
+    <div>
+      <h2 style="margin-top:0">Le terme normalisé</h2>
+      <p>Sous le terme rapporté, l'application propose un <span class="ui">terme normalisé</span> tiré du dictionnaire de l'étude (ici « Douleur abdominale »). Vous pouvez :</p>
+      <ul>
+        <li>l'<strong>accepter</strong> ;</li>
+        <li>en <span class="ui">choisir un autre</span> dans la liste ;</li>
+        <li>le refuser, ou revenir sur votre choix avec <span class="ui">Revoir</span>.</li>
+      </ul>
+      <p>Le terme rapporté reste toujours la référence et n'est jamais remplacé : le terme normalisé sert seulement à regrouper les manifestations semblables dans les statistiques.</p>
+    </div>
+    <figure class="phone"><img src="img/09-observation-normalisation.jpg" alt=""><figcaption>Terme normalisé retenu, systèmes touchés</figcaption></figure>
+  </div>
+  <div class="step">
+    <div>
+      <h2 style="margin-top:0">Étapes 5 à 7 — Photos, localisation, sources</h2>
+      <ul>
+        <li><span class="ui">Photos</span> : prenez la plante (feuilles, fleurs, fruits). Elles sont envoyées au serveur à la synchronisation.</li>
+        <li><span class="ui">Localisation</span> : la position GPS de l'observation.</li>
+        <li><span class="ui">Sources et notes</span> : le type de source (observation directe, entretien…), un <span class="ui">pseudonyme</span> du répondant, son profil, son sexe et sa tranche d'âge.</li>
+      </ul>
+      <div class="note"><strong>Jamais de nom réel.</strong> Utilisez un pseudonyme pour le répondant et limitez les données personnelles au strict nécessaire.</div>
+      <p>Touchez <span class="ui">Enregistrer</span> : l'observation rejoint l'enquête.</p>
+    </div>
+    <figure class="phone"><img src="img/10-observation-sources.jpg" alt=""><figcaption>Étape 7 : source de l'information, avec un pseudonyme</figcaption></figure>
+  </div>
+</section>
+
+<!-- ======================================================== 6 -->
+<section class="chapter">
+  <h1>6. Synchroniser, exporter et sauvegarder</h1>
+  <div class="step">
+    <div>
+      <h2 style="margin-top:0">Le menu du profil</h2>
+      <p>Dans l'onglet <span class="ui">Profil</span>, le bouton <span class="ui">⋮</span> en haut à droite ouvre un menu :</p>
+      <ul>
+        <li><span class="ui">Synchronisation</span> : état des envois vers le serveur ;</li>
+        <li><span class="ui">Export et sauvegarde</span> : fichiers CSV et sauvegarde chiffrée ;</li>
+        <li><span class="ui">Fermer la session</span>.</li>
+      </ul>
+      <p>L'administrateur y trouve aussi ses outils (chapitre 14).</p>
+    </div>
+    <figure class="phone"><img src="img/14-profil-menu.jpg" alt=""><figcaption>Le menu ⋮ du profil</figcaption></figure>
+  </div>
+  <div class="step">
+    <div>
+      <h2 style="margin-top:0">Synchroniser</h2>
+      <p>La synchronisation se fait d'elle-même dès que l'appareil a du réseau. L'écran <span class="ui">Synchronisation</span> montre :</p>
+      <ul>
+        <li>l'état des données (<span class="badge">Synchronisé</span> quand tout est envoyé) ;</li>
+        <li>les fiches <span class="ui">en attente</span>, <span class="ui">à réessayer</span> et les <span class="ui">conflits</span> ;</li>
+        <li>l'envoi des photographies.</li>
+      </ul>
+      <p>Plus bas, <span class="ui">Synchroniser maintenant</span> relance l'envoi sans attendre.</p>
+      <div class="tip"><strong>Avant de désinstaller l'application ou de changer de téléphone</strong>, vérifiez que tout est synchronisé (0 en attente).</div>
+    </div>
+    <figure class="phone"><img src="img/15-synchronisation.jpg" alt=""><figcaption>Tout est synchronisé</figcaption></figure>
+  </div>
+  <div class="step">
+    <div>
+      <h2 style="margin-top:0">Exporter et sauvegarder</h2>
+      <ol>
+        <li>Cochez les jeux de données : manifestations, usages, observations, enquêtes, sources.</li>
+        <li>Choisissez les options de confidentialité : coordonnées GPS (exclues par défaut), pseudonymes, âges en tranches.</li>
+        <li>Touchez <span class="ui">Exporter</span> : les fichiers CSV s'ouvrent dans Excel.</li>
+      </ol>
+      <p>Plus bas, la <span class="ui">sauvegarde chiffrée</span> crée un fichier protégé par une phrase de passe, que vous pourrez restaurer sur un autre appareil sans écraser les fiches existantes.</p>
+      <div class="warn"><strong>Un fichier exporté n'est plus protégé</strong> par le chiffrement de l'application : conservez-le en lieu sûr et ne le partagez pas.</div>
+    </div>
+    <figure class="phone"><img src="img/16-export.jpg" alt=""><figcaption>Export des données en CSV</figcaption></figure>
+  </div>
+</section>
+
+<!-- ======================================================== 7 -->
+<section class="chapter">
+  <h1>7. Votre profil</h1>
+  <div class="step">
+    <div>
+      <p>L'onglet <span class="ui">Profil</span> présente :</p>
+      <ul>
+        <li>votre identité, votre titre, votre institution et votre rôle ;</li>
+        <li>le statut de votre profil (<span class="ui">vérifié</span> ou non) ;</li>
+        <li>vos indicateurs : enquêtes, taxons, observations, fiabilité ;</li>
+        <li>vos coordonnées de terrain.</li>
+      </ul>
+      <p><span class="ui">Modifier le profil</span> permet de compléter ces informations et d'ajouter une photo. Plus bas, la partie <span class="ui">Accréditations</span> permet de déposer un justificatif professionnel : un réviseur l'examine, puis votre profil passe à « vérifié ».</p>
+    </div>
+    <figure class="phone"><img src="img/13-profil.jpg" alt=""><figcaption>Profil d'une enquêtrice</figcaption></figure>
+  </div>
+</section>
+
+<!-- ======================================================== 8 -->
+<section class="chapter">
+  <h1>8. Le référentiel des plantes</h1>
+  <p class="lead">L'onglet <span class="ui">Plantes</span> ouvre le catalogue scientifique. Chaque espèce y est documentée avec la provenance de ses informations ; aucun contenu botanique n'est produit automatiquement.</p>
+  <div class="step wide">
+    <div>
+      <ul>
+        <li>Recherchez une plante par son nom scientifique, son nom local, son genre ou sa famille.</li>
+        <li>Touchez une plante pour ouvrir sa <strong>fiche scientifique</strong>.</li>
+        <li>Les enquêteurs ne voient que les plantes <strong>validées</strong> par un réviseur. Les réviseurs voient aussi les fiches en brouillon.</li>
+        <li>Les plantes validées peuvent être téléchargées pour une consultation hors ligne.</li>
+      </ul>
+    </div>
+    <div class="pair">
+      <figure class="phone"><img src="img/17-plantes-enqueteur.jpg" alt=""><figcaption>Vue d'une enquêtrice : plantes validées seulement</figcaption></figure>
+      <figure class="phone"><img src="img/25-plantes-reviseur.jpg" alt=""><figcaption>Vue d'un réviseur : brouillons compris</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================== 9 -->
+<section class="chapter">
+  <h1>9. L'identification botanique</h1>
+  <p class="lead">Le nom scientifique saisi sur le terrain reste présumé. Il ne devient sûr qu'après la confirmation d'un réviseur ; seules les observations confirmées entrent dans les rapports scientifiques.</p>
+  <div class="step">
+    <div>
+      <h2 style="margin-top:0">Proposer une identification (enquêteur)</h2>
+      <ol>
+        <li>Ouvrez l'onglet <span class="ui">Analyse</span>, partie <span class="ui">Proposer une identification</span>.</li>
+        <li>Indiquez l'identifiant de l'observation concernée.</li>
+        <li>Choisissez l'espèce validée correspondante, ou saisissez un nom proposé.</li>
+        <li>Ajoutez vos notes (ce que vous avez observé), puis touchez <span class="ui">Soumettre à validation</span>.</li>
+      </ol>
+      <div class="note"><strong>Garde-fou.</strong> Aucune identification n'est validée automatiquement : elle attend la décision d'un réviseur.</div>
+    </div>
+    <figure class="phone"><img src="img/18-analyse-proposer.jpg" alt=""><figcaption>Proposer une identification</figcaption></figure>
+  </div>
+  <div class="step">
+    <div>
+      <h2 style="margin-top:0">Examiner les propositions (réviseur)</h2>
+      <p>Dans l'onglet <span class="ui">Analyse</span>, la partie <span class="ui">Observations à examiner</span> liste les propositions en attente. Pour chacune :</p>
+      <ol>
+        <li>vérifiez le nom local, l'espèce proposée et les notes ;</li>
+        <li>choisissez l'<span class="ui">espèce de référence</span> ;</li>
+        <li>écrivez une <span class="ui">motivation</span> (obligatoire) ;</li>
+        <li>décidez : <span class="ui">Confirmer</span>, <span class="ui">Corriger</span> ou <span class="ui">Rejeter</span>.</li>
+      </ol>
+      <p>Chaque décision est tracée.</p>
+    </div>
+    <figure class="phone"><img src="img/20-identifications-a-examiner.jpg" alt=""><figcaption>Propositions à examiner</figcaption></figure>
+  </div>
+</section>
+
+<!-- ======================================================== 10 -->
+<section class="chapter">
+  <h1>10. L'espace Analyse des réviseurs</h1>
+  <div class="step">
+    <div>
+      <p>Pour un réviseur, l'onglet <span class="ui">Analyse</span> regroupe :</p>
+      <ul>
+        <li><span class="ui">Statistiques de terrain</span> : fréquences, plantes et associations ;</li>
+        <li><span class="ui">Harmoniser les termes</span> : la normalisation des manifestations de toute l'étude ;</li>
+        <li><span class="ui">Terrain et littérature</span> : la comparaison avec les données publiées ;</li>
+        <li>les <span class="ui">observations</span> et les <span class="ui">accréditations</span> à examiner.</li>
+      </ul>
+      <div class="note"><strong>Décision humaine souveraine.</strong> Chaque proposition est relue et tracée par une personne autorisée.</div>
+    </div>
+    <figure class="phone"><img src="img/19-analyse-reviseur.jpg" alt=""><figcaption>L'onglet Analyse d'un réviseur</figcaption></figure>
+  </div>
+  <div class="step wide">
+    <div>
+      <h2 style="margin-top:0">Statistiques de terrain</h2>
+      <p>L'onglet <span class="ui">Mes fiches</span> calcule sur vos fiches, même hors ligne. <span class="ui">Toute l'étude</span> calcule sur l'ensemble des fiches synchronisées.</p>
+      <p>Les filtres (plante, manifestation, terme normalisé, système, localité…) affinent les tableaux. Un export CSV est disponible.</p>
+      <div class="warn"><strong>Lecture prudente.</strong> Ces effectifs décrivent des déclarations. Un effectif inférieur à 5 est à interpréter avec prudence.</div>
+    </div>
+    <div class="pair">
+      <figure class="phone"><img src="img/21-statistiques.jpg" alt=""><figcaption>Statistiques et filtres</figcaption></figure>
+      <figure class="phone"><img src="img/22-statistiques-manifestations.jpg" alt=""><figcaption>Plantes associées aux manifestations</figcaption></figure>
+    </div>
+  </div>
+  <div class="step wide">
+    <div>
+      <h2 style="margin-top:0">Harmoniser les termes</h2>
+      <p>Les manifestations dont le terme rapporté est identique sont regroupées. Le terme choisi par le réviseur s'applique à toutes ; les paroles des répondants restent inchangées.</p>
+      <h2>Terrain et littérature</h2>
+      <p>Pour chaque plante, l'application met côte à côte ce que le terrain rapporte et ce que la littérature documente. Les <span class="ui">pistes à investiguer</span> signalent des écarts à examiner : elles ne démontrent ni causalité, ni toxicité.</p>
+    </div>
+    <div class="pair">
+      <figure class="phone"><img src="img/23-normalisation.jpg" alt=""><figcaption>Harmoniser les termes</figcaption></figure>
+      <figure class="phone"><img src="img/24-terrain-litterature.jpg" alt=""><figcaption>Terrain et littérature</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================== 11 -->
+<section class="chapter">
+  <h1>11. La fiche plante : validation et phytochimie</h1>
+  <div class="step wide">
+    <div>
+      <h2 style="margin-top:0">Valider une fiche (réviseur)</h2>
+      <p>En haut de la fiche, le bloc <span class="ui">Validation de la fiche</span> indique son état et ce qu'il implique :</p>
+      <ul>
+        <li><span class="badge">Brouillon</span> : visible des seuls réviseurs ; ni collecteurs, ni analyses ;</li>
+        <li><span class="badge">Validée</span> : visible de tous, téléchargeable hors ligne, analyses possibles ;</li>
+        <li><span class="badge">Retirée</span> : sortie du catalogue des collecteurs.</li>
+      </ul>
+      <p>Ajoutez un motif si besoin, puis touchez <span class="ui">Valider la fiche</span>, <span class="ui">Remettre en brouillon</span> ou <span class="ui">Retirer</span>. La décision est enregistrée et tracée.</p>
+    </div>
+    <div class="pair">
+      <figure class="phone"><img src="img/26-fiche-brouillon.jpg" alt=""><figcaption>Fiche en brouillon</figcaption></figure>
+      <figure class="phone"><img src="img/27-fiche-plante.jpg" alt=""><figcaption>Fiche validée, avec son motif</figcaption></figure>
+    </div>
+  </div>
+  <div class="step wide">
+    <div>
+      <h2 style="margin-top:0">Phytochimie : rechercher les molécules</h2>
+      <p>La rubrique <span class="ui">Analyse in silico : phytochimie</span> recherche les molécules documentées pour la plante dans la base LOTUS.</p>
+      <ol>
+        <li>Touchez <span class="ui">Rechercher les métabolites</span> (fiche validée seulement). Le calcul se fait sur le serveur ; son état s'affiche (« Terminée »).</li>
+        <li>Les molécules trouvées arrivent <strong>à valider</strong>.</li>
+        <li>Chaque molécule acceptée affiche sa structure, sa formule, sa masse, sa classe chimique, son niveau de preuve et ses références.</li>
+      </ol>
+      <div class="warn"><strong>Lecture prudente.</strong> La présence rapportée d'une molécule ne prouve ni une activité, ni une toxicité, ni un lien avec une manifestation.</div>
+    </div>
+    <div class="pair">
+      <figure class="phone"><img src="img/28-fiche-phytochimie.jpg" alt=""><figcaption>Compteurs et état de l'analyse</figcaption></figure>
+      <figure class="phone"><img src="img/29-fiche-molecules.jpg" alt=""><figcaption>Molécules acceptées et leurs structures</figcaption></figure>
+    </div>
+  </div>
+  <div class="step">
+    <div>
+      <h2 style="margin-top:0">Valider les molécules</h2>
+      <p>Dans <span class="ui">À valider</span>, vérifiez le nom sous lequel la plante a été trouvée et la référence citée. Cochez les molécules, ajoutez un motif si besoin, puis touchez <span class="ui">Accepter la sélection</span> ou <span class="ui">Rejeter la sélection</span>.</p>
+      <p>Les molécules acceptées deviennent consultables hors ligne. Une molécule absente de LOTUS peut être saisie à la main, avec son numéro PubChem (CID) et le DOI de la publication.</p>
+    </div>
+    <figure class="phone"><img src="img/30-fiche-revue-molecules.jpg" alt=""><figcaption>Une molécule en attente de validation</figcaption></figure>
+  </div>
+</section>
+
+<!-- ======================================================== 12 -->
+<section class="chapter">
+  <h1>12. La toxicologie prédictive</h1>
+  <div class="step">
+    <div>
+      <p>La rubrique <span class="ui">Toxicologie prédictive</span> recueille les prédictions d'un outil spécialisé (ProTox 3.0 par exemple) sur les molécules acceptées. L'application ne calcule pas elle-même ces prédictions : elle prépare le travail et en conserve la trace.</p>
+      <ol>
+        <li>Touchez <span class="ui">Préparer un lot de prédictions</span>, choisissez l'outil, sa version et la date du calcul.</li>
+        <li><strong>Téléchargez</strong> la liste des molécules à soumettre.</li>
+        <li><strong>Soumettez-la</strong> à l'outil, sur son site, puis enregistrez le fichier de résultats.</li>
+        <li><strong>Déposez</strong> ce fichier dans l'application. Il est relu et rapproché des molécules.</li>
+        <li>Un réviseur accepte ou rejette les prédictions, molécule par molécule.</li>
+      </ol>
+      <div class="warn"><strong>Limites.</strong> Une prédiction vient d'un modèle appliqué à la seule structure chimique. Elle ne mesure rien, ne vaut pas pour la plante entière et ne décrit pas un risque pour une personne ; une prédiction négative n'exclut pas un danger. Une confiance absente s'affiche « confiance non fournie ».</div>
+    </div>
+    <figure class="phone"><img src="img/31-fiche-toxicologie.jpg" alt=""><figcaption>La rubrique Toxicologie prédictive</figcaption></figure>
+  </div>
+</section>
+
+<!-- ======================================================== 13 -->
+<section class="chapter">
+  <h1>13. Le rapport scientifique</h1>
+  <p class="lead">Réservé aux réviseurs et à l'administrateur. Le rapport rassemble, pour une plante validée, les douze rubriques du cahier des charges, en PDF et en CSV.</p>
+  <div class="step wide">
+    <div>
+      <ol>
+        <li>Sur la fiche plante, rubrique <span class="ui">Rapport scientifique</span>, touchez <span class="ui">Produire un rapport</span>. Une nouvelle version apparaît en <span class="badge">Brouillon</span>.</li>
+        <li>Téléchargez-la en <span class="ui">PDF</span> ou en <span class="ui">CSV</span> pour la relire.</li>
+        <li>Ajoutez un motif, puis <span class="ui">Valider ce rapport</span> ou <span class="ui">Rejeter</span>.</li>
+      </ol>
+      <p>Une version validée <strong>ne change plus jamais</strong> : on peut la citer et la retrouver à l'identique. Pour intégrer de nouvelles données, produisez une nouvelle version.</p>
+    </div>
+    <div class="pair">
+      <figure class="phone"><img src="img/32-fiche-rapport.jpg" alt=""><figcaption>Rapport produit, en brouillon</figcaption></figure>
+      <figure class="phone"><img src="img/33-fiche-rapport-valide.jpg" alt=""><figcaption>Rapport validé</figcaption></figure>
+    </div>
+  </div>
+  <div class="step wide">
+    <div>
+      <h2 style="margin-top:0">Lire le rapport</h2>
+      <p>Chaque rubrique porte la couleur de la <strong>nature</strong> de ses données :</p>
+      <p class="legend">
+        <span style="background:#2B7A78"></span>Terrain (rapporté)<br>
+        <span style="background:#1F5C4A"></span>Documentaire<br>
+        <span style="background:#3B5BA5"></span>Expérimental (publié)<br>
+        <span style="background:#B7791F"></span>Prédiction informatique<br>
+        <span style="background:#5F6B66"></span>Méthode
+      </p>
+      <p>Le terrain n'y figure qu'en <strong>effectifs</strong>, sur les seules observations à identification confirmée : aucune parole de répondant, aucun lieu, aucune donnée personnelle. Le docking et la synthèse par intelligence artificielle sont indiqués « non réalisés » tant qu'ils n'existent pas.</p>
+      <p>Le bandeau en tête indique l'état : <strong>brouillon</strong> (à ne pas citer) ou <strong>validé</strong>, avec le réviseur, la date et le motif.</p>
+    </div>
+    <figure class="phone page"><img src="img/rapport-page-1.jpg" alt=""><figcaption>Première page du rapport validé de démonstration</figcaption></figure>
+  </div>
+</section>
+
+<!-- ======================================================== 14 -->
+<section class="chapter">
+  <h1>14. L'administration</h1>
+  <div class="step wide">
+    <div>
+      <h2 style="margin-top:0">Le référentiel botanique</h2>
+      <p>Depuis l'onglet <span class="ui">Plantes</span>, bouton <span class="ui">Administration</span> :</p>
+      <ul>
+        <li><strong>Import contrôlé</strong> : saisissez des noms ou chargez un fichier ; les fournisseurs (GBIF…) proposent des métadonnées. Rien n'est validé automatiquement : chaque candidat accepté devient une fiche en brouillon.</li>
+        <li><strong>Enrichissement scientifique</strong> : par lots, toujours soumis à une revue humaine.</li>
+      </ul>
+      <p>Le menu <span class="ui">⋮</span> du profil de l'administrateur donne en plus accès aux localités et au dictionnaire.</p>
+    </div>
+    <div class="pair">
+      <figure class="phone"><img src="img/34-catalogue-administration.jpg" alt=""><figcaption>Administration du référentiel</figcaption></figure>
+      <figure class="phone"><img src="img/35-menu-administratrice.jpg" alt=""><figcaption>Menu ⋮ de l'administratrice</figcaption></figure>
+    </div>
+  </div>
+  <div class="step wide">
+    <div>
+      <h2 style="margin-top:0">Localités et dictionnaire</h2>
+      <p><span class="ui">Localités proposées</span> : la liste suggérée à la création d'une enquête. Ajoutez une localité, réordonnez-les avec les flèches, désactivez celles qui ne servent plus ; les enquêtes existantes ne changent pas.</p>
+      <p><span class="ui">Dictionnaire des termes</span> : les termes normalisés proposés aux enquêteurs, avec leurs synonymes et leur système.</p>
+    </div>
+    <div class="pair">
+      <figure class="phone"><img src="img/36-localites.jpg" alt=""><figcaption>Localités proposées</figcaption></figure>
+      <figure class="phone"><img src="img/37-dictionnaire.jpg" alt=""><figcaption>Dictionnaire des termes</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================== 15-16 -->
+<section class="chapter">
+  <h1>15. Bonnes pratiques et confidentialité</h1>
+  <ul>
+    <li><strong>Notez les mots exacts</strong> du répondant pour les usages et les manifestations. N'interprétez pas, ne complétez pas : choisissez « inconnu » si l'information manque.</li>
+    <li><strong>Utilisez des pseudonymes</strong> pour les répondants. N'enregistrez ni nom, ni numéro de téléphone, ni adresse précise d'un participant.</li>
+    <li><strong>Recueillez le consentement</strong> avant l'entretien, conformément aux protocoles éthiques de l'étude.</li>
+    <li><strong>Synchronisez régulièrement</strong> dès que vous avez du réseau, et faites une sauvegarde chiffrée avant toute manipulation du téléphone.</li>
+    <li><strong>Protégez les exports</strong> : un fichier CSV exporté n'est plus chiffré.</li>
+    <li><strong>Ne tirez pas de conclusion causale</strong> d'une statistique, d'une comparaison, d'une molécule ou d'une prédiction : ce sont des pistes, à interpréter par un chercheur.</li>
+    <li><strong>Fermez la session</strong> sur un appareil partagé (menu ⋮ du profil).</li>
+  </ul>
+
+  <h1 style="margin-top:9mm">16. En cas de problème</h1>
+  <table>
+    <tr><th>Situation</th><th>Que faire</th></tr>
+    <tr><td>« Session expirée »</td><td>Reconnectez-vous. Les fiches enregistrées sur l'appareil sont conservées.</td></tr>
+    <tr><td>Pas de réseau sur le terrain</td><td>Continuez la saisie : tout est enregistré sur l'appareil et partira à la prochaine synchronisation.</td></tr>
+    <tr><td>Des fiches restent « en attente » ou « à réessayer »</td><td>Vérifiez la connexion, puis Profil → ⋮ → Synchronisation → <span class="ui">Synchroniser maintenant</span>.</td></tr>
+    <tr><td>Un « conflit » apparaît</td><td>La même fiche a été modifiée à deux endroits. Ouvrez-la, vérifiez son contenu, puis enregistrez de nouveau. En cas de doute, contactez un réviseur.</td></tr>
+    <tr><td>Une plante n'apparaît pas dans le catalogue</td><td>Elle n'est peut-être pas encore validée : seuls les réviseurs voient les brouillons. Saisissez son nom local et son nom présumé dans l'observation.</td></tr>
+    <tr><td>Le bouton « Rechercher les métabolites » ou « Produire un rapport » est grisé</td><td>La fiche plante doit d'abord être validée par un réviseur.</td></tr>
+    <tr><td>Mot de passe oublié, changement de rôle</td><td>Contactez l'administrateur de la plateforme.</td></tr>
+  </table>
+  <div class="note"><strong>Vos données sont protégées.</strong> Sur Android, la base locale est chiffrée. Les échanges avec le serveur passent par une connexion sécurisée (HTTPS). Les photographies et les fichiers déposés sont stockés hors de toute adresse publique.</div>
+</section>
+
+</body>
+</html>
