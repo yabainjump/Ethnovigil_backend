@@ -2,6 +2,8 @@
 
 ## Jalon courant
 
+**J9 (docking moléculaire) est en conception : l'ADR-0031 est proposé le 10 décembre 2026 et attend validation.** Le point qui conditionnait la conception a été tranché le même jour : le calcul tournera sur le VPS cPanel déjà en service, **bridé** (un lot à la fois, un cœur, priorité basse, durée maximale), et non sur la machine de calcul séparée qu'envisageait l'ADR-0022. La cible protéique et son site de liaison sont validés par un humain, jamais choisis automatiquement ; AutoDock Vina 1.2.6 et Meeko entrent dans le worker ; aucun seuil d'affinité n'est présenté comme favorable. Aucun code n'a encore été écrit.
+
 **J8 (toxicologie prédictive, ADR-0027) est implémenté et vérifié le 25 novembre 2026.** Aucun outil de prédiction n'offre aujourd'hui un accès automatisé couvrant le besoin : ProTox 3.0 a perdu son script d'interrogation et garde le choix des modèles dans le navigateur ; TEST ne prédit ni l'hépato-, ni la néphro-, ni la cancérogénicité. J8 procède donc par **import contrôlé** : l'application fige les molécules acceptées, le chercheur exécute l'outil, puis dépose son fichier de résultats, que le serveur de calcul relit et rapproche molécule par molécule. Rien n'est complété : une confiance absente reste « non fournie ». Les prédictions sont validées par un réviseur et affichées avec le modèle, sa version et la date.
 
 Le format de lecture de ProTox a été écrit d'après sa documentation publique : il devra être confronté à un fichier réel lors de la première utilisation.
@@ -156,5 +158,6 @@ Aucune reconnaissance IA, normalisation automatique de terme, inférence de caus
 8. Confronter le profil de lecture de ProTox 3.0 à un vrai fichier de résultats, et corriger `science/toxicity-profiles.json` si le format diffère.
 9. Recette de J8 sur téléphone, reportée à J8.1 : le dépôt d'un fichier depuis Android n'a pas encore été exercé.
 10. **J8.1 livré le 28 novembre 2026** (ADR-0030) : rapports par plante en PDF et CSV, versions archivées et validées par un réviseur. Reste à le voir fonctionner en production sur une plante validée, avec ses métabolites et ses prédictions. Ensuite : docking (J9), IA documentaire et fiche intégrée (J10).
+11. **J9, docking** : faire valider l'ADR-0031, puis implémenter dans l'ordre migration additive, moteur du worker, API, interface et visualisation 3D. La recette demande une plante validée avec ses molécules acceptées : elle dépend donc de la revue scientifique en attente (points 4 et 5).
 
 Publication : le code est publié en deux dépôts, `ethnovigil_frontend` et `ethnovigil_backend` (ADR-0018) ; la documentation vit dans le dépôt backend.

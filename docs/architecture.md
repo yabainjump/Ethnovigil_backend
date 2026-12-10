@@ -168,7 +168,7 @@ L’ADR-0027 met en œuvre le module 2 de l’ADR-0022, par **import contrôlé*
 
 Les éléments communs aux moteurs (erreurs, résultat, versions, lecture de l’espèce) vivent dans `ethnovigil_science.analysis`, et la table des moteurs dans `ethnovigil_science.engines`.
 
-## Évolution acceptée : module d’analyse in silico — J9 et J10 (J7, J8 et J8.1 livrés)
+## Évolution acceptée : module d’analyse in silico — J9 en conception, J10 à venir (J7, J8 et J8.1 livrés)
 
 ```mermaid
 flowchart LR
@@ -181,3 +181,5 @@ flowchart LR
 ```
 
 L’ADR-0022, accepté le 20 novembre 2026, garde l’interface Angular/Ionic et NestJS comme seule API publique, et ajoute un worker Python sans port public pour RDKit, AutoDock Vina et les adaptateurs de prédiction. Les tâches longues passent par des jobs PostgreSQL, sur le modèle J4.1/J4.2, sans Redis ni Celery en phase 1. La plante analysée est un taxon validé du catalogue. Les données de terrain n’y sont rapprochées que par une identification confirmée (`confirmed_species_id`). Chaque résultat conserve sa source, son niveau de preuve, l’outil, la version, les paramètres et la validation humaine. Aucun score n’est inventé et aucune causalité n’est conclue. Le calcul est en ligne. Depuis J7 (ADR-0026), les relations plante–métabolite acceptées sont aussi consultables hors ligne, en lecture seule. La synchronisation des enquêtes n’est pas modifiée. Les exigences sont résumées dans `cahier-des-charges-in-silico-addendum.md`.
+
+**J9, docking (ADR-0031, proposé le 10 décembre 2026).** La cible protéique vient de RCSB PDB (CC0) et n’est jamais choisie automatiquement : un réviseur l’enregistre avec une hypothèse documentée, puis la valide. Le site de liaison est obligatoire et explicite, déduit d’un ligand co-cristallisé ou saisi ; un docking aveugle est refusé. Les ligands sont les molécules déjà acceptées en phytochimie, figées à la création du lot comme en J8. Le worker Python exécute AutoDock Vina 1.2.6 avec Meeko pour la préparation, et archive entrées, paramètres, graine, versions et poses dans le stockage privé (ADR-0009). Le calcul est **bridé** parce que le VPS est partagé (ADR-0028) : un seul lot à la fois par verrou PostgreSQL, un cœur, priorité basse, durée maximale par couple, exhaustivité et taille de lot bornées, réglables dans `insilico_settings`. Un lot terminé attend la validation motivée d’un réviseur avant d’alimenter la rubrique 7 des rapports (ADR-0030). La visualisation 3D s’appuie sur `3dmol`, servi par le site lui-même pour rester dans la CSP. Aucune donnée de docking n’est synchronisée vers le téléphone, et aucun seuil d’affinité n’est présenté comme favorable.
