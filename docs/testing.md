@@ -557,7 +557,7 @@ Non vérifié à ce stade : la production d'un rapport en production, sur une pl
   - un visiteur voit la connexion et l'inscription ; une session ouverte voit « Mon espace » et aucune inscription ;
   - les onglets du parcours changent l'écran du téléphone, à la souris et au clavier (flèches, retour au début) ;
   - le menu mobile s'ouvre puis se referme après le choix d'une section ;
-  - le titre du document suit l'entrée et la sortie de la page ;
+  - le titre du document et la couleur de barre (`theme-color`) suivent l'entrée et la sortie de la page, la couleur de l'application étant rendue à la sortie ;
   - la démonstration propose « Douleur abdominale » et « Vertiges » sans modifier le terme saisi, ne propose rien pour un terme inconnu, efface la décision quand le terme change et borne la saisie à 120 caractères ;
   - la racine `/` affiche la page d'accueil à un visiteur web ; le garde la refuse à une session ouverte et dans l'application Android.
 - Les deux blocs qui rendent la page entière ont un délai de 20 s : sous la charge de la suite complète, le premier rendu a pris près de 7 s.
@@ -569,3 +569,11 @@ Non vérifié à ce stade : la production d'un rapport en production, sur une pl
   - l'introduction des rôles et les intertitres héritaient de styles trop larges.
 
 Non vérifié : Firefox, Safari, un vrai téléphone, et la page servie en production derrière la CSP d'Apache.
+
+### Aperçu des liens et animations — 3 décembre 2026
+
+- **Suite complète** : frontend 113 tests (27 fichiers), lint et build de production réussis, sans dépassement du budget de style par composant. Le hero dépassait de 907 octets : son décor et son illustration sont devenus des composants.
+- **Examen visuel** du build servi en local, dans Chrome sans interface, à 1440 × 900 et 390 × 844, captures prises une fois les animations terminées : titre, feuilles, maquette, cartes flottantes et illustrations des chapitres complets ; barre de progression et parallaxe présentes. Avec `prefers-reduced-motion` émulé, la page s'affiche directement dans son état final. Corrigé pendant l'examen : sur mobile, la parallaxe faisait glisser le texte du hero sur la maquette placée dessous ; elle est coupée quand les colonnes s'empilent.
+- **Aperçu des liens** : balises vérifiées dans `index.html` (adresses absolues, image 1200 × 630 de 73 ko).
+
+Non vérifié : la fluidité sur un téléphone d'entrée de gamme, Firefox et Safari, et l'aperçu réel dans WhatsApp, Facebook et LinkedIn, qui demande le site de production.

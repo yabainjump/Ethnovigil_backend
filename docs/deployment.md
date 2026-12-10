@@ -255,6 +255,28 @@ fixée à la compilation : la version de production ne propose plus de la change
 auparavant sur l'appareil. Pour une recette contre un poste local, il faut une version de développement, qui garde
 le réglage dans Profil → ⋮ → Synchronisation.
 
+## Aperçu des liens
+
+Un lien vers le site collé dans WhatsApp, Facebook, LinkedIn ou X affiche une carte construite à partir des balises
+Open Graph et Twitter de `ethnovigil_frontend/src/index.html`. Les robots de ces services n'exécutent pas JavaScript :
+ces balises sont donc statiques, en français, avec des adresses absolues sur `https://ethnovigil.yaba-in.com`. Si le
+domaine change, il faut reprendre `canonical`, `og:url`, `og:image` et `twitter:image`.
+
+- L'image est `src/assets/social/ethnovigil-apercu-v1.jpg` : 1200 × 630, JPEG de 73 ko (au-delà de 300 ko, WhatsApp
+  peut l'ignorer). Sa source, `tools/social-preview.html`, se rend dans Chrome à 1200 × 630 puis se capture en JPEG.
+  La composition reste centrée, car WhatsApp recadre parfois l'image en carré.
+- Une image modifiée prend un nouveau nom (`…-v2.jpg`), reporté dans `og:image` et `twitter:image` : ces services
+  gardent un aperçu en cache tant que l'adresse de l'image ne change pas.
+- Après la publication du front, vérifier que l'image est servie :
+
+```bash
+curl -sI https://ethnovigil.yaba-in.com/assets/social/ethnovigil-apercu-v1.jpg | head -3   # 200, image/jpeg
+```
+
+- Puis rafraîchir les caches : Facebook avec son outil de débogage du partage (*Sharing Debugger*, « Récupérer à
+  nouveau »), LinkedIn avec *Post Inspector*. WhatsApp n'offre pas d'outil : un message déjà envoyé garde l'ancien
+  aperçu ; un nouveau partage relit en général les balises, et l'adresse suivie de `?v=2` force une nouvelle lecture.
+
 ---
 
 ## Entretien de PostgreSQL
