@@ -154,6 +154,13 @@ MEDIA_STORAGE_PATH=/home/yabain/apps/ethnovigil-data/media
 - `https://localhost` dans `CORS_ORIGINS` est l'origine de l'application Android : sans elle, le téléphone ne se
   synchronise plus.
 - `MEDIA_STORAGE_PATH` : chemin **absolu**, hors de `public_html`.
+- **Aide documentaire et synthèse par plante** (J10, ADR-0034) : facultatives. Sans `ANTHROPIC_API_KEY` (ou
+  `OPENROUTER_API_KEY` selon `AI_PROVIDER`), les deux fonctions sont **entièrement absentes** de l'écran plutôt que
+  dégradées, et aucun appel ne part du serveur. Pour les activer, ajoute la clé du seul fournisseur choisi. Utilise
+  une clé **propre au serveur**, distincte de celle du poste de développement : les dépenses des deux restent
+  alors distinctes dans la console du fournisseur, et révoquer l'une n'arrête pas l'autre. La clé n'est jamais
+  versionnée, jamais renvoyée par l'API, jamais journalisée ; le `.env` est en `chmod 600` et le déploiement ne
+  l'écrase pas.
 
 ### 5. Backend
 
