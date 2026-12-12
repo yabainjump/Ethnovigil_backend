@@ -21,7 +21,8 @@ export class ProfilesService {
 
   async update(userId: string, input: UpdateProfileDto): Promise<Record<string, unknown>> {
     const result = await this.dataSource.transaction(async (manager) => {
-      const user = await manager.getRepository(UserEntity).findOneByOrFail({ id: userId, active: true });
+      const user = await manager.getRepository(UserEntity).findOneBy({ id: userId, active: true });
+      if (!user) throw new UnauthorizedException();
       user.givenName = input.givenName; user.familyName = input.familyName; user.displayName = `${input.givenName} ${input.familyName}`;
       await manager.getRepository(UserEntity).save(user);
       let profile = await manager.getRepository(UserProfileEntity).findOneBy({ userId });
@@ -53,13 +54,16 @@ export class ProfilesService {
     const extension = mimeType === 'image/png' && content.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47])) ? 'png'
       : mimeType === 'image/jpeg' && content[0] === 0xff && content[1] === 0xd8 && content[2] === 0xff ? 'jpg' : null;
     if (!extension) throw new BadRequestException('Invalid profile photo');
+    // La ligne user_profiles n'existe pas pour un compte créé par `npm run user:create`
+    // (administrateur, vérificateur) qui n'a jamais enregistré le formulaire de profil :
+    // on la crée ici avant d'écrire le fichier, au lieu d'échouer en 500.
+    const profile = await this.ownProfileRow(userId);
     const relative = join('profiles', `${userId}.${extension}`);
     const target = join(appEnvironment().mediaStoragePath, relative);
     await mkdir(dirname(target), { recursive: true });
     const temporary = `${target}.tmp`;
     await writeFile(temporary, content, { flag: 'w' });
     await rename(temporary, target);
-    const profile = await this.dataSource.getRepository(UserProfileEntity).findOneByOrFail({ userId });
     if (profile.profilePhotoKey && profile.profilePhotoKey !== relative) await unlink(join(appEnvironment().mediaStoragePath, profile.profilePhotoKey)).catch(() => undefined);
     profile.profilePhotoKey = relative; profile.profilePhotoMimeType = mimeType;
     await this.dataSource.getRepository(UserProfileEntity).save(profile);
@@ -67,9 +71,17 @@ export class ProfilesService {
   }
 
   async photo(userId: string): Promise<{ content: Buffer; mimeType: string }> {
-    const profile = await this.dataSource.getRepository(UserProfileEntity).findOneByOrFail({ userId });
-    if (!profile.profilePhotoKey || !profile.profilePhotoMimeType) throw new BadRequestException('Profile photo unavailable');
+    const profile = await this.dataSource.getRepository(UserProfileEntity).findOneBy({ userId });
+    if (!profile?.profilePhotoKey || !profile.profilePhotoMimeType) throw new BadRequestException('Profile photo unavailable');
     return { content: await readFile(join(appEnvironment().mediaStoragePath, profile.profilePhotoKey)), mimeType: profile.profilePhotoMimeType };
+  }
+
+  private async ownProfileRow(userId: string): Promise<UserProfileEntity> {
+    const profiles = this.dataSource.getRepository(UserProfileEntity);
+    const existing = await profiles.findOneBy({ userId });
+    if (existing) return existing;
+    if (!await this.dataSource.getRepository(UserEntity).existsBy({ id: userId, active: true })) throw new UnauthorizedException();
+    return profiles.save(profiles.create({ userId }));
   }
 
   private view(user: UserEntity, profile: UserProfileEntity): Record<string, unknown> {

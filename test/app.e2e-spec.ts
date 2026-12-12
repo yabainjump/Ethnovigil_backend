@@ -312,6 +312,39 @@ describe('EthnoVigil API (e2e)', () => {
     expect(count).toBe(4);
   });
 
+  // Régression : les comptes créés par `npm run user:create` n'ont pas de ligne
+  // user_profiles, et l'envoi de la photo de profil échouait alors en 500.
+  it('accepts a profile photo from an account that has no profile row yet', async () => {
+    const [{ count: before }] = await dataSource.query(
+      'SELECT COUNT(*)::int AS count FROM user_profiles WHERE user_id = $1',
+      [adminId],
+    );
+    expect(before).toBe(0);
+    await request(app.getHttpServer())
+      .get('/api/v1/users/me/profile/photo')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(400);
+    const avatar = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x41, 0x44, 0x4d, 0x49, 0x4e,
+    ]);
+    await request(app.getHttpServer())
+      .put('/api/v1/users/me/profile/photo')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .set('Content-Type', 'image/png')
+      .send(avatar)
+      .expect(204);
+    const downloaded = await request(app.getHttpServer())
+      .get('/api/v1/users/me/profile/photo')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(downloaded.body as Buffer).toEqual(avatar);
+    await request(app.getHttpServer())
+      .get('/api/v1/users/me/profile')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200)
+      .expect(({ body }) => expect(body.profilePhotoAvailable).toBe(true));
+  });
+
   it('submits a private accreditation and requires an authorized documented review', async () => {
     const created = await request(app.getHttpServer())
       .post('/api/v1/accreditations')

@@ -1,5 +1,14 @@
 # Tests et vérifications
 
+## Photo de profil et comptes créés en ligne de commande — 2026-12-12
+
+- Régression prouvée avant correction : avec `src/users/profiles.service.ts` remis à son état d'origine, le nouveau cas de bout en bout échoue sur `expected 400, got 500`, et le journal montre `GET /api/v1/users/me/profile/photo failed with 500`. Avec le correctif, il passe.
+- Nouveaux tests : `src/users/profile-photo.spec.ts` (3 cas — création de la ligne `user_profiles` manquante et écriture réelle du fichier, ligne déjà présente, refus 401 d'un compte inconnu ou désactivé sans écrire de fichier), `src/users/display-name.spec.ts` (6 cas sur la déduction du prénom et du nom, dont le nom en un seul mot et la longueur des colonnes), `ethnovigil_frontend/src/app/features/profile/profile-photo-labels.spec.ts` (6 cas, dont l'absence de code de statut et d'adresse technique dans les messages affichés), et un cas de régression dans `test/app.e2e-spec.ts` sur un compte administrateur semé sans ligne de profil.
+- Backend : `npm run lint` réussi ; `npm test` 101 tests (22 fichiers) ; `npm run test:e2e` 28 tests contre PostgreSQL, schéma `ethnovigil_e2e` ; `npm run build` réussi.
+- Frontend : `npm run lint` réussi ; `npm test` 148 tests (34 fichiers) ; `npm run build` réussi.
+- La fonction de message d'erreur n'importe pas `HttpErrorResponse` et lit `status` par typage structurel : importer `@angular/common/http` dans un test tire `PlatformLocation`, que le compilateur de test refuse de compiler à la volée. Même contrainte que `ai-assistance-labels.ts`.
+- Non vérifié : aucun envoi réel depuis un navigateur ni depuis un appareil Android ; le chemin `<input type="file" capture="user">` vers l'appareil photo Android ; les droits d'écriture du dossier `profiles/` sous le `MEDIA_STORAGE_PATH` de production.
+
 ## Profil distinct de l’édition — 2026-10-31
 
 - `npm run lint` : réussi.

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, HttpCode, Patch, Post, Put, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Patch, Post, Put, Req, Res, UseGuards } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { CurrentUser } from '../auth/auth.decorators.js';
@@ -15,7 +15,10 @@ export class ProfilesController {
   @Put('profile/photo') @HttpCode(204) async uploadPhoto(@CurrentUser() user: AuthenticatedUser, @Req() request: FastifyRequest): Promise<void> {
     await this.profiles.savePhoto(user.id, String(request.headers['content-type'] ?? '').split(';', 1)[0], request.body as Buffer);
   }
-  @Get('profile/photo') @Header('Cache-Control', 'private, max-age=300') async photo(@CurrentUser() user: AuthenticatedUser, @Res() response: FastifyReply): Promise<void> {
-    const photo = await this.profiles.photo(user.id); response.type(photo.mimeType).send(photo.content);
+  @Get('profile/photo') async photo(@CurrentUser() user: AuthenticatedUser, @Res() response: FastifyReply): Promise<void> {
+    const photo = await this.profiles.photo(user.id);
+    // En-tête posé à la main : avec @Res() sans passthrough, Nest n'applique pas @Header().
+    response.header('Cache-Control', 'private, max-age=300');
+    response.type(photo.mimeType).send(photo.content);
   }
 }
