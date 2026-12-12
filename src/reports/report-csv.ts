@@ -73,6 +73,9 @@ export function reportCsv(snapshot: ReportSnapshot, status: ReportStatus, dataSh
 
   for (const m of snapshot.metabolites) {
     rows.push([metabolites, 'documentaire', m.name, 'Niveau de preuve', m.level, null, null, [...m.sources, ...m.references.map((doi) => `doi:${doi}`)].join(' | ')]);
+    // Un décompte d'articles, jamais une teneur (ADR-0033). L'effectif est le nombre d'articles de l'espèce elle-même.
+    rows.push([metabolites, 'documentaire', m.name, 'Articles qui la rapportent', m.uncertainArticleCount
+      ? `${m.articleCount} pour l'espèce, ${m.uncertainArticleCount} sous un nom à vérifier` : String(m.articleCount), m.articleCount]);
     if (m.parts.length) rows.push([metabolites, 'documentaire', m.name, 'Partie de la plante', m.parts.join(', ')]);
     rows.push([chemistry, 'documentaire', m.name, 'InChIKey', m.inchikey]);
     rows.push([chemistry, 'documentaire', m.name, 'Formule brute', m.formula]);

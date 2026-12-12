@@ -21,9 +21,10 @@ const observations: StatObservation[] = [
 const metabolite: PhytochemistryMetabolite = {
   id: 'm1', inchikey: 'REFJWTPEDVJJIY-UHFFFAOYSA-N', name: 'quercétine (β-test α)', iupacName: '', formula: 'C15H10O7', exactMass: 302.0427, smiles: '',
   pubchemCid: 5280343, wikidata: null, npPathway: 'Shikimates and Phenylpropanoids', npSuperclass: 'Flavonoids', npClass: 'Flavonols', classyfireClass: '',
-  structureWarnings: [], highestLevel: 'reported',
+  structureWarnings: [], highestLevel: 'reported', articleCount: 1, uncertainArticleCount: 0, pendingEvidenceCount: 0,
   evidence: [{ id: 'e1', level: 'reported', source: 'lotus', doi: '10.1055/s-2007-969351', wikidata: null, matchedName: 'Psidium guajava', matchKind: 'accepted',
-    plantPart: 'feuille', extractType: '', method: '', note: '', reviewStatus: 'accepted', referenceChecked: true, lotusVersion: '260413' }],
+    plantPart: 'feuille', extractType: '', method: '', note: '', reviewStatus: 'accepted', referenceChecked: true, lotusVersion: '260413',
+    referenceCheckedAt: '2026-12-12T09:00:00.000Z', referenceCheckResult: 'resolved' }],
 };
 const prediction = (overrides: Partial<PredictionRow>): PredictionRow => ({
   id: 'p', submissionId: 'sub', metaboliteId: 'm1', metaboliteName: 'quercétine (β-test α)', inchikey: 'REFJWTPEDVJJIY-UHFFFAOYSA-N', category: 'organ',

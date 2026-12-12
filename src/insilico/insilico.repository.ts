@@ -7,7 +7,7 @@ export interface SpeciesSummary { id: string; scientificName: string; validation
 export interface QuotaSettings { maxActivePerUser: number; maxDailyPerUser: number }
 export interface QuotaUsage { active: number; daily: number }
 export interface AnalysisRow {
-  id: string; kind: 'phytochemistry' | 'manual_metabolite'; status: AnalysisStatus; requestedBy: string; requestedByName: string;
+  id: string; kind: 'phytochemistry' | 'manual_metabolite' | 'toxicity_import' | 'reference_check'; status: AnalysisStatus; requestedBy: string; requestedByName: string;
   parameters: Record<string, unknown>; resultSummary: Record<string, unknown>; toolVersions: Record<string, string>; inputSha256: string | null;
   progress: Record<string, unknown>; errorCode: string | null; safeMessage: string | null; cancelRequested: boolean;
   createdAt: string; startedAt: string | null; finishedAt: string | null; validatedAt: string | null;
@@ -87,7 +87,7 @@ export class InsilicoRepository {
   }
 
   phytochemistry(speciesIds: string[], statuses: Array<'pending' | 'accepted' | 'rejected'>): Promise<Map<string, PhytochemistryMetabolite[]>> {
-    return readPhytochemistry(this.db, speciesIds, statuses);
+    return readPhytochemistry(this.db, speciesIds, statuses, { withPending: true });
   }
 
   async evidenceCounts(speciesId: string): Promise<Record<'pending' | 'accepted' | 'rejected', { evidence: number; metabolites: number }>> {

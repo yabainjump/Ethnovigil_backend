@@ -47,7 +47,7 @@ La phase 1 du cahier des charges (« version fonctionnelle pour la thèse ») es
 | J7 | Moteur phytochimique : recherche LOTUS/PubChem, structures, familles chimiques, provenance et niveau de preuve, sélection et validation par le chercheur, archivage. **Livré le 21 novembre 2026 (ADR-0026)** | Phase 1, points 1, 2, 4 et 5 |
 | J8 | Moteur toxicologique : prédictions sur les molécules validées, résultats tracés (modèle, version, date). **Livré le 25 novembre 2026 par import contrôlé (ADR-0027)**, faute d’accès automatisé disponible. Rapports reportés à J8.1 (PDF et CSV) | Phase 1, points 3 et 6 |
 | J8.1 | Rapports par plante, douze rubriques, en PDF et CSV, natures de données distinguées. **Livré le 28 novembre 2026 (ADR-0030)** : instantané figé, versions archivées, validation par un réviseur ; docking et synthèse IA indiqués « non réalisés » jusqu’à J9 et J10 | Phase 1, point 6 |
-| J9 | Docking : cibles RCSB PDB, préparation reproductible, exécution, visualisation 3D. **Conception arrêtée le 10 décembre 2026 (ADR-0031)** : cible et site de liaison validés par un humain, AutoDock Vina et Meeko dans le worker, calcul bridé sur le serveur partagé, poses archivées, aucun seuil d'affinité présenté comme favorable | Phase 1 si faisable, sinon phase 2 |
+| J9 | **Redéfini le 12 décembre 2026, sur réponse de l’encadrement** : le docking est reporté sans être rejeté (il ne figure pas au protocole de thèse) et le jalon devient le classement des métabolites les mieux documentés d’une plante, pour que l’équipe mène elle-même la toxicologie des réseaux. Conception du docking conservée pour plus tard (ADR-0031) : cible et site de liaison validés par un humain, AutoDock Vina et Meeko dans le worker, calcul borné sur le serveur partagé et parallèle au niveau des couples, poses archivées, classement par cible encadré (témoin re-docké, efficacité du ligand, réviseur qui arrête la liste) mais aucun seuil d'affinité présenté comme favorable | Phase 1 si faisable, sinon phase 2 |
 | J10 | Couche IA documentaire et synthèse assistée, sous validation humaine ; fiche intégrée complète | Module 4 et module 5, phase 2 |
 
 Les fonctions de la phase 3 (données de chromatographie, HPLC, LC-MS/MS, GC-MS, travail collaboratif) restent hors périmètre. L’architecture ne doit pas les empêcher.
@@ -63,7 +63,7 @@ Les fonctions de la phase 3 (données de chromatographie, HPLC, LC-MS/MS, GC-MS,
 
 Ces choix ont été approuvés avec l’ADR-0022.
 
-1. **Découpage** : J7 métabolites, J8 toxicologie et rapports, J9 docking, J10 IA documentaire et fiche intégrée. Le docking est intégré à la phase 1 s’il est faisable dans les délais de la thèse.
+1. **Découpage** : J7 métabolites, J8 toxicologie et rapports, J9 métabolites les mieux documentés, J10 IA documentaire et fiche intégrée. Le docking, d’abord prévu en J9, est reporté : l’encadrement scientifique ne le demande pas pour cette thèse et il pourrait faire l’objet d’un travail distinct.
 2. **Validation** : réservée aux rôles `reviewer` et `admin`, comme pour les identifications.
 3. **Taille du VPS** : KVM 4 recommandé (4 vCPU, 16 Go). Les coûts récurrents, VPS et OpenRouter, sont à déclarer (§ 2.4.17).
 

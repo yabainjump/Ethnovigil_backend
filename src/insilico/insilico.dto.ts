@@ -28,6 +28,11 @@ export class ManualMetaboliteDto {
   @IsOptional() @IsString() @MaxLength(1000) note?: string;
 }
 
+/** Vérification des liens des références d'une plante (ADR-0033). Le job ne prend qu'une espèce : il est borné. */
+export class CheckReferencesDto {
+  @IsUUID() speciesId!: string;
+}
+
 export class ReviewEvidenceDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @IsUUID('all', { each: true }) ids!: string[];
   @IsIn(REVIEW_DECISIONS) decision!: (typeof REVIEW_DECISIONS)[number];

@@ -983,18 +983,19 @@ describe('EthnoVigil API (e2e)', () => {
       .expect(201)
       .expect(({ body }) => expect(body).toMatchObject({ total: 2, unique: 1, duplicates: 1 }));
 
+    // Création et publication vivent dans la console (ADR-0032) : un non-administrateur n'y trouve aucune adresse.
     await request(app.getHttpServer())
-      .post('/api/v1/catalog-packages')
+      .post('/api/v1/tranquil/catalog-packages')
       .set('Authorization', `Bearer ${token}`)
       .send({ slug: 'centre-test', name: 'Centre test', scopeType: 'custom', filters: {} })
-      .expect(403);
+      .expect(404);
     const created = await request(app.getHttpServer())
-      .post('/api/v1/catalog-packages')
+      .post('/api/v1/tranquil/catalog-packages')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ slug: 'centre-test', name: 'Centre test', scopeType: 'custom', filters: {} })
       .expect(201);
     await request(app.getHttpServer())
-      .patch(`/api/v1/catalog-packages/${created.body.id}/publish`)
+      .patch(`/api/v1/tranquil/catalog-packages/${created.body.id}/publish`)
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200)
       .expect(({ body }) => expect(body.itemCount).toBeGreaterThan(0));
@@ -1757,9 +1758,10 @@ describe('EthnoVigil API (e2e)', () => {
     // Le schéma E2E est conservé d'une exécution à l'autre : les analyses restées en file (aucun worker ici) sont closes.
     await dataSource.query(`UPDATE insilico_analyses SET status = 'cancelled' WHERE status IN ('pending','running')`);
 
-    await request(server).get('/api/v1/insilico/settings').set(auth(token)).expect(403);
-    await request(server).patch('/api/v1/insilico/settings').set(auth(adminToken)).send({ maxActivePerUser: 0, maxDailyPerUser: 10 }).expect(400);
-    await request(server).patch('/api/v1/insilico/settings').set(auth(adminToken)).send({ maxActivePerUser: 1, maxDailyPerUser: 500 }).expect(200)
+    // Les quotas se règlent dans la console (ADR-0032) : hors administrateur, l'adresse n'existe pas.
+    await request(server).get('/api/v1/tranquil/insilico/settings').set(auth(token)).expect(404);
+    await request(server).patch('/api/v1/tranquil/insilico/settings').set(auth(adminToken)).send({ maxActivePerUser: 0, maxDailyPerUser: 10 }).expect(400);
+    await request(server).patch('/api/v1/tranquil/insilico/settings').set(auth(adminToken)).send({ maxActivePerUser: 1, maxDailyPerUser: 500 }).expect(200)
       .expect(({ body }) => expect(body).toEqual({ maxActivePerUser: 1, maxDailyPerUser: 500 }));
 
     // Tout utilisateur connecté peut lancer une analyse, sur une espèce validée et dans la limite de ses quotas.
@@ -1814,9 +1816,22 @@ describe('EthnoVigil API (e2e)', () => {
     expect(detail.body.phytochemistry.attribution).toContain('CC BY 4.0');
     expect(detail.body.phytochemistry.metabolites).toHaveLength(1);
     expect(detail.body.phytochemistry.metabolites[0]).toMatchObject({ smiles: 'O=c1c(O)c(-c2ccc(O)c(O)c2)oc2cc(O)cc(O)c12', evidence: [{ doi: '10.0000/a' }, { doi: '10.0000/b' }] });
-    const created = await request(server).post('/api/v1/catalog-packages').set(auth(adminToken))
+    // Classement documentaire (ADR-0033) : deux DOI distincts font deux articles, rien n'est en attente, et aucun
+    // article n'est rattaché à un nom d'espèce douteux.
+    expect(detail.body.phytochemistry.metabolites[0]).toMatchObject({ articleCount: 2, uncertainArticleCount: 0, pendingEvidenceCount: 0 });
+    expect(detail.body.phytochemistry.metabolites[0].evidence[0]).toMatchObject({ referenceCheckResult: null, referenceCheckedAt: null });
+
+    // La vérification des liens est un acte de revue : un collecteur ne peut pas la demander.
+    await request(server).post('/api/v1/insilico/reference-checks').set(auth(token)).send({ speciesId: validated }).expect(403);
+    await request(server).post('/api/v1/insilico/reference-checks').set(auth(reviewerToken)).send({ speciesId: validated, extra: true }).expect(400);
+    const checkJob = await request(server).post('/api/v1/insilico/reference-checks').set(auth(reviewerToken)).send({ speciesId: validated }).expect(201);
+    const [checkRow] = await dataSource.query<Array<{ kind: string; status: string }>>('SELECT kind, status FROM insilico_analyses WHERE id = $1', [checkJob.body.id]);
+    expect(checkRow).toMatchObject({ kind: 'reference_check', status: 'pending' });
+    await dataSource.query(`UPDATE insilico_analyses SET status = 'cancelled' WHERE id = $1`, [checkJob.body.id]);
+
+    const created = await request(server).post('/api/v1/tranquil/catalog-packages').set(auth(adminToken))
       .send({ slug: `phyto-${suffix}`, name: 'Phytochimie test', scopeType: 'family', filters: { genus: `Testchemia${suffix}` } }).expect(201);
-    await request(server).patch(`/api/v1/catalog-packages/${created.body.id}/publish`).set(auth(adminToken)).expect(200);
+    await request(server).patch(`/api/v1/tranquil/catalog-packages/${created.body.id}/publish`).set(auth(adminToken)).expect(200);
     const offline = await request(server).get(`/api/v1/catalog-packages/${created.body.id}/phytochemistry`).set(auth(token)).expect(200);
     expect(offline.body).toMatchObject({ total: 1, pages: 1, items: [{ speciesId: validated, metabolites: [{ inchikey }] }] });
     const [{ count }] = await dataSource.query<Array<{ count: number }>>(`SELECT count(*)::int AS count FROM audit_events WHERE entity_type = 'species_metabolite_evidence' AND entity_id = ANY($1::uuid[])`, [ids]);
@@ -1910,13 +1925,14 @@ describe('EthnoVigil API (e2e)', () => {
   }, 30_000);
 
   it('restricts role changes to administrators and invalidates stale-role tokens', async () => {
+    // Le changement de rôle est passé dans la console (ADR-0032) : un réviseur reçoit la réponse d'une adresse inconnue.
     await request(app.getHttpServer())
-      .patch(`/api/v1/users/${otherUserId}/role`)
+      .patch(`/api/v1/tranquil/users/${otherUserId}/role`)
       .set('Authorization', `Bearer ${reviewerToken}`)
       .send({ role: 'reviewer' })
-      .expect(403);
+      .expect(404);
     await request(app.getHttpServer())
-      .patch(`/api/v1/users/${otherUserId}/role`)
+      .patch(`/api/v1/tranquil/users/${otherUserId}/role`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ role: 'reviewer' })
       .expect(200)
@@ -1926,4 +1942,81 @@ describe('EthnoVigil API (e2e)', () => {
       .set('Authorization', `Bearer ${otherToken}`)
       .expect(401);
   });
+
+  it('serves the administration console to administrators only and answers everyone else like an unknown address (ADR-0032)', async () => {
+    const server = app.getHttpServer();
+    const auth = (value: string) => ({ Authorization: `Bearer ${value}` });
+    const sections = ['overview', 'reviews', 'users', 'compute', 'sync', 'audit'];
+
+    // Un refus doit être indiscernable d'une adresse qui n'existe pas : mêmes champs, même message, même statut.
+    const unknown = await request(server).get('/api/v1/tranquil-inexistant').expect(404);
+    const shape = (body: Record<string, unknown>) => ({ ...body, timestamp: null, path: null });
+    for (const section of sections) {
+      for (const headers of [undefined, auth(token), auth(reviewerToken), auth('jeton.invalide.ici')]) {
+        const refused = headers
+          ? await request(server).get(`/api/v1/tranquil/${section}`).set(headers).expect(404)
+          : await request(server).get(`/api/v1/tranquil/${section}`).expect(404);
+        expect(shape(refused.body)).toEqual(shape(unknown.body));
+      }
+    }
+
+    // Les six sections répondent à l'administrateur, et leurs requêtes SQL s'exécutent sur la vraie base.
+    const read = async (section: string) => (await request(server).get(`/api/v1/tranquil/${section}`).set(auth(adminToken)).expect(200)).body;
+    const overview = await read('overview');
+    expect(overview.accounts.admins).toBeGreaterThanOrEqual(1);
+    expect(overview.collection.surveys).toBeGreaterThan(0);
+    expect(typeof overview.reviews.total).toBe('number');
+    expect(overview.sync).toEqual({ conflicts: expect.any(Number), rejected: expect.any(Number) });
+    expect((await read('reviews')).queues).toHaveLength(9);
+    const sync = await read('sync');
+    expect(sync.conflicts.length).toBeGreaterThan(0);
+    expect(sync.rejected.length).toBeGreaterThan(0);
+    const compute = await read('compute');
+    expect(Array.isArray(compute.analyses) && Array.isArray(compute.submissions)).toBe(true);
+
+    // Aucun contenu de terrain ne sort de la console : ni instantané de conflit, ni fiche, ni position. Les noms de
+    // champs sont relevés récursivement ; une valeur peut contenir un code comme `invalid_payload`, un champ non.
+    const fieldNames = (value: unknown, found = new Set<string>()): Set<string> => {
+      if (Array.isArray(value)) value.forEach((item) => fieldNames(item, found));
+      else if (value && typeof value === 'object') {
+        for (const [key, nested] of Object.entries(value)) { found.add(key); fieldNames(nested, found); }
+      }
+      return found;
+    };
+    const names = fieldNames([overview, sync, compute, await read('audit'), await read('users')]);
+    for (const forbidden of ['snapshot', 'localSnapshot', 'serverSnapshot', 'payload', 'response', 'latitude', 'longitude', 'vernacularName', 'localName', 'notes', 'photos']) {
+      expect([...names], `la console ne doit pas renvoyer ${forbidden}`).not.toContain(forbidden);
+    }
+
+    // Le journal est paginé et filtrable ; la liste des comptes se cherche par identité.
+    const audit = (await request(server).get('/api/v1/tranquil/audit?page=1&pageSize=5&entityType=user').set(auth(adminToken)).expect(200)).body;
+    expect(audit.items.length).toBeLessThanOrEqual(5);
+    expect(audit.items.every((row: { entityType: string }) => row.entityType === 'user')).toBe(true);
+    expect(audit.entityTypes).toContain('user');
+    const accounts = (await request(server).get('/api/v1/tranquil/users?query=admin@example.test').set(auth(adminToken)).expect(200)).body;
+    expect(accounts.items).toHaveLength(1);
+    expect(accounts.items[0]).toMatchObject({ email: 'admin@example.test', role: 'admin', active: true });
+
+    // Garde-fous : l'administrateur ne peut agir ni sur son propre rôle, ni sur sa propre activité.
+    await request(server).patch(`/api/v1/tranquil/users/${adminId}/role`).set(auth(adminToken)).send({ role: 'collector' }).expect(409);
+    await request(server).patch(`/api/v1/tranquil/users/${adminId}/activation`).set(auth(adminToken)).send({ active: false }).expect(409);
+    await request(server).patch(`/api/v1/tranquil/users/${randomUUID()}/role`).set(auth(adminToken)).send({ role: 'collector' }).expect(404);
+    await request(server).patch(`/api/v1/tranquil/users/${otherUserId}/role`).set(auth(adminToken)).send({ role: 'collector', extra: true }).expect(400);
+
+    // Désactivation d'un compte : auditée une seule fois, même si la décision est rejouée.
+    const before = await dataSource.query<Array<{ count: number }>>(
+      `SELECT count(*)::int AS count FROM audit_events WHERE entity_type = 'user' AND entity_id = $1`, [otherUserId]);
+    await request(server).patch(`/api/v1/tranquil/users/${otherUserId}/activation`).set(auth(adminToken)).send({ active: false })
+      .expect(200).expect(({ body }) => expect(body).toMatchObject({ active: false, changed: true }));
+    await request(server).patch(`/api/v1/tranquil/users/${otherUserId}/activation`).set(auth(adminToken)).send({ active: false })
+      .expect(200).expect(({ body }) => expect(body.changed).toBe(false));
+    const after = await dataSource.query<Array<{ count: number }>>(
+      `SELECT count(*)::int AS count FROM audit_events WHERE entity_type = 'user' AND entity_id = $1`, [otherUserId]);
+    expect(after[0].count).toBe(before[0].count + 1);
+    await request(server).patch(`/api/v1/tranquil/users/${otherUserId}/activation`).set(auth(adminToken)).send({ active: true }).expect(200);
+
+    // Les quotas d'analyses restent réglables depuis la console.
+    await request(server).get('/api/v1/tranquil/insilico/settings').set(auth(adminToken)).expect(200)
+      .expect(({ body }) => expect(body).toMatchObject({ maxActivePerUser: expect.any(Number), maxDailyPerUser: expect.any(Number) }));
+  }, 30_000);
 });

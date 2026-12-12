@@ -568,6 +568,137 @@ Avec `KEEP_DAILY=3` et `KEEP_MONTHLY=2`, sur huit passages du 28 décembre 2026 
 Non vérifié : l'exécution réelle sur le serveur, la ligne cron, et `update-ethnovigil-postgres.sh` de bout en bout
 (il demande une vraie mise à jour `micromamba`). Les deux scripts passent `bash -n`.
 
+## Console d'administration `/tranquil` — 12 décembre 2026
+
+**Tests automatisés ajoutés** (19 tests unitaires en 5 fichiers, et un test de bout en bout) :
+
+- `tranquil-rules.spec.ts` (backend, 5 tests) : refus d'agir sur son propre compte, refus de retirer son rôle au
+  dernier administrateur actif, actions ordinaires autorisées, files de revue vides conservées, attente jamais
+  négative ;
+- `tranquil.guard.spec.ts` (backend, 3 tests) : une application Nest/Fastify minimale, sans base, compare le refus de
+  la console à l'appel d'une adresse inexistante ;
+- `tranquil-queries.spec.ts` (backend, 3 tests) : relit le source du dépôt, commentaires retirés, et vérifie que les
+  tables de terrain (`surveys`, `observations`, `botanical_photos`) n'y sont lues qu'en `count(*)`, qu'aucune colonne
+  de contenu ou de position n'y est sélectionnée, et que seuls le statut et le code sortent de `sync_operations.response` ;
+- `tranquil.guard.spec.ts` (frontend, 3 tests) : la section s'ouvre sur le web pour un administrateur, ne correspond
+  ni pour un enquêteur, ni pour un réviseur, ni pour un visiteur, et n'existe pas dans l'application Android ;
+- `console-format.spec.ts` (frontend, 5 tests) : décodage d'un changement de rôle du journal, code inconnu affiché tel
+  quel plutôt que masqué, pluriel de l'attente, dates en clair et valeur absente, noms des rôles en français.
+
+**Réponse identique à celle d'une adresse inexistante.** La propriété demandée par l'ADR-0032 a été vérifiée en
+comparant les deux corps de réponse, relevés en exécution :
+
+```
+inconnue : {"statusCode":404,"message":"Not Found","timestamp":"…","path":"/api/v1/adresse-qui-n-existe-pas"}
+refus    : {"statusCode":404,"message":"Not Found","timestamp":"…","path":"/api/v1/tranquil/overview"}
+```
+
+Seul `path` diffère, et il n'est que l'écho de l'adresse demandée : il est tout aussi présent sur une route inconnue.
+Aucun `401` ni `403` n'apparaît, pour aucune des causes de refus (jeton absent, jeton invalide, compte non
+administrateur).
+
+**Test de bout en bout, contre PostgreSQL** (`app.e2e-spec.ts`, ADR-0032). Les requêtes SQL de la console sont
+écrites à la main : elles ne valent que si elles s'exécutent. Le test couvre, sur la base de recette remplie par les
+26 tests qui le précèdent :
+
+- les six sections refusées sans jeton, avec un jeton invalide, pour un collecteur et pour un réviseur — les quatre
+  corps de réponse sont comparés champ à champ à celui d'une adresse inexistante, `timestamp` et `path` mis à part ;
+- les six sections servies à l'administrateur, avec les effectifs attendus, neuf files de revue, les conflits et les
+  envois refusés réellement présents en base ;
+- les noms de champs relevés récursivement dans cinq réponses : aucun `snapshot`, `payload`, `response`, `latitude`,
+  `longitude`, `notes` ni `photos` ;
+- la pagination et le filtre du journal, la recherche d'un compte par courriel ;
+- les refus `409` sur son propre rôle et sa propre activité, le `404` sur un compte inconnu, le `400` sur un champ
+  inattendu ;
+- la désactivation d'un compte : auditée une fois, et pas une seconde quand la même décision est rejouée (compté en
+  base avant et après) ;
+- les quotas d'analyses lus depuis la console.
+
+**Régression trouvée par ces tests.** Quatre routes avaient changé d'adresse, mais les tests de bout en bout
+appelaient encore les anciennes : ils ont été corrigés, et leurs attentes `403` sont devenues `404`, puisque la
+console ne confirme pas son existence.
+
+**Vérifications d'ensemble.** Backend : `npm run lint`, `npm test` (57 tests, 16 fichiers, contre 51 en 14 fichiers
+avant), `npm run test:e2e` (27 tests, contre 26 avant) et `npm run build` réussis. Frontend :
+`npx tsc -p tsconfig.app.json --noEmit`, `npm run lint`, `npm test` (121 tests, 29 fichiers, contre 113 en 27 avant)
+et le build de production inclus dans `npm test` réussis, sans dépassement de budget ; les six sections de la console
+sont servies en chargement différé.
+
+**Examen visuel, 12 décembre 2026.** L'API a été démarrée sur le schéma de recette `ethnovigil_e2e`, déjà rempli
+par les tests de bout en bout (5 comptes, 6 enquêtes, 17 observations, 2 conflits, 16 envois refusés, 83 événements
+d'audit), et le serveur de développement Angular sur `localhost:4200`. Edge sans interface, piloté par le protocole
+DevTools à 1440 × 900, s'est connecté comme administrateur puis a parcouru les six sections ; les pages plus hautes
+que l'écran ont reçu une seconde capture après défilement. **Aucune erreur de console** sur aucune des six pages.
+
+Cinq défauts ont été vus et corrigés :
+
+- **la section Calcul n'avait pas les paquets du catalogue**, alors que l'ADR-0032 les y place et que les routes
+  serveur existaient : liste, création et publication ont été ajoutées, avec leur confirmation ;
+- **la liste déroulante de rôle affichait partout « Enquêteur »** : `[value]` sur le `select` est appliqué avant que
+  `@for` ne crée les options, qui le remplacent ; l'attribut `selected` porte désormais sur l'option ;
+- **les motifs de refus et la plupart des actions du journal s'affichaient en anglais technique**
+  (`pregnancy_month_without_pregnancy`, `results_uploaded`) : les tables de libellés ont été complétées à partir des
+  codes réellement émis par le serveur et relevés en base ;
+- **les dénombrements étaient toujours au pluriel** (« 1 administrateurs », « 5 compte(s) ») : deux fonctions
+  d'accord, testées, les remplacent ;
+- **le champ de recherche coupait son indication** (« Nom, téléphone ou e-mai ») : il a maintenant une largeur
+  minimale.
+
+La chaîne d'écriture a été exercée depuis l'interface, et non seulement par l'API : création d'un paquet au
+formulaire (brouillon, 0 espèce), publication après confirmation (7 espèces, version incrémentée), puis suppression
+du paquet d'essai du schéma de recette.
+
+Quatre tests frontend ont été ajoutés pour les paquets (`tranquil-compute.component.spec.ts` : portée écrite avec
+son filtre, identifiant refusé sans appel au serveur, filtre obligatoire selon la portée, envoi et remise à zéro du
+formulaire) et trois pour les libellés et les accords. Frontend après corrections : lint, 128 tests (30 fichiers) et
+build de production réussis.
+
+**Écran étroit, 820 px et 390 px.** Les six sections ont été reprises aux deux largeurs, toujours sans erreur de
+console. Quatre défauts de plus, corrigés :
+
+- **toute la page débordait horizontalement** dès qu'un tableau était plus large que l'écran, phrases d'introduction
+  comprises : dans une grille, un enfant impose la largeur de son contenu tant qu'il n'a pas `min-width: 0`. La
+  colonne de contenu l'a maintenant, et seul le tableau défile, dans son cadre ;
+- **la bande de navigation occupait le tiers de l'écran** sur une page courte : les deux rangées de la grille se
+  partageaient la hauteur, faute de `grid-template-rows: auto 1fr` ;
+- **le mot « Console » chevauchait la première section**, les éléments de la bande se comprimant les uns les autres ;
+  il s'efface désormais derrière son logo sous 900 px, ce qui laisse les six sections tenir à 820 px ;
+- **un libellé se retrouvait seul en bout de ligne**, séparé de son champ (« Portée » sans sa liste) : chaque paire est
+  maintenant insécable.
+
+Écart assumé, et corrigé dans `design.md` qui décrivait autre chose : les tableaux **ne deviennent pas des cartes
+empilées** sous 900 px ; ils défilent horizontalement dans leur cadre. À 390 px, un tableau de sept colonnes demande
+donc un geste latéral.
+
+**Console en Angular seul, 12 décembre 2026** (amendement de l'ADR-0032). Les trois dernières dépendances
+d'Ionic — `ion-content`, `ion-icon`, `AlertController` — ont été retirées de la console. Ce qui a été vérifié :
+
+- `console-confirm.component.spec.ts` (3 tests) : la question s'affiche et « Confirmer » rend vrai ; « Annuler » rend
+  faux ; une fermeture sans réponse, celle d'Échap ou d'un clic hors du cadre, rend faux elle aussi. jsdom 27 connaît
+  `HTMLDialogElement` mais n'en expose que l'attribut `open` : `src/test-setup.ts` lui ajoute `show`, `showModal` et
+  `close`, qui se bornent à ouvrir, fermer et annoncer la fermeture. Le fond assombri, le piège au clavier et la
+  touche Échap restent l'affaire du navigateur et ont été vérifiés à l'écran, pas ici ;
+- suite complète du frontend : lint, **131 tests (31 fichiers)**, contre 128 en 30 avant ;
+- **budget de style relevé**, car la construction de production échouait : la feuille de la console pèse 8 kB une
+  fois compilée, au-dessus des 6 kB hérités du gabarit Angular pour un style de composant. Le seuil passe à 9 kB
+  d'avertissement et 12 kB d'erreur ; les feuilles des écrans de terrain, dix fois plus petites, restent surveillées ;
+- à l'écran, en 1440, 820 et 390 px, toujours sans erreur de console : la boîte de confirmation s'ouvre au centre, le
+  clavier se pose sur « Annuler », Échap et « Annuler » la referment sans rien changer à la ligne visée, et
+  « Confirmer » publie bien le paquet (essai réel, paquet supprimé ensuite du schéma de recette) ;
+- à 390 px, la boîte mesure 358 px et tient dans l'écran : fixer `max-width` seul levait la borne que le navigateur
+  applique à un `dialog`, elle est désormais `min(420px, calc(100% - 32px))` ;
+- corrigé pendant cet examen : le défilement emportait la colonne latérale avec le contenu, héritage de l'enveloppe
+  `ion-content`. La coque ne défile plus ; sur grand écran la navigation reste en place, et seule la zone de contenu
+  défile ;
+- écart relevé en retirant les règles de style devenues mortes : les cartes de liste vide n'ont jamais porté
+  l'**icône grise de 32 px** que `design.md` leur prêtait, seulement leur phrase. Le document dit désormais ce qui est
+  fait, comme pour les tableaux.
+
+**Non vérifié** : la console en production ; sur un vrai appareil tactile (le défilement de la bande et des tableaux
+n'a été exercé qu'au script) ; le comportement d'un compte **désactivé** ou d'un **jeton expiré**, qui dépend
+d'`AuthGuard` (la garde ne distingue toutefois aucune cause de refus) ; le verrou applicatif sous accès concurrents,
+exercé ici en séquence seulement.
+
 ## Page d'accueil web — 3 décembre 2026
 
 - **Tests automatisés** (`landing.page.spec.ts`, `landing.guard.spec.ts`) :
@@ -594,3 +725,54 @@ Non vérifié : Firefox, Safari, un vrai téléphone, et la page servie en produ
 - **Aperçu des liens** : balises vérifiées dans `index.html` (adresses absolues, image 1200 × 630 de 73 ko).
 
 Non vérifié : la fluidité sur un téléphone d'entrée de gamme, Firefox et Safari, et l'aperçu réel dans WhatsApp, Facebook et LinkedIn, qui demande le site de production.
+
+## Jalon J9, métabolites les mieux documentés — 12 décembre 2026
+
+L'ADR-0033 remplace le docking, reporté, par le classement des molécules d'une plante selon le nombre d'articles
+distincts qui les rapportent, et par le contrôle d'ouverture de chaque référence.
+
+**Tests automatisés ajoutés** (14 tests en 3 fichiers) :
+
+- `insilico.service.spec.ts` (backend, 6 tests) : `countArticles` dédoublonne par DOI puis par identifiant Wikidata,
+  ignore les relations non acceptées, sépare les articles trouvés sous un synonyme GBIF, et ne les compte pas deux
+  fois quand le même article apparaît sous les deux noms ; le tri place la molécule la plus citée d'abord, puis
+  départage par niveau de preuve, puis par nom ;
+- `tests/test_references_db.py` (worker, 4 tests) : une référence qui s'ouvre passe à `resolved`, une référence
+  absente à `not_found`, un service injoignable n'écrit rien et compte l'indisponibilité, et une relation sans DOI est
+  recensée sans être annotée ;
+- `molecule-card.component.spec.ts` (frontend, 4 tests) : singulier et pluriel du compte d'articles, absence des mots
+  « quantité », « teneur » et « abondance » du rendu, mention distincte du nom à vérifier, et distinction entre
+  « lien non vérifié » et « lien introuvable sur doi.org ».
+
+Le test de bout en bout (`app.e2e-spec.ts`) vérifie en plus les compteurs renvoyés par la fiche in silico
+(`articleCount`, `uncertainArticleCount`, `pendingEvidenceCount`) et la route `POST /api/v1/insilico/reference-checks`
+dans ses trois issues : `403` pour un enquêteur, `400` sur un identifiant qui n'est pas un UUID, `201` et un job
+`reference_check` en file pour un réviseur.
+
+**Suites complètes** : backend 63 tests (16 fichiers), bout en bout 27 tests, worker 39 tests, frontend 135 tests
+(32 fichiers) ; lint et build de production réussis des deux côtés. La migration `ReferenceCheck1764400000000` a été
+exécutée sur le schéma de recette et sur la base de travail.
+
+**Défaut corrigé pendant la recette : ordre des références non déterministe.** Le test de bout en bout a échoué après
+la migration, deux références d'une même molécule s'affichant dans l'ordre inverse. Elles partageaient leur
+`created_at` à la milliseconde près, et le nouvel index partiel avait changé le plan d'exécution. Le tri a été
+complété (`ORDER BY e.species_id, m.inchikey, e.created_at, e.reference_doi NULLS LAST, e.id`). Ce n'était pas un
+défaut du test : un rapport archivé doit se relire à l'identique.
+
+**Défaut corrigé avant exécution : contrainte de job amputée.** La rédaction initiale de la migration réécrivait
+`insilico_analyses_kind_check` sans `toxicity_import`, ajouté par la migration de J8. Les quatre valeurs sont
+désormais listées.
+
+**Examen à l'écran**, sur le schéma de recette, avec dix relations de démonstration supprimées après coup, Edge sans
+interface, aucune erreur de console : le classement s'affiche dans l'ordre attendu — « Cité par 3 articles » puis
+« dont 1 sous un nom à vérifier », les molécules à deux articles, enfin une molécule sans article accompagnée de
+« et 1 relation encore à examiner » —, la phrase qui explique le classement et le bouton « Vérifier les liens des
+références » sont présents, et chaque référence s'ouvre dans un nouvel onglet. Le contrôle des liens a ensuite été
+lancé sur douze références : les deux DOI réels sont passés à « lien vérifié le 12 décembre 2026 », les dix DOI
+fabriqués à « lien introuvable sur doi.org », sans qu'aucune relation soit écartée.
+
+`design.md` décrit depuis le même jour, avec l'autorisation reçue, la phrase d'ouverture, le compte d'articles sur la
+carte molécule et les trois états du lien.
+
+Non vérifié : une plante réelle portant plusieurs centaines de références, et donc la durée réelle du contrôle et son
+comportement au-delà des 300 références d'une exécution.

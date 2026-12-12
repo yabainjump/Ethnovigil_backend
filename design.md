@@ -275,6 +275,7 @@ Le formulaire garde ses 7 étapes. Les champs de la fiche papier s’insèrent d
   - le nom (3 lignes au plus, nom complet en infobulle) ;
   - la formule et la masse au format français ;
   - la famille chimique (voie › superclasse › classe) ;
+  - le compte d’articles, décrit à la section suivante, placé **avant** la pastille de niveau ;
   - une pastille de niveau de preuve : Sauge pour rapporté, bleu pour identifié, violet pour quantifié ;
   - les avertissements de structure en ambre ;
   - un `details` « sources et identifiants » : DOI en lien, version LOTUS ou saisie d’un chercheur, nom trouvé, InChIKey et lien PubChem.
@@ -289,6 +290,38 @@ Le formulaire garde ses 7 étapes. Les champs de la fiche papier s’insèrent d
   Les listes s’affichent par 12, avec un bouton « Afficher plus ».
 - **Saisie manuelle** : `details` « Ajouter un métabolite publié (CID PubChem + DOI) », avec les champs CID, DOI, niveau de preuve, partie, extrait, méthode et remarque, puis le bouton plein « Envoyer pour vérification ».
 - **Hors ligne** : une phrase d’état remplace le lancement, et seules les molécules acceptées et mises en cache s’affichent, dessinées sur l’appareil. Une fiche reconstituée depuis un paquet catalogue porte une note ambre en tête. L’attribution LOTUS (CC BY 4.0) et la mention RDKit.js figurent en pied de carte.
+
+## Métabolites les mieux documentés — J9 (ADR-0033)
+
+Le classement n’ajoute aucune carte ni aucun écran : il change l’**ordre** des molécules acceptées et ajoute trois
+textes. Rien n’est masqué, rien n’est coupé — toutes les molécules citées restent affichées, par 12 comme en J7.
+
+- **Phrase d’ouverture** sous le titre « Molécules acceptées (n) », en texte secondaire gris, avant la grille :
+  « Les molécules sont classées par le nombre d’articles qui les rapportent dans cette plante, la plus citée d’abord.
+  Ce nombre compte des publications : il ne dit pas en quelle quantité la molécule est présente. Chaque référence
+  s’ouvre dans un nouvel onglet. » Elle n’apparaît pas quand la liste est vide. La deuxième phrase est obligatoire :
+  « les plus présents » doit se lire comme « les mieux documentés », jamais comme une mesure. Les mots **quantité**,
+  **teneur**, **abondance** et **concentration** sont proscrits de cet affichage.
+- **Compte d’articles**, sur la carte molécule, entre la famille chimique et la pastille de niveau. Une ligne qui se
+  replie, trois éléments de taille décroissante :
+  - le compte, en Vert Forêt gras : « Cité par 1 article », « Cité par n articles ». Sans article sous le nom de
+    l’espèce : « Aucun article sous le nom de l’espèce » s’il en existe sous un synonyme, sinon « Aucun article
+    recensé ». Le singulier et le zéro sont écrits en toutes lettres ;
+  - les articles trouvés sous un synonyme douteux, en ambre : « dont 1 sous un nom à vérifier ». Ils ne sont jamais
+    additionnés au compte principal ;
+  - les relations encore à examiner, en gris : « et 1 relation encore à examiner ». Elles n’entrent pas dans le
+    compte ; la mention dit seulement que la liste n’est pas arrêtée.
+- **État du lien**, dans le `details` « sources et identifiants », en petit texte sous chaque référence : « lien
+  vérifié le 12 décembre 2026 » en gris, « lien introuvable sur doi.org » en ambre, « lien non vérifié » en gris tant
+  que le contrôle n’a pas eu lieu. Une référence sans DOI n’affiche pas d’état. Un lien introuvable **n’écarte pas**
+  la relation et ne change ni le compte, ni l’ordre : il l’annote.
+- **Contrôle des liens** (réviseurs, administrateur) : bouton contour de petite taille « Vérifier les liens des
+  références », sous la phrase d’ouverture. Il est désactivé pendant un calcul en cours. Le contrôle est une tâche de
+  fond, jamais une attente à l’écran : l’état des liens se met à jour au rechargement de la fiche.
+- **Revue et rapports** : le même ordre et le même compte servent dans « À valider », dans la rubrique 4 du rapport
+  PDF — colonne « Articles », écrite « 7 » ou « 7 (+2 à vérifier) », avec une note qui rappelle ce que ce nombre
+  compte — et dans le CSV, ligne « Articles qui la rapportent », écrite « 7 pour l’espèce, 2 sous un nom à vérifier ».
+  Une molécule présente à la fois en acceptée et en attente figure dans les deux listes, avec le même compte.
 
 ## Toxicologie — J8
 
@@ -328,6 +361,28 @@ Le formulaire garde ses 7 étapes. Les champs de la fiche papier s’insèrent d
   - **Encadrés** pour les avertissements, aux couleurs de leur nature.
   - **Pied de page** sur chaque page : plante, version, état, début de l'empreinte des données, pagination.
 - **Le CSV** : une ligne par donnée, colonnes Rubrique, Nature, Élément, Attribut, Valeur, Effectif, Part, Source, Date ; s'ouvre dans Excel et se filtre par nature.
+
+## Console d'administration `/tranquil` — ADR-0032
+
+Premier écran du projet pensé pour un **grand écran**, et non pour un téléphone : l'administrateur travaille au bureau, sur des listes. Il reste dans l'application Angular, avec les mêmes jetons de couleur et de typographie ; seule la mise en page change. Il n'existe que sur le web, pour l'administrateur, et l'application Android ne l'embarque pas. Autorisation donnée le 12 décembre 2026.
+
+- **Écrite en Angular seul** : la console n'utilise aucun composant d'Ionic. Elle n'a ni `ion-content`, ni `ion-icon`, ni boîte de dialogue d'Ionic ; son défilement, ses dix icônes (tracés SVG de 20 px, trait de 1,8 px, couleur héritée du texte) et ses confirmations sont à elle. L'application de terrain, elle, reste entièrement Ionic : la console partage ses couleurs et sa typographie, pas ses composants. Décidé le 12 décembre 2026.
+- **Gabarit en deux colonnes**, hors `ion-tabs` : la console occupe tout l'écran, sans barre d'onglets inférieure.
+  - **Colonne latérale** de 248 px, fond `#FFFFFF`, filet droit `#E1EBE6`. En tête, le logo de 28 px et le mot « Console » en Micro/Overline (11 px, 700, `+0.05em`), couleur `#586B64`. Puis six entrées de 44 px, icône de 20 px à gauche : Vue d'ensemble, Comptes, Revues, Calcul, Synchronisation, Journal. L'entrée active prend le fond `#DDEBE1`, le texte `#153F35` en 600 et un liseré gauche de 3 px en `#198368`. Sous un filet, trois liens sortants vers les écrans existants (Localités, Dictionnaire, Catalogue), suivis de « Quitter la console », qui revient au tableau de bord.
+  - **Zone de contenu** sur fond `#F8F9F5`, padding de 24 px, largeur maximale de 1 200 px. Titre de section en Display (24 px, 800) et, dessous, une phrase grise qui dit ce que la section montre.
+  - **Sous 900 px de large**, la colonne latérale passe au-dessus du contenu en bande horizontale défilante, haute d'une seule entrée : le mot « Console » disparaît derrière son logo, séparé des sections par un filet, et les entrées se resserrent pour que les six tiennent sur une tablette. Les liens vers les écrans existants et « Quitter la console » suivent dans la même bande, atteints en la faisant défiler.
+  - **Les tableaux ne se transforment pas en cartes** : ils défilent horizontalement dans leur propre cadre, la page elle-même ne débordant jamais. Sur un téléphone, un tableau de sept colonnes demande donc un geste latéral pour être lu en entier. La console est faite pour le bureau : elle reste utilisable sur un petit écran sans y être optimisée.
+  - **Les lignes de filtres s'empilent** sous 900 px, chaque libellé restant collé au champ qu'il nomme ; aucun libellé ne se retrouve seul en bout de ligne.
+- **Tuiles de la vue d'ensemble** : cartes blanches, rayon 16 px, bordure `#E1EBE6`, padding 16 px, grille auto-ajustée de 220 px minimum. Libellé en Label/Caption gris, valeur en 28 px/800 `#153F35`, puis une ligne de détail grise. Une tuile dont la valeur appelle une action (échecs de calcul, conflits, revues en attente) prend la valeur en Ambre `#D69A42` dès qu'elle dépasse zéro, jamais en rouge : ce sont des choses à regarder, pas des pannes. La tuile entière est cliquable et mène à sa section.
+- **Tableaux** : fond blanc, rayon 12 px, bordure `#E1EBE6`. En-tête sur `#EBF8F2`, texte `#1F5C4A` en Micro/Overline. Lignes séparées d'un filet `#E1EBE6`, survol `#F8F9F5`, hauteur minimale de 48 px. Les dates s'écrivent en entier (« 3 décembre 2026 »), jamais en relatif seul. Une liste vide affiche une carte centrée : une phrase grise, sans icône ni bouton — la console annonce un manque de données, elle n'en fait pas un événement.
+- **Puces de rôle** : pilule de 11 px/700 — collecteur sur `#DDEBE1`/`#153F35`, réviseur sur `#EAF0FA`/`#2C4A8C`, administrateur sur `#FDF3E1`/`#8A5A12`. Un compte désactivé affiche en plus une pilule grise « désactivé » et sa ligne passe à 55 % d'opacité.
+- **Ancienneté d'une file de revue** : en gris jusqu'à 6 jours, en Ambre à partir de 7, avec le nombre de jours en toutes lettres (« 9 jours d'attente »). Aucun seuil n'est présenté comme une alerte : c'est une information de charge.
+- **Confirmations** : fenêtre de 420 px au plus, posée sur l'élément `dialog` du navigateur — fond assombri, piège au clavier et fermeture par Échap viennent de lui, non d'une bibliothèque. Un titre en 18 px/700, la phrase d'explication en dessous, puis « Annuler » et « Confirmer » alignés à droite. Toute fermeture qui n'est pas « Confirmer » — Échap, clic hors du cadre, Annuler — vaut refus : aucune action de la console ne part sur un geste ambigu.
+- **Actions sur un compte** : boutons contour de 36 px en bout de ligne. Toute action ouvre une **confirmation** qui nomme la personne et l'effet (« Dédé Ngo perdra l'accès à la plateforme dès sa prochaine requête. »). Les deux actions interdites — agir sur son propre compte, retirer le dernier administrateur actif — n'affichent pas de bouton désactivé : le bouton est absent, et une phrase grise en bout de ligne en donne la raison.
+- **Formulaires de la section Calcul** : les quotas d'analyses et la création d'un paquet du catalogue tiennent sur une ligne de champs, alignés à gauche et repliés si l'écran se rétrécit. Un champ de saisie fait au moins 260 px, pour que son indication reste entière. La portée d'un paquet commande le champ qui la suit : une région ou une famille demandent une valeur, « tout le catalogue validé » n'en demande aucune et le champ disparaît. Un paquet en brouillon porte son état en Ambre : il n'est encore sur aucun téléphone. Publier ouvre une confirmation qui nomme le paquet et dit ce qui en découle.
+- **Ce que la console ne montre jamais** : aucune parole de répondant, aucun contenu de fiche, aucune coordonnée, aucun instantané de synchronisation. Les sections Synchronisation et Journal n'affichent que des comptes, des dates, des types et des codes.
+- **Codes du serveur traduits, jamais masqués** : un motif de refus de synchronisation, une action du journal et un type d'élément s'affichent en français quand la console sait les nommer, et tels quels sinon. Une nouveauté du serveur reste donc lisible sans attendre une mise à jour de l'interface. Les motifs décrivent l'incohérence relevée (« Mois de grossesse sans grossesse déclarée »), jamais le contenu de la fiche.
+- **Les revues sont en lecture seule** : chaque ligne porte un lien « Ouvrir » vers l'écran où un réviseur décide. Aucun bouton d'acceptation ou de rejet n'existe dans la console.
 
 ---
 

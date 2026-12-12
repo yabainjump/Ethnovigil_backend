@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
-import type { InsilicoSettingsDto, ManualMetaboliteDto, ReviewEvidenceDto, StartPhytochemistryDto } from './insilico.dto.js';
+import type { CheckReferencesDto, InsilicoSettingsDto, ManualMetaboliteDto, ReviewEvidenceDto, StartPhytochemistryDto } from './insilico.dto.js';
 import { InsilicoRepository, type NewAnalysis, type QuotaSettings, type QuotaUsage, type SpeciesSummary } from './insilico.repository.js';
 import { LOTUS_ATTRIBUTION } from './phytochemistry-read.js';
 
@@ -58,6 +58,14 @@ export class InsilicoService {
       pubchemCid: input.pubchemCid, referenceDoi: normalizeDoi(input.referenceDoi), evidenceLevel: input.evidenceLevel,
       plantPart: text(input.plantPart), extractType: text(input.extractType), method: text(input.method), note: text(input.note),
     } });
+  }
+
+  /**
+   * Vérifie auprès de doi.org les références que personne n'a encore contrôlées (ADR-0033). Réservé aux réviseurs
+   * et à l'administrateur : c'est un acte de revue, et il sort sur le réseau.
+   */
+  checkReferences(input: CheckReferencesDto, user: AuthenticatedUser) {
+    return this.enqueue({ kind: 'reference_check', speciesId: input.speciesId, requestedBy: user.id, parameters: {} });
   }
 
   async cancel(id: string, user: AuthenticatedUser) {

@@ -35,6 +35,6 @@ import { ScientificEnrichmentService } from './scientific-enrichment.service.js'
     ScientificEnrichmentService,
     CatalogPackageService,
   ],
-  exports: [SpeciesService],
+  exports: [SpeciesService, CatalogPackageService],
 })
 export class SpeciesModule {}

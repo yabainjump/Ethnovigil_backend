@@ -20,7 +20,7 @@ Toutes les routes sont sous `/api`. La santé `GET /api/health` reste publique. 
 | POST/GET/PATCH | `/api/v1/identifications/...` | selon rôle | proposition, file, historique et décision motivée |
 | GET/POST/PATCH | `/api/v1/ai/readiness`, `/dataset/...` | reviewer/admin | préparation dataset, qualité et manifeste |
 | POST | `/api/v1/ai/predict` | authentifiée | `503` tant qu’aucun modèle validé n’est intégré |
-| PATCH | `/api/v1/users/:id/role` | admin | changement de rôle audité; invalide les anciens JWT |
+| GET/PATCH | `/api/v1/tranquil/...` | admin | console d’administration (ADR-0032); tout autre appelant reçoit `404` |
 | GET | `/api/v1/surveys` | authentifiée | enquêtes autorisées, 200 maximum |
 | POST | `/api/v1/surveys` | collecteur/admin | crée un UUID client stable |
 | GET | `/api/v1/surveys/:id` | propriétaire, relecteur ou admin | enquête autorisée |
@@ -118,7 +118,7 @@ Sauvegarde logique : `pg_dump --format=custom --file=ethnovigil.dump "$env:DATAB
 Les erreurs externes sont bornées et ne renvoient ni secret ni contenu scientifique sensible. Les routes d’import ne sont jamais publiques.
 
 - `GET /api/v1/catalog-packages` : paquets publiés ciblés; admin voit aussi les brouillons.
-- `POST /api/v1/catalog-packages` et `PATCH /:id/publish` : création et matérialisation d’un paquet, admin.
+- `POST /api/v1/tranquil/catalog-packages` et `PATCH /api/v1/tranquil/catalog-packages/:id/publish` : création et matérialisation d’un paquet, admin (déplacées par l’ADR-0032).
 - `GET /api/v1/catalog-packages/:id/species` : contenu paginé d’un paquet publié pour cache local.
 
 **Localités proposées (J5.3, ADR-0021)** : `GET /api/v1/localities` renvoie les localités actives à tout compte connecté, triées par position. Les routes suivantes sont réservées à l’administrateur : `GET /api/v1/localities/all` (actives et désactivées), `POST /api/v1/localities` (`name` de 1 à 160 caractères visibles, `position` facultative de 0 à 10 000) et `PATCH /api/v1/localities/:id` (`name`, `position`, `active`). Un nom déjà présent, casse ignorée, renvoie `409`. Il n’y a pas de suppression : une localité est désactivée. Chaque écriture est auditée (`entity_type = locality`). La localité d’une enquête reste un texte libre, sans lien vers cette table.
@@ -148,12 +148,13 @@ Les erreurs externes sont bornées et ne renvoient ni secret ni contenu scientif
   - `GET /api/v1/literature/signals` : pistes à investiguer (`frequent-system`, `undocumented-term`, `serious-outcome`).
 
 **Phytochimie in silico (J7, ADR-0026)**, routes authentifiées. Le calcul est fait par le worker `science/`, qui n’a pas de port réseau :
-  - `GET /api/v1/insilico/species/:id` : compteurs, version LOTUS, quotas, analyses récentes et molécules acceptées ; les molécules à valider sont réservées aux réviseurs et à l’administrateur. Un collecteur reçoit `404` pour une espèce non validée ;
+  - `GET /api/v1/insilico/species/:id` : compteurs, version LOTUS, quotas, analyses récentes et molécules acceptées, classées par nombre d’articles distincts qui les rapportent (ADR-0033) ; les molécules à valider sont réservées aux réviseurs et à l’administrateur. Un collecteur reçoit `404` pour une espèce non validée ;
   - `POST /api/v1/insilico/analyses` `{ speciesId, useGbifSynonyms? }` : tout utilisateur connecté. Espèce non validée `400`, quota atteint `429`, analyse déjà en file ou en cours `409` ;
   - `POST /api/v1/insilico/manual-metabolites` `{ speciesId, pubchemCid, referenceDoi, evidenceLevel, plantPart?, extractType?, method?, note? }` : DOI et CID validés à l’entrée (`400`), puis vérifiés par le worker ;
   - `PATCH /api/v1/insilico/analyses/:id/cancel` : demandeur ou administrateur (`403` sinon, `409` si l’analyse est finie) ;
   - `PATCH /api/v1/insilico/evidence/review` `{ ids (1 à 500), decision, note? }` : réviseurs et administrateur, audité par relation. Une analyse dont toutes les relations sont examinées passe à `completed` ;
-  - `GET|PATCH /api/v1/insilico/settings` : quotas par utilisateur, administrateur seulement ;
+  - `POST /api/v1/insilico/reference-checks` `{ speciesId }` : réviseurs et administrateur (`403` sinon), `400` si l’identifiant n’est pas un UUID. Met en file un job `reference_check` qui demande à doi.org si chaque référence encore non vérifiée de l’espèce s’ouvre (ADR-0033). Au plus 300 références par exécution ; un service indisponible n’écrit rien, et un lien introuvable annote la relation sans jamais l’écarter ;
+  - `GET|PATCH /api/v1/tranquil/insilico/settings` : quotas par utilisateur, administrateur seulement (déplacées par l’ADR-0032) ;
   - `GET /api/v1/catalog-packages/:id/phytochemistry?page=` : molécules acceptées des espèces d’un paquet publié, par 20 espèces, pour la consultation hors ligne. Le détail `GET /api/v1/species/:id` contient aussi `phytochemistry`.
 
 **Toxicologie prédictive (J8, ADR-0027)**, routes authentifiées. Le serveur n’exécute aucun modèle et n’appelle aucun service de prédiction :
@@ -164,3 +165,16 @@ Les erreurs externes sont bornées et ne renvoient ni secret ni contenu scientif
   - `PATCH /api/v1/insilico/toxicity/submissions/:id/cancel` : demandeur ou administrateur ;
   - `PATCH /api/v1/insilico/toxicity/predictions/review` `{ ids (1 à 1000), decision, note? }` : réviseurs et administrateur, audité par prédiction. Un lot entièrement examiné passe à `completed`.
 - **Statistiques** : `GET /api/v1/statistics` accepte le filtre `normalizedTerm`, et ses totaux ajoutent `manifestationsToNormalize` et `observationsToVerify`.
+
+**Console d'administration (ADR-0032)**, sous `/api/v1/tranquil`, réservée à l'administrateur. Une seule garde (`TranquilGuard`) y applique les contrôles habituels — jeton signé et non expiré, compte actif, rôle relu en base — puis exige le rôle `admin`. **Tout refus renvoie un `404` identique à celui d'une adresse inexistante**, jamais `401` ni `403` : ces routes ne confirment pas leur existence. Le préfixe n'est pas un secret, il figure dans le code servi au navigateur ; la protection reste entièrement portée par la garde.
+
+- `GET /overview` : effectifs par domaine (comptes, collecte, revues, calcul, synchronisation) pour les tuiles.
+- `GET /reviews` : les neuf files de revue, avec effectif, demande la plus ancienne et jours d'attente. Lecture seule : la console ne décide à la place d'aucun réviseur.
+- `GET /users?page=&pageSize=&query=&role=&active=` : comptes paginés (nom, contact, rôle, activité, profil vérifié, date d'inscription).
+- `PATCH /users/:id/role` `{ role }` et `PATCH /users/:id/activation` `{ active }` : audités, `404` si le compte est inconnu, `409` si un garde-fou refuse — agir sur son propre compte, ou retirer son rôle ou son activité au dernier administrateur actif. Un verrou consultatif PostgreSQL sérialise ces actions, sans quoi deux administrateurs agissant au même instant pourraient laisser la plateforme sans administrateur. Rejouer la même décision ne produit aucun audit.
+- `GET /compute` : analyses et lots de prédictions en cours ou en échec récent ; `GET|PATCH /insilico/settings` : quotas d'analyses de l'application.
+- `GET /sync` : conflits et envois refusés, en **métadonnées seulement** (compte, type, date, code). Les instantanés conservés pour résoudre un conflit ne sortent jamais de la base.
+- `GET /audit?page=&pageSize=&entityType=&from=&to=` : journal paginé, et la liste des types d'éléments présents pour alimenter le filtre.
+- `POST /catalog-packages`, `PATCH /catalog-packages/:id/publish` : paquets du catalogue hors ligne.
+
+Aucune réponse de ce préfixe ne porte de parole de répondant, de contenu de fiche ni de coordonnée. La liste des comptes contient des données personnelles : elle n'a pas d'export et reste servie en `no-store`, comme toute l'API.

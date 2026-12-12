@@ -12,6 +12,6 @@ import { ToxicityService } from './toxicity.service.js';
   imports: [AuthModule],
   controllers: [InsilicoController, ToxicityController],
   providers: [InsilicoService, InsilicoRepository, ToxicityService, ToxicityRepository, PrivateFileStorageService],
-  exports: [InsilicoRepository, ToxicityRepository],
+  exports: [InsilicoRepository, ToxicityRepository, InsilicoService],
 })
 export class InsilicoModule {}

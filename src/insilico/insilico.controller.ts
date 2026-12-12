@@ -3,12 +3,12 @@ import { CurrentUser, Roles } from '../auth/auth.decorators.js';
 import { AuthGuard } from '../auth/auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
-import { InsilicoSettingsDto, ManualMetaboliteDto, ReviewEvidenceDto, StartPhytochemistryDto } from './insilico.dto.js';
+import { CheckReferencesDto, ManualMetaboliteDto, ReviewEvidenceDto, StartPhytochemistryDto } from './insilico.dto.js';
 import { InsilicoService } from './insilico.service.js';
 
 /**
  * Analyse in silico, moteur phytochimique (J7). Lancement : tout utilisateur connecté (quotas) ; revue des relations
- * plante–métabolite et réglage des quotas : réviseurs et administrateur. Le calcul est fait par le worker Python.
+ * plante–métabolite : réviseurs et administrateur ; réglage des quotas : console `/tranquil` (ADR-0032). Le calcul est fait par le worker Python.
  */
 @Controller('v1/insilico')
 @UseGuards(AuthGuard, RolesGuard)
@@ -31,13 +31,12 @@ export class InsilicoController {
     return this.service.cancel(id, user);
   }
 
-  @Patch('evidence/review') @Roles('reviewer', 'admin') review(@Body() input: ReviewEvidenceDto, @CurrentUser() user: AuthenticatedUser) {
-    return this.service.review(input, user);
+  @Post('reference-checks') @Roles('reviewer', 'admin') checkReferences(
+    @Body() input: CheckReferencesDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.service.checkReferences(input, user);
   }
 
-  @Get('settings') @Roles('admin') settings() { return this.service.settings(); }
-
-  @Patch('settings') @Roles('admin') updateSettings(@Body() input: InsilicoSettingsDto, @CurrentUser() user: AuthenticatedUser) {
-    return this.service.updateSettings(input, user);
+  @Patch('evidence/review') @Roles('reviewer', 'admin') review(@Body() input: ReviewEvidenceDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.service.review(input, user);
   }
 }

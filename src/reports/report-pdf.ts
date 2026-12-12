@@ -21,6 +21,15 @@ const INK = '#16322A';
 const MUTED = '#5F6B66';
 const MARGIN = 48;
 
+/**
+ * « 7 » ou « 7 (+2 à vérifier) » : les articles trouvés sous un synonyme incertain restent visibles sans se
+ * confondre avec ceux de l'espèce elle-même (ADR-0033, protocole § II.3.4.2).
+ */
+function articles(molecule: { articleCount: number; uncertainArticleCount: number }): string {
+  return molecule.uncertainArticleCount
+    ? `${molecule.articleCount} (+${molecule.uncertainArticleCount} à vérifier)` : String(molecule.articleCount);
+}
+
 interface Column { header: string; width: number; align?: 'left' | 'right' }
 
 /** Rend le PDF d'un rapport depuis son instantané. Même instantané, même contenu. */
@@ -92,8 +101,16 @@ export function renderReportPdf(snapshot: ReportSnapshot, status: ReportStatus, 
   // --- 4 et 5. Métabolites et chimie ---
   rubric(4, 'documentaire');
   if (!snapshot.metabolites.length) note('Aucun métabolite accepté par un réviseur pour cette espèce.', 'documentaire');
-  else table([{ header: 'Métabolite', width: 0.3 }, { header: 'Niveau', width: 0.12 }, { header: 'Partie', width: 0.18 }, { header: 'Source et référence', width: 0.4 }],
-    snapshot.metabolites.map((m) => [m.name, m.level, m.parts.join(', ') || '—', [...m.sources, ...m.references.map((doi) => `doi:${doi}`)].join(' · ')]), 'documentaire');
+  else {
+    // Les molécules arrivent classées par nombre d'articles (ADR-0033) : la colonne le montre, et la note dit ce
+    // que ce nombre compte, pour qu'il ne se lise pas comme une teneur.
+    note('Les molécules sont classées par le nombre d’articles qui les rapportent dans cette plante. '
+      + 'Ce nombre compte des publications ; il ne dit pas en quelle quantité la molécule est présente.', 'documentaire');
+    table([{ header: 'Métabolite', width: 0.27 }, { header: 'Articles', width: 0.09, align: 'right' }, { header: 'Niveau', width: 0.11 },
+      { header: 'Partie', width: 0.16 }, { header: 'Source et référence', width: 0.37 }],
+    snapshot.metabolites.map((m) => [m.name, articles(m), m.level, m.parts.join(', ') || '—',
+      [...m.sources, ...m.references.map((doi) => `doi:${doi}`)].join(' · ')]), 'documentaire');
+  }
   rubric(5, 'documentaire');
   if (snapshot.metabolites.length) table([{ header: 'Métabolite', width: 0.24 }, { header: 'Formule', width: 0.13 }, { header: 'Masse (Da)', width: 0.11, align: 'right' },
     { header: 'CID', width: 0.1, align: 'right' }, { header: 'Classe chimique', width: 0.42 }],

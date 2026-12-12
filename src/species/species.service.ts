@@ -253,7 +253,7 @@ export class SpeciesService {
         `SELECT o.id,o.local_name,o.identification_status,o.client_updated_at,s.region,s.locality FROM observations o JOIN surveys s ON s.id=o.survey_id WHERE o.confirmed_species_id=$1 AND o.deleted_at IS NULL AND ($2<>'collector' OR s.owner_id=$3) ORDER BY o.client_updated_at DESC LIMIT 100`,
         [id, user.role, user.id],
       ),
-      readPhytochemistry(this.db, [id], ['accepted']),
+      readPhytochemistry(this.db, [id], ['accepted'], { withPending: true }),
     ]);
     return {
       ...item,

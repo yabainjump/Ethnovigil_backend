@@ -17,6 +17,10 @@ export interface DocumentedStatement { category: string; evidence: string; natur
 export interface ReportMetabolite {
   name: string; inchikey: string; formula: string; exactMass: number | null; pubchemCid: number | null; pathway: string; superclass: string;
   chemicalClass: string; level: string; parts: string[]; references: string[]; sources: string[];
+  /** Articles distincts qui rapportent la molécule dans cette plante (ADR-0033). Un décompte, jamais une quantité. */
+  articleCount: number;
+  /** Articles trouvés seulement sous un synonyme à vérifier : le protocole demande de ne pas les confondre. */
+  uncertainArticleCount: number;
 }
 export interface ReportPrediction { category: string; endpoint: string; result: string; confidence: string; model: string; version: string; date: string }
 export interface ReportMoleculeToxicity { name: string; inchikey: string; predictions: ReportPrediction[] }
@@ -123,6 +127,7 @@ export function buildSnapshot(input: SnapshotInput): ReportSnapshot {
       name: metabolite.name, inchikey: metabolite.inchikey, formula: metabolite.formula, exactMass: metabolite.exactMass, pubchemCid: metabolite.pubchemCid,
       pathway: metabolite.npPathway, superclass: metabolite.npSuperclass, chemicalClass: metabolite.npClass || metabolite.classyfireClass,
       level: labelOf(EVIDENCE_LEVEL_LABELS, metabolite.highestLevel),
+      articleCount: metabolite.articleCount, uncertainArticleCount: metabolite.uncertainArticleCount,
       parts: [...new Set(metabolite.evidence.map((evidence) => evidence.plantPart).filter(Boolean))],
       references: [...new Set(metabolite.evidence.map((evidence) => evidence.doi).filter((doi): doi is string => !!doi))],
       sources: [...new Set(metabolite.evidence.map((evidence) => evidence.source === 'lotus' ? `LOTUS ${evidence.lotusVersion ?? ''}`.trim() : 'Saisie manuelle'))],

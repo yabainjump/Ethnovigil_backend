@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>EthnoVigil — Les rôles des utilisateurs</title>
+<style>
+  @page { size: A4; margin: 15mm 15mm 17mm;
+    @bottom-right { content: counter(page) " / " counter(pages); font: 8pt "Segoe UI", Arial, sans-serif; color: #5F6B66; }
+    @bottom-left { content: "EthnoVigil — Les rôles des utilisateurs"; font: 8pt "Segoe UI", Arial, sans-serif; color: #5F6B66; } }
+  @page :first { @bottom-right { content: none; } @bottom-left { content: none; } }
+  :root { --ink: #16322A; --muted: #5F6B66; --forest: #1F5C4A; --emerald: #198368; --mint: #E8F7F1; --line: #D6E2DC; --amber: #B7791F; --amber-bg: #FDF3E1;
+    --visitor: #5F6B66; --visitor-bg: #F1F3F2; --collector: #198368; --collector-bg: #E8F7F1; --reviewer: #3B5BA5; --reviewer-bg: #EAF0FA; --admin: #B7791F; --admin-bg: #FDF3E1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 10.2pt/1.5 "Segoe UI", Arial, sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  h1, h2, h3 { color: var(--forest); line-height: 1.25; }
+  h1 { font-size: 19pt; margin: 0 0 4mm; break-after: avoid; }
+  h1::before { content: ""; display: inline-block; width: 2.2mm; height: 0.95em; margin-right: 3.5mm; vertical-align: -0.12em; background: var(--emerald); }
+  .cover h1::before { content: none; }
+  h2 { font-size: 13pt; margin: 7mm 0 2.5mm; break-after: avoid; }
+  h3 { font-size: 11pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ol, ul { margin: 0 0 3mm; padding-left: 5.5mm; }
+  li { margin-bottom: 1.2mm; }
+  .chapter { break-before: page; }
+  .lead { font-size: 11pt; color: var(--muted); margin-bottom: 5mm; }
+  .ui { font-weight: 650; color: var(--forest); }
+  .ref { color: var(--muted); font-size: 8.3pt; white-space: nowrap; }
+  .note, .tip, .warn { border-radius: 3mm; padding: 3mm 4mm; margin: 0 0 4mm; break-inside: avoid; }
+  .note { background: var(--mint); border-left: 1.4mm solid var(--emerald); }
+  .tip { background: #F1F3F2; border-left: 1.4mm solid var(--muted); }
+  .warn { background: var(--amber-bg); border-left: 1.4mm solid var(--amber); }
+  .note strong, .tip strong { color: var(--forest); }
+  .warn strong { color: #714D18; }
+
+  /* Tableaux */
+  table { width: 100%; border-collapse: collapse; margin: 0 0 4mm; font-size: 9.4pt; }
+  th, td { text-align: left; vertical-align: top; padding: 1.8mm 2.2mm; border-bottom: 0.25mm solid var(--line); }
+  th { background: var(--mint); color: var(--forest); }
+  tr { break-inside: avoid; }
+  thead { display: table-header-group; }
+  table.small { break-inside: avoid; }
+  .what { font-weight: 700; color: var(--forest); }
+  .roles-table td { font-size: 9pt; }
+  .roles-table td:nth-child(1) { width: 24%; }
+  .roles-table td:nth-child(2) { width: 40%; }
+  .roles-table td:nth-child(3) { width: 36%; color: #2E4A41; }
+  .rights td:nth-child(n+2), .rights th:nth-child(n+2) { text-align: center; width: 14.5%; }
+  .rights td { font-size: 8.8pt; padding: 0.95mm 2.2mm; line-height: 1.4; }
+  .rights tr.group td { background: #F6F9F7; color: var(--forest); font-weight: 700; font-size: 8.3pt; text-transform: uppercase; letter-spacing: 0.04em; padding-top: 1.6mm; }
+  .yes { color: var(--emerald); font-weight: 700; } .no { color: #9AA5A0; } .part { color: var(--forest); font-size: 8.4pt; }
+
+  /* Rôles */
+  .pill { display: inline-block; padding: 0.4mm 2.4mm; border-radius: 3mm; font-size: 8.4pt; font-weight: 700; color: #fff; white-space: nowrap; }
+  .pill.visitor { background: var(--visitor); } .pill.collector { background: var(--collector); } .pill.reviewer { background: var(--reviewer); } .pill.admin { background: var(--admin); }
+  .role-head { display: flex; align-items: center; gap: 4mm; border-radius: 3mm; padding: 4mm 5mm; margin: 0 0 5mm; }
+  .role-head h1 { margin: 0; }
+  .role-head h1::before { content: none; }
+  .role-head .tag { margin-left: auto; font-size: 8.6pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+  .role-head.visitor { background: var(--visitor-bg); border-left: 2mm solid var(--visitor); } .role-head.visitor .tag { color: var(--visitor); }
+  .role-head.collector { background: var(--collector-bg); border-left: 2mm solid var(--collector); } .role-head.collector .tag { color: var(--collector); }
+  .role-head.reviewer { background: var(--reviewer-bg); border-left: 2mm solid var(--reviewer); } .role-head.reviewer .tag { color: var(--reviewer); }
+  .role-head.admin { background: var(--admin-bg); border-left: 2mm solid var(--admin); } .role-head.admin .tag { color: #8A5A12; }
+  .reviewer-ch h1, .reviewer-ch h2 { color: #2C4A8C; }
+  .admin-ch h2 { color: #714D18; }
+
+  .intro { display: grid; grid-template-columns: 1fr 50mm; gap: 7mm; align-items: start; break-inside: avoid; margin: 0 0 4mm; }
+  .facts { display: grid; grid-template-columns: 34mm 1fr; border-top: 0.25mm solid var(--line); margin: 0 0 3mm; font-size: 9.4pt; }
+  .facts dt, .facts dd { margin: 0; padding: 1.6mm 0; border-bottom: 0.25mm solid var(--line); }
+  .facts dt { font-weight: 700; color: var(--forest); }
+  .phone { margin: 0; text-align: center; }
+  .phone img { width: 50mm; border: 1.3mm solid #1D2B26; border-radius: 5.5mm; display: block; margin: 0 auto; }
+  figcaption { font-size: 8.3pt; color: var(--muted); margin-top: 1.5mm; line-height: 1.35; }
+  .not { display: grid; grid-template-columns: 1fr 50mm; gap: 7mm; align-items: start; break-inside: avoid; }
+  .not ul { list-style: none; padding: 0; }
+  .not li { padding-left: 6mm; position: relative; margin-bottom: 2.2mm; }
+  .not li::before { content: "✕"; position: absolute; left: 0; top: 0; color: #B04A3A; font-weight: 700; }
+
+  /* Principes */
+  .principles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; margin: 0 0 5mm; }
+  .principles div { background: #F6F9F7; border-top: 1.2mm solid var(--emerald); border-radius: 2mm; padding: 3mm 3.5mm; font-size: 9.2pt; }
+  .principles strong { display: block; color: var(--forest); margin-bottom: 1mm; font-size: 10pt; }
+
+  /* Chaîne */
+  .chain { margin: 2mm 0 6mm; break-inside: avoid; }
+  .chain-row { display: flex; align-items: stretch; gap: 0; }
+  .node { flex: 1; border-radius: 2.5mm; padding: 2.5mm 2.8mm; font-size: 8.5pt; line-height: 1.35; }
+  .node b { display: block; font-size: 9.4pt; margin-bottom: 0.8mm; }
+  .node .pill { margin-bottom: 1.2mm; }
+  .node.visitor { background: var(--visitor-bg); } .node.collector { background: var(--collector-bg); } .node.reviewer { background: var(--reviewer-bg); }
+  .arrow { display: flex; align-items: center; justify-content: center; width: 6mm; color: var(--muted); font-size: 13pt; }
+  .admin-band { margin-top: 2.5mm; background: var(--admin-bg); border: 0.3mm dashed var(--admin); border-radius: 2.5mm; padding: 2.5mm 3mm; font-size: 8.8pt; display: flex; gap: 3mm; align-items: center; }
+
+  /* Parcours */
+  .journey { list-style: none; padding: 0; margin: 0 0 5mm; counter-reset: step; }
+  .journey li { display: grid; grid-template-columns: 8mm 31mm 1fr; gap: 3mm; align-items: start; padding: 2.4mm 0; border-bottom: 0.25mm solid var(--line); margin: 0; break-inside: avoid; counter-increment: step; }
+  .journey li::before { content: counter(step); width: 7mm; height: 7mm; border-radius: 50%; background: var(--forest); color: #fff; font-weight: 700; font-size: 9pt; display: flex; align-items: center; justify-content: center; }
+  .journey .who { padding-top: 0.6mm; }
+  .journey .who .pill { display: block; text-align: center; margin-bottom: 1mm; }
+  .journey p { margin: 0; font-size: 9.6pt; }
+  .journey p + p { color: var(--muted); font-size: 8.8pt; margin-top: 0.8mm; }
+
+  .faq dt { font-weight: 700; color: var(--forest); margin-top: 3mm; break-after: avoid; }
+  .faq dd { margin: 1mm 0 0; break-inside: avoid; }
+
+  /* Couverture */
+  .cover { height: 263mm; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+  .cover img { width: 46mm; margin-bottom: 9mm; }
+  .cover h1 { font-size: 30pt; margin: 0 0 2mm; color: var(--forest); }
+  .cover .sub { font-size: 13pt; color: var(--muted); margin-bottom: 8mm; }
+  .cover .pills { margin-bottom: 12mm; display: flex; gap: 2.5mm; justify-content: center; }
+  .cover .pills .pill { font-size: 9.5pt; padding: 1mm 3.5mm; }
+  .cover .box { max-width: 140mm; text-align: left; font-size: 9.5pt; }
+  .toc { columns: 2; column-gap: 10mm; font-size: 10pt; }
+</style>
+</head>
+<body>
+
+<!-- ======================================================== Couverture -->
+<section class="cover">
+  <img src="img/logo.png" alt="">
+  <h1>EthnoVigil</h1>
+  <div class="sub">Les rôles des utilisateurs<br>Qui fait quoi, comment, et pourquoi</div>
+  <div class="pills">
+    <span class="pill visitor">Visiteur</span><span class="pill collector">Enquêteur</span><span class="pill reviewer">Réviseur</span><span class="pill admin">Administrateur</span>
+  </div>
+  <div class="box note">
+    <p><strong>Pour qui ?</strong> Toute personne qui rejoint l'étude, et celles qui attribuent les rôles : enquêteurs, réviseurs, administrateur, responsables du projet.</p>
+    <p><strong>Ce que contient ce document.</strong> Pour chaque type d'utilisateur : sa mission, ce qu'il fait dans l'application, comment il le fait, et pourquoi l'application est organisée ainsi. Le <em>Guide d'utilisation</em> détaille les écrans pas à pas ; les renvois «&nbsp;guide, ch. 5&nbsp;» pointent vers ses chapitres.</p>
+    <p style="margin:0"><strong>État décrit.</strong> L'application au 12 décembre 2026. Les captures d'écran viennent d'un environnement de démonstration (28 novembre 2026) : toutes les données affichées sont <strong>fictives</strong>.</p>
+  </div>
+</section>
+
+<!-- ======================================================== Sommaire + 1 -->
+<section class="chapter">
+  <h1>Sommaire</h1>
+  <ol class="toc">
+    <li>Pourquoi plusieurs rôles ?</li>
+    <li>Le visiteur</li>
+    <li>L'enquêteur</li>
+    <li>Le réviseur</li>
+    <li>L'administrateur</li>
+    <li>Le tableau des droits</li>
+    <li>Les rôles ensemble : le parcours d'une plante</li>
+    <li>Questions fréquentes</li>
+  </ol>
+
+  <h1 style="margin-top:8mm">1. Pourquoi plusieurs rôles ?</h1>
+  <p class="lead">EthnoVigil transforme une parole recueillie sur le terrain en information scientifique vérifiable. Entre les deux, chaque étape est confiée à une personne différente, avec des droits différents. Trois principes expliquent cette répartition.</p>
+  <div class="principles">
+    <div><strong>Recueillir n'est pas valider</strong>Celui qui recueille une information n'est pas celui qui la valide. Ce double regard limite les erreurs (une plante mal identifiée, un terme mal compris) et rend chaque décision vérifiable.</div>
+    <div><strong>L'application propose, une personne décide</strong>Un terme normalisé, une molécule trouvée, une prédiction : rien n'est retenu automatiquement. Une personne autorisée décide, souvent avec un motif écrit, et la décision est tracée.</div>
+    <div><strong>Chacun voit ce dont il a besoin</strong>Un enquêteur voit ses propres fiches et les plantes validées. Seuls les réviseurs voient les brouillons et toute l'étude. Cela protège les répondants et évite de s'appuyer sur une information non vérifiée.</div>
+  </div>
+
+  <h2>La chaîne de l'information</h2>
+  <div class="chain">
+    <div class="chain-row">
+      <div class="node visitor"><span class="pill visitor">Visiteur</span><b>S'inscrire</b>Découvre le projet et crée un compte.</div>
+      <div class="arrow">→</div>
+      <div class="node collector"><span class="pill collector">Enquêteur</span><b>Recueillir</b>Enquêtes et observations sur le terrain, même sans réseau.</div>
+      <div class="arrow">→</div>
+      <div class="node reviewer"><span class="pill reviewer">Réviseur</span><b>Vérifier</b>Identifie les plantes, harmonise les termes.</div>
+      <div class="arrow">→</div>
+      <div class="node reviewer"><span class="pill reviewer">Réviseur</span><b>Analyser</b>Statistiques, littérature, molécules, prédictions.</div>
+      <div class="arrow">→</div>
+      <div class="node reviewer"><span class="pill reviewer">Réviseur</span><b>Conclure</b>Produit et valide le rapport scientifique.</div>
+    </div>
+    <div class="admin-band"><span class="pill admin">Administrateur</span><span>Soutient toute la chaîne : il prépare le référentiel des plantes, tient les listes communes (localités, dictionnaire des termes), règle les analyses et attribue les rôles.</span></div>
+  </div>
+
+  <h2>Les rôles en un coup d'œil</h2>
+  <table class="small">
+    <thead><tr><th style="width:22%">Rôle</th><th>Sa mission</th><th style="width:32%">Comment on l'obtient</th></tr></thead>
+    <tr><td><span class="pill visitor">Visiteur</span></td><td>Découvrir EthnoVigil et créer un compte.</td><td>Toute personne sans compte, sur le site web.</td></tr>
+    <tr><td><span class="pill collector">Enquêteur</span></td><td>Recueillir sur le terrain les usages déclarés des plantes et les manifestations rapportées.</td><td>Automatiquement, en créant un compte.</td></tr>
+    <tr><td><span class="pill reviewer">Réviseur</span></td><td>Vérifier, harmoniser et valider ; conduire les analyses et produire les rapports.</td><td>Attribué par l'administrateur.</td></tr>
+    <tr><td><span class="pill admin">Administrateur</span></td><td>Préparer et entretenir le cadre commun : référentiel, listes, réglages, comptes.</td><td>Réservé aux responsables de la plateforme, attribué par un administrateur.</td></tr>
+  </table>
+
+  <div class="note"><strong>Le répondant n'est pas un utilisateur.</strong> La personne interrogée sur le terrain n'a pas de compte et n'utilise jamais l'application. Elle n'y figure que sous un pseudonyme, avec son profil, son sexe et sa tranche d'âge.</div>
+  <div class="tip"><strong>Un profil «&nbsp;vérifié&nbsp;» n'est pas un rôle.</strong> Tout utilisateur peut déposer un justificatif professionnel ; un réviseur l'examine et le profil passe à «&nbsp;vérifié&nbsp;». Cela atteste une qualification, mais ne donne aucun droit supplémentaire : seul l'administrateur change un rôle.</div>
+</section>
+
+<!-- ======================================================== 2. Visiteur -->
+<section class="chapter">
+  <div class="role-head visitor"><h1 style="color:var(--ink)">2. Le visiteur</h1><span class="tag">Sans compte</span></div>
+  <div class="intro">
+    <div>
+      <p class="lead">Le visiteur est une personne qui découvre EthnoVigil sur le site web, sans être connectée. Il n'a accès à aucune donnée de l'étude.</p>
+      <dl class="facts">
+        <dt>Qui ?</dt><dd>Un futur enquêteur, un partenaire, un curieux.</dd>
+        <dt>Où ?</dt><dd>Sur le site <span class="ui">https://ethnovigil.yaba-in.com</span>. Sur Android, l'application ouvre directement l'écran de connexion.</dd>
+        <dt>Ce qu'il voit</dt><dd>La page d'accueil publique : présentation du projet et de ses fonctions, et une démonstration de la normalisation des termes qui s'exécute dans son navigateur.</dd>
+      </dl>
+      <h2>Ce qu'il fait, comment, et pourquoi</h2>
+      <table class="roles-table">
+        <thead><tr><th>Ce qu'il fait</th><th>Comment</th><th>Pourquoi</th></tr></thead>
+        <tr><td class="what">Découvrir le projet</td><td>Lit la page d'accueil publique, puis choisit <span class="ui">Se connecter</span> ou <span class="ui">S'inscrire</span>.</td><td>Présenter EthnoVigil sans rien exposer : la page ne lit aucune donnée d'étude. Ses chiffres décrivent les fonctions, pas les enquêtes.</td></tr>
+        <tr><td class="what">Créer un compte</td><td>Prénom, nom, numéro de téléphone (+237), mot de passe d'au moins 12 caractères, acceptation des protocoles éthiques de recherche. <span class="ref">guide, ch. 2</span></td><td>Le compte créé est toujours un compte d'<strong>enquêteur</strong>, le rôle le plus restreint : personne ne peut s'attribuer seul un droit de validation.</td></tr>
+      </table>
+    </div>
+    <figure class="phone"><img src="img/02-inscription.jpg" alt=""><figcaption>Création d'un compte</figcaption></figure>
+  </div>
+</section>
+
+<!-- ======================================================== 3. Enquêteur -->
+<section class="chapter">
+  <div class="role-head collector"><h1>3. L'enquêteur</h1><span class="tag">Le terrain</span></div>
+  <div class="intro">
+    <div>
+      <p class="lead">L'enquêteur est la personne de terrain. Il rencontre les répondants, recueille ce qu'ils déclarent de leur usage des plantes et des effets survenus ensuite, et le saisit dans l'application, souvent sans réseau.</p>
+      <dl class="facts">
+        <dt>Qui ?</dt><dd>Étudiants, agents de terrain, chercheurs en mission.</dd>
+        <dt>Où et quand ?</dt><dd>Sur le terrain, avec un téléphone Android ou un navigateur. La collecte fonctionne hors ligne.</dd>
+        <dt>Comment l'obtenir ?</dt><dd>Automatiquement, en créant un compte.</dd>
+        <dt>Ses onglets</dt><dd><span class="ui">Accueil</span>, <span class="ui">Enquêtes</span>, <span class="ui">Plantes</span>, <span class="ui">Analyse</span>, <span class="ui">Profil</span>.</dd>
+      </dl>
+    </div>
+    <figure class="phone"><img src="img/12-accueil-avec-donnees.jpg" alt=""><figcaption>Accueil d'une enquêtrice : une enquête, trois observations</figcaption></figure>
+  </div>
+
+  <h2>Ce qu'il fait, comment, et pourquoi</h2>
+  <table class="roles-table">
+    <thead><tr><th>Ce qu'il fait</th><th>Comment</th><th>Pourquoi</th></tr></thead>
+    <tr><td class="what">Organiser sa mission en enquêtes</td><td>Onglet <span class="ui">Enquêtes</span> → <span class="ui">Nouvelle enquête</span> : intitulé, territoire, localité (choisie dans la liste proposée ou saisie), objectif. Puis <span class="ui">Marquer terminée</span> et <span class="ui">Archiver</span>. <span class="ref">guide, ch. 4</span></td><td>Une enquête réunit un lieu, une période et un enquêteur. C'est ce cadre qui permet ensuite de compter et de comparer les observations.</td></tr>
+    <tr><td class="what">Documenter chaque plante</td><td>Depuis l'enquête, <span class="ui">Ajouter</span> : sept étapes — identification, description, usages, manifestations, photos, localisation, sources. <span class="ref">guide, ch. 5</span></td><td>La saisie suit la fiche d'enquête papier, dans le même ordre : chaque enquêteur recueille les mêmes informations, ce qui rend les fiches comparables.</td></tr>
+    <tr><td class="what">Noter les paroles exactes du répondant</td><td>Champ <span class="ui">terme rapporté par le répondant</span> : ses mots, sans reformuler. Choisir <span class="ui">inconnu</span> plutôt que deviner.</td><td>La parole du répondant est la donnée de référence. Elle n'est jamais remplacée ni interprétée automatiquement : une reformulation ferait perdre l'information d'origine.</td></tr>
+    <tr><td class="what">Rattacher un terme normalisé</td><td>Sous le terme rapporté, accepter le terme proposé par le dictionnaire, en <span class="ui">choisir un autre</span>, ou le refuser.</td><td>Ranger «&nbsp;mal au ventre&nbsp;» sous «&nbsp;Douleur abdominale&nbsp;» permet de compter ensemble les manifestations semblables, sans toucher aux mots du répondant.</td></tr>
+    <tr><td class="what">Protéger le répondant</td><td>Recueillir son consentement ; l'enregistrer sous un <span class="ui">pseudonyme</span>, avec une tranche d'âge ; jamais de nom, de téléphone ni d'adresse.</td><td>Ce sont des données de santé, donc sensibles. L'étude a besoin du profil du répondant, pas de son identité.</td></tr>
+    <tr><td class="what">Travailler hors ligne et synchroniser</td><td>Se connecter avant de partir ; saisir sans réseau ; au retour, <span class="ui">Profil</span> → <span class="ui">⋮</span> → <span class="ui">Synchronisation</span>, jusqu'à «&nbsp;0 en attente&nbsp;». <span class="ref">guide, ch. 6</span></td><td>Le terrain est souvent sans réseau. Les fiches sont chiffrées sur le téléphone, puis envoyées au serveur pour être relues par les réviseurs.</td></tr>
+    <tr><td class="what">Exporter et sauvegarder</td><td><span class="ui">Profil</span> → <span class="ui">⋮</span> → <span class="ui">Export et sauvegarde</span> : fichiers CSV (coordonnées GPS exclues par défaut) et sauvegarde chiffrée par une phrase de passe.</td><td>Garder une copie en cas de perte du téléphone et exploiter ses propres données. Un export n'est plus chiffré : il se conserve en lieu sûr.</td></tr>
+    <tr><td class="what">Proposer une identification botanique</td><td>Onglet <span class="ui">Analyse</span> → <span class="ui">Proposer une identification</span> : l'observation, l'espèce validée ou un nom proposé, ses notes, puis <span class="ui">Soumettre à validation</span>. <span class="ref">guide, ch. 9</span></td><td>Le nom saisi sur le terrain reste «&nbsp;présumé&nbsp;». La proposition déclenche la vérification par un réviseur ; seules les identifications confirmées entrent dans les rapports.</td></tr>
+    <tr><td class="what">Consulter le référentiel des plantes</td><td>Onglet <span class="ui">Plantes</span> : recherche par nom scientifique, nom local, genre ou famille ; téléchargement des plantes validées pour le hors ligne. <span class="ref">guide, ch. 8</span></td><td>Aider à reconnaître une plante sur le terrain. Seules les fiches validées lui sont montrées : un brouillon non vérifié pourrait l'induire en erreur.</td></tr>
+    <tr><td class="what">Suivre sa propre collecte</td><td>Onglet <span class="ui">Analyse</span> → <span class="ui">Statistiques de terrain</span>, sur <span class="ui">Mes fiches</span>, même hors ligne. <span class="ref">guide, ch. 10</span></td><td>Voir ce qu'il a déjà recueilli. Le calcul porte sur ses seules fiches : les données des autres enquêteurs ne lui sont pas montrées.</td></tr>
+    <tr><td class="what">Consulter les analyses d'une plante validée</td><td>Fiche plante : molécules et prédictions de toxicité acceptées. Il peut aussi lancer une recherche de molécules ou préparer un lot de prédictions, dans la limite d'un quota.</td><td>Ces analyses servent à tous, mais leurs résultats ne lui sont montrés qu'après la validation d'un réviseur.</td></tr>
+    <tr><td class="what">Faire vérifier son profil</td><td><span class="ui">Profil</span> → <span class="ui">Accréditations</span> : déposer un justificatif professionnel. <span class="ref">guide, ch. 7</span></td><td>Un profil vérifié atteste sa qualification et renforce la confiance dans ses fiches. Il ne change pas son rôle.</td></tr>
+  </table>
+
+  <div class="not">
+    <div>
+      <h2 style="margin-top:2mm">Ce qu'il ne fait pas, et pourquoi</h2>
+      <ul>
+        <li><strong>Il ne valide rien</strong> : ni identification, ni fiche plante, ni molécule, ni prédiction, ni rapport. Celui qui recueille une information ne la valide pas lui-même.</li>
+        <li><strong>Il ne voit pas les fiches des autres enquêteurs</strong>, ni les statistiques de toute l'étude. Chacun ne voit que ce qu'il a recueilli : les données sensibles circulent le moins possible.</li>
+        <li><strong>Il ne voit pas les plantes en brouillon</strong>, ni les molécules ou prédictions en attente : rien de non vérifié n'arrive sur le terrain.</li>
+        <li><strong>Il ne modifie ni le catalogue, ni les localités, ni le dictionnaire.</strong> Ces listes sont communes à toute l'étude : si chacun les changeait, les statistiques ne seraient plus comparables. Il peut toutefois saisir une localité ou un nom hors liste dans sa fiche.</li>
+      </ul>
+    </div>
+    <figure class="phone"><img src="img/08-observation-manifestation.jpg" alt=""><figcaption>Une manifestation saisie avec les mots du répondant (exemple fictif)</figcaption></figure>
+  </div>
+</section>
+
+<!-- ======================================================== 4. Réviseur -->
+<section class="chapter reviewer-ch">
+  <div class="role-head reviewer"><h1>4. Le réviseur</h1><span class="tag">La validation scientifique</span></div>
+  <div class="intro">
+    <div>
+      <p class="lead">Le réviseur est le garant scientifique de l'étude. Il relit ce que le terrain a rapporté, tranche les identifications, harmonise le vocabulaire, valide les fiches de plantes, les molécules et les prédictions, puis produit les rapports. Chacune de ses décisions est motivée et tracée.</p>
+      <dl class="facts">
+        <dt>Qui ?</dt><dd>Botanistes, pharmacologues, chercheurs qui encadrent l'étude.</dd>
+        <dt>Où et quand ?</dt><dd>Au bureau, connecté : ses outils travaillent sur les données synchronisées de toute l'étude.</dd>
+        <dt>Comment l'obtenir ?</dt><dd>Attribué par l'administrateur.</dd>
+        <dt>Son espace</dt><dd>L'onglet <span class="ui">Analyse</span>, les fiches plantes, et <span class="ui">Plantes</span> → <span class="ui">Administration</span> pour la revue du catalogue.</dd>
+      </dl>
+    </div>
+    <figure class="phone"><img src="img/19-analyse-reviseur.jpg" alt=""><figcaption>L'onglet Analyse d'un réviseur</figcaption></figure>
+  </div>
+
+  <h2>Ce qu'il fait, comment, et pourquoi</h2>
+  <table class="roles-table">
+    <thead><tr><th>Ce qu'il fait</th><th>Comment</th><th>Pourquoi</th></tr></thead>
+    <tr><td class="what">Trancher les identifications botaniques</td><td><span class="ui">Analyse</span> → <span class="ui">Observations à examiner</span> : vérifier nom local, espèce proposée et notes ; choisir l'espèce de référence ; écrire une motivation (obligatoire) ; <span class="ui">Confirmer</span>, <span class="ui">Corriger</span> ou <span class="ui">Rejeter</span>. <span class="ref">guide, ch. 9</span></td><td>Une mauvaise identification fausserait tout ce qui suit. Seules les observations confirmées entrent dans les rapports.</td></tr>
+    <tr><td class="what">Harmoniser les termes de toute l'étude</td><td><span class="ui">Analyse</span> → <span class="ui">Harmoniser les termes</span> : choisir le terme normalisé d'un groupe de termes rapportés identiques ; il s'applique à toutes les fiches concernées, et la correction rejoint les téléphones à la synchronisation. <span class="ref">guide, ch. 10</span></td><td>La même plainte doit être comptée sous le même terme, quel que soit l'enquêteur. Les paroles des répondants, elles, restent inchangées.</td></tr>
+    <tr><td class="what">Lire les statistiques de l'étude</td><td><span class="ui">Analyse</span> → <span class="ui">Statistiques de terrain</span>, onglet <span class="ui">Toute l'étude</span> : filtres (plante, manifestation, terme, système, localité…) et export CSV.</td><td>Repérer les plantes et les manifestations souvent associées. Ce sont des déclarations : un effectif inférieur à 5 se lit avec prudence, et aucune association ne prouve une causalité.</td></tr>
+    <tr><td class="what">Confronter terrain et littérature</td><td><span class="ui">Analyse</span> → <span class="ui">Terrain et littérature</span>. Sur la fiche plante, accepter une référence, puis rédiger et valider une affirmation documentaire sourcée.</td><td>Distinguer ce qui est déjà publié de ce qui est nouveau. Les «&nbsp;pistes à investiguer&nbsp;» sont des questions à examiner, pas des conclusions.</td></tr>
+    <tr><td class="what">Valider les fiches des plantes</td><td>Fiche plante → <span class="ui">Validation de la fiche</span> : <span class="ui">Valider</span>, <span class="ui">Remettre en brouillon</span> ou <span class="ui">Retirer</span>, avec un motif. Dans <span class="ui">Plantes</span> → <span class="ui">Administration</span>, examiner les candidats d'import et les propositions d'enrichissement. <span class="ref">guide, ch. 11 et 14</span></td><td>Une fiche n'est visible des enquêteurs, téléchargeable hors ligne et analysable qu'une fois validée. Ce qu'un fournisseur externe propose ne devient jamais une vérité sans relecture.</td></tr>
+    <tr><td class="what">Valider les molécules</td><td>Fiche plante → <span class="ui">Phytochimie</span> : <span class="ui">Rechercher les métabolites</span> (base LOTUS) ; dans <span class="ui">À valider</span>, vérifier le nom trouvé et la référence, puis accepter ou rejeter la sélection. Saisie manuelle possible avec le numéro PubChem et le DOI. <span class="ref">guide, ch. 11</span></td><td>Une base peut rattacher une molécule à un mauvais nom ou à une référence faible. Et la présence d'une molécule ne prouve ni activité, ni toxicité.</td></tr>
+    <tr><td class="what">Valider les prédictions de toxicité</td><td>Fiche plante → <span class="ui">Toxicologie prédictive</span> : préparer un lot, le soumettre à l'outil externe (ProTox 3.0…), déposer le fichier de résultats, puis accepter ou rejeter molécule par molécule. <span class="ref">guide, ch. 12</span></td><td>Une prédiction vient d'un modèle appliqué à une structure chimique : elle ne mesure rien et ne décrit pas un risque pour une personne. Elle doit être relue avant d'être retenue.</td></tr>
+    <tr><td class="what">Produire et valider le rapport</td><td>Fiche plante → <span class="ui">Rapport scientifique</span> → <span class="ui">Produire un rapport</span> (brouillon) ; le relire en PDF ou CSV ; <span class="ui">Valider ce rapport</span> ou <span class="ui">Rejeter</span>, avec un motif. <span class="ref">guide, ch. 13</span></td><td>C'est l'aboutissement de l'étude. Une version validée ne change plus jamais : on peut la citer et la retrouver à l'identique. De nouvelles données donnent une nouvelle version.</td></tr>
+    <tr><td class="what">Examiner les accréditations</td><td><span class="ui">Analyse</span> → <span class="ui">Accréditations à examiner</span> : lire le justificatif, décider avec un motif.</td><td>Attester la qualification des membres de l'étude. La décision rend un profil «&nbsp;vérifié&nbsp;» ; elle ne change pas son rôle.</td></tr>
+    <tr><td class="what">Suivre la préparation de l'IA</td><td><span class="ui">Analyse</span> → <span class="ui">Préparation IA</span> : images de référence acceptées, espèces couvertes, existence d'un modèle validé.</td><td>Aucune IA n'est en service. Le réviseur suit la qualité des données qui pourraient un jour l'entraîner ; toute inférence exigera une validation humaine.</td></tr>
+  </table>
+
+  <div class="not">
+    <div>
+      <h2 style="margin-top:2mm">Ce qu'il ne fait pas, et pourquoi</h2>
+      <ul>
+        <li><strong>Il ne collecte pas.</strong> Le serveur n'accepte d'enquête ou d'observation que d'un enquêteur ou de l'administrateur. Ainsi, un réviseur ne relit jamais ses propres fiches de terrain.</li>
+        <li><strong>Il ne propose pas d'identification</strong> : il les tranche.</li>
+        <li><strong>Il ne gère ni l'import du catalogue, ni les localités, ni le dictionnaire, ni les comptes.</strong> Les listes communes sont tenues par un seul responsable, l'administrateur, pour rester cohérentes.</li>
+        <li><strong>Il n'annule que les analyses qu'il a lui-même lancées.</strong></li>
+      </ul>
+      <div class="warn"><strong>Lecture prudente.</strong> Valider une molécule, une prédiction ou une statistique, c'est confirmer qu'elle est correctement rapportée — pas qu'elle établit un lien de causalité entre une plante et une manifestation.</div>
+    </div>
+    <figure class="phone"><img src="img/20-identifications-a-examiner.jpg" alt=""><figcaption>Propositions d'identification à examiner</figcaption></figure>
+  </div>
+</section>
+
+<!-- ======================================================== 5. Administrateur -->
+<section class="chapter admin-ch">
+  <div class="role-head admin"><h1>5. L'administrateur</h1><span class="tag">Le cadre commun</span></div>
+  <div class="intro">
+    <div>
+      <p class="lead">L'administrateur prépare et entretient le cadre dans lequel tout le monde travaille : le référentiel des plantes, les listes proposées sur le terrain, les réglages des analyses et les comptes. Il dispose aussi des droits du réviseur et peut collecter comme un enquêteur.</p>
+      <dl class="facts">
+        <dt>Qui ?</dt><dd>La ou les personnes responsables de la plateforme.</dd>
+        <dt>Où et quand ?</dt><dd>Connecté, avant et pendant la collecte : les listes doivent être prêtes quand les enquêteurs partent.</dd>
+        <dt>Comment l'obtenir ?</dt><dd>Attribué par un administrateur.</dd>
+        <dt>Son espace</dt><dd><span class="ui">Plantes</span> → <span class="ui">Administration</span>, les entrées réservées du menu <span class="ui">⋮</span> de son profil, et sa console de pilotage sur le web.</dd>
+      </dl>
+    </div>
+    <figure class="phone"><img src="img/35-menu-administratrice.jpg" alt=""><figcaption>Le menu ⋮ de l'administratrice</figcaption></figure>
+  </div>
+
+  <h2>Ce qu'il fait, comment, et pourquoi</h2>
+  <table class="roles-table">
+    <thead><tr><th>Ce qu'il fait</th><th>Comment</th><th>Pourquoi</th></tr></thead>
+    <tr><td class="what">Alimenter le référentiel botanique</td><td><span class="ui">Plantes</span> → <span class="ui">Administration</span> → import contrôlé : saisir des noms ou charger un fichier ; les fournisseurs (GBIF…) proposent des métadonnées. <span class="ref">guide, ch. 14</span></td><td>Bâtir un catalogue sourcé sans tout saisir à la main. Rien n'est validé automatiquement : chaque candidat accepté devient une fiche en brouillon, qu'un réviseur doit valider.</td></tr>
+    <tr><td class="what">Enrichir les fiches par lots</td><td><span class="ui">Plantes</span> → <span class="ui">Administration</span> → enrichissement scientifique : lancer, suspendre, reprendre ou annuler un lot.</td><td>Compléter descriptions, images et références à grande échelle, toujours sous revue humaine.</td></tr>
+    <tr><td class="what">Gérer les localités proposées</td><td><span class="ui">Profil</span> → <span class="ui">⋮</span> → <span class="ui">Localités proposées</span> : ajouter, réordonner, désactiver.</td><td>Les enquêteurs choisissent dans une même liste : un lieu s'écrit partout de la même façon et les statistiques par localité restent fiables. Les enquêtes existantes ne changent pas.</td></tr>
+    <tr><td class="what">Tenir le dictionnaire des termes</td><td><span class="ui">Profil</span> → <span class="ui">⋮</span> → <span class="ui">Dictionnaire des termes</span> : terme normalisé, synonymes, système concerné.</td><td>Ce dictionnaire alimente la proposition de terme sur le terrain et l'harmonisation des réviseurs : c'est le vocabulaire commun de l'étude.</td></tr>
+    <tr><td class="what">Superviser les analyses</td><td>Il peut annuler une analyse ou un lot de prédictions lancé par n'importe quel utilisateur ; les quotas d'analyses par utilisateur se règlent dans sa console, section <span class="ui">Calcul</span>.</td><td>Les calculs consomment les ressources du serveur et de services externes : les quotas les répartissent équitablement.</td></tr>
+    <tr><td class="what">Attribuer les rôles</td><td>Sur demande, dans sa console, section <span class="ui">Comptes</span> : il donne le rôle de réviseur ou d'administrateur, ou désactive un compte. Chaque changement est enregistré dans le journal d'audit.</td><td>Personne n'obtient seul des droits de validation, et l'on sait toujours qui les a donnés, et quand.</td></tr>
+    <tr><td class="what">Surveiller la plateforme</td><td>Sa console, sur le web : ce qui attend une revue, les analyses en cours ou en échec, les envois refusés et les conflits de synchronisation, le journal d'audit.</td><td>Voir en un coup d'œil ce qui bloque, sans ouvrir la base ni les journaux du serveur. La console compte et affiche ; elle ne décide à la place de personne.</td></tr>
+    <tr><td class="what">Réviser et collecter</td><td>Les mêmes écrans que le réviseur ; il peut aussi créer des enquêtes et des observations.</td><td>Pouvoir intervenir à toute étape de la chaîne, par exemple en l'absence d'un réviseur.</td></tr>
+  </table>
+
+  <div class="not">
+    <div>
+      <div class="note"><strong>Sa console, sur le web seulement.</strong> Depuis le 12 décembre 2026, l'administrateur dispose d'une console de pilotage, accessible uniquement depuis un navigateur : vue d'ensemble, comptes et rôles, revues en attente, calcul (quotas d'analyses et paquets du catalogue), synchronisation, journal d'audit. Elle n'existe pas dans l'application Android, et pour tout autre compte son adresse répond comme une page introuvable.</div>
+      <h2 style="margin-top:2mm">Ce qui n'est pas son rôle</h2>
+      <ul>
+        <li><strong>L'exploitation du serveur</strong> — déploiement, sauvegarde quotidienne de la base, mises à jour — relève de la personne qui gère l'hébergement, en dehors de l'application.</li>
+        <li><strong>Décider seul de ce qui est vrai.</strong> Ce qu'il importe ou enrichit entre en brouillon et attend une validation : son rôle est de préparer, pas de court-circuiter la revue scientifique.</li>
+      </ul>
+    </div>
+    <figure class="phone"><img src="img/34-catalogue-administration.jpg" alt=""><figcaption>Administration du référentiel</figcaption></figure>
+  </div>
+</section>
+
+<!-- ======================================================== 6. Droits -->
+<section class="chapter">
+  <h1>6. Le tableau des droits</h1>
+  <p class="lead" style="margin-bottom:3mm">Ce tableau reflète les contrôles appliqués par le serveur au 12 décembre 2026 : une action qu'il refuse reste refusée, même si un écran la proposait.</p>
+  <table class="rights">
+    <thead><tr><th>Action</th><th><span class="pill collector">Enquêteur</span></th><th><span class="pill reviewer">Réviseur</span></th><th><span class="pill admin">Administrateur</span></th></tr></thead>
+    <tr class="group"><td colspan="4">Compte et profil</td></tr>
+    <tr><td>Modifier son profil, déposer une accréditation</td><td class="yes">oui</td><td class="yes">oui</td><td class="yes">oui</td></tr>
+    <tr><td>Examiner les accréditations</td><td class="no">—</td><td class="yes">oui</td><td class="yes">oui</td></tr>
+    <tr><td>Attribuer un rôle, activer ou désactiver un compte</td><td class="no">—</td><td class="no">—</td><td class="part">oui, sur le web</td></tr>
+    <tr class="group"><td colspan="4">Terrain</td></tr>
+    <tr><td>Créer des enquêtes et des observations, hors ligne compris</td><td class="yes">oui</td><td class="no">—</td><td class="yes">oui</td></tr>
+    <tr><td>Envoyer ses fiches et ses photos au serveur (synchronisation)</td><td class="part">ses fiches</td><td class="no">—</td><td class="part">toutes</td></tr>
+    <tr><td>Exporter en CSV, sauvegarde chiffrée</td><td class="yes">oui</td><td class="no">—</td><td class="yes">oui</td></tr>
+    <tr><td>Rattacher un terme normalisé sur ses fiches</td><td class="yes">oui</td><td class="no">—</td><td class="yes">oui</td></tr>
+    <tr class="group"><td colspan="4">Référentiel des plantes</td></tr>
+    <tr><td>Consulter les plantes validées, les télécharger pour le hors ligne</td><td class="yes">oui</td><td class="yes">oui</td><td class="yes">oui</td></tr>
+    <tr><td>Voir les fiches en brouillon et les contenus candidats</td><td class="no">—</td><td class="yes">oui</td><td class="yes">oui</td></tr>
+    <tr><td>Valider, remettre en brouillon ou retirer une fiche plante</td><td class="no">—</td><td class="yes">oui</td><td class="yes">oui</td></tr>
+    <tr><td>Accepter une référence, rédiger une affirmation documentaire</td><td class="no">—</td><td class="yes">oui</td><td class="yes">oui</td></tr>
+    <tr><td>Examiner les candidats d'import et d'enrichissement</td><td class="no">—</td><td class="yes">oui</td><td class="yes">oui</td></tr>
+    <tr><td>Lancer un import ou un enrichissement ; créer ou modifier une espèce</td><td class="no">—</td><td class="no">—</td><td class="yes">oui</td></tr>
+    <tr><td>Publier les paquets du catalogue hors ligne</td><td class="no">—</td><td class="no">—</td><td class="part">oui, sur le web</td></tr>
+    <tr class="group"><td colspan="4">Analyse</td></tr>
+    <tr><td>Proposer une identification botanique</td><td class="yes">oui</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>Confirmer, corriger ou rejeter une identification</td><td class="no">—</td><td class="yes">oui</td><td class="yes">oui</td></tr>
+    <tr><td>Statistiques de terrain</td><td class="part">ses fiches</td><td class="part">toute l'étude</td><td class="part">toute l'étude</td></tr>
+    <tr><td>Harmoniser les termes de toute l'étude</td><td class="no">—</td><td class="yes">oui</td><td class="yes">oui</td></tr>
+    <tr><td>Comparer terrain et littérature, pistes à investiguer</td><td class="no">—</td><td class="yes">oui</td><td class="yes">oui</td></tr>
+    <tr><td>Suivre la préparation de l'IA</td><td class="no">—</td><td class="yes">oui</td><td class="yes">oui</td></tr>
+    <tr class="group"><td colspan="4">Analyses in silico (plante validée seulement)</td></tr>
+    <tr><td>Voir les molécules et prédictions acceptées</td><td class="yes">oui</td><td class="yes">oui</td><td class="yes">oui</td></tr>
+    <tr><td>Lancer une recherche de molécules, préparer un lot de prédictions</td><td class="part">oui, avec quota</td><td class="part">oui, avec quota</td><td class="part">oui, avec quota</td></tr>
+    <tr><td>Voir et valider les molécules et prédictions en attente</td><td class="no">—</td><td class="yes">oui</td><td class="yes">oui</td></tr>
+    <tr><td>Annuler une analyse</td><td class="part">les siennes</td><td class="part">les siennes</td><td class="part">toutes</td></tr>
+    <tr><td>Régler les quotas d'analyses</td><td class="no">—</td><td class="no">—</td><td class="part">oui, sur le web</td></tr>
+    <tr class="group"><td colspan="4">Rapports</td></tr>
+    <tr><td>Produire, télécharger, valider ou rejeter un rapport</td><td class="no">—</td><td class="yes">oui</td><td class="yes">oui</td></tr>
+    <tr class="group"><td colspan="4">Listes communes</td></tr>
+    <tr><td>Modifier les localités et le dictionnaire (tous les utilisent)</td><td class="no">—</td><td class="no">—</td><td class="yes">oui</td></tr>
+  </table>
+</section>
+
+<!-- ======================================================== 7. Parcours -->
+<section class="chapter">
+  <h1>7. Les rôles ensemble : le parcours d'une plante</h1>
+  <p class="lead">Voici comment les rôles se passent le relais, de la préparation de l'étude jusqu'au rapport validé d'une plante.</p>
+  <ol class="journey">
+    <li><div class="who"><span class="pill admin">Administrateur</span></div><div><p><strong>Prépare le terrain.</strong> Il importe l'espèce dans le référentiel (elle entre en brouillon) et met à jour les localités et le dictionnaire des termes.</p><p>Pour que les enquêteurs partent avec des listes communes et à jour.</p></div></li>
+    <li><div class="who"><span class="pill reviewer">Réviseur</span></div><div><p><strong>Valide la fiche de la plante.</strong> Elle devient visible des enquêteurs et téléchargeable pour le hors ligne.</p><p>Pour que seule une information vérifiée parte sur le terrain.</p></div></li>
+    <li><div class="who"><span class="pill collector">Enquêteur</span></div><div><p><strong>Recueille sur le terrain, sans réseau.</strong> Il crée l'enquête, documente la plante, note les mots exacts du répondant, sous pseudonyme, avec ses photos. Au retour, il synchronise.</p><p>Pour conserver une trace fidèle de ce qui est déclaré, sans exposer le répondant.</p></div></li>
+    <li><div class="who"><span class="pill collector">Enquêteur</span></div><div><p><strong>Propose l'identification botanique</strong> de son observation.</p><p>Parce que le nom saisi sur le terrain n'est qu'une hypothèse.</p></div></li>
+    <li><div class="who"><span class="pill reviewer">Réviseur</span></div><div><p><strong>Confirme, corrige ou rejette l'identification</strong>, avec une motivation.</p><p>Pour que seules les observations sûres alimentent le rapport.</p></div></li>
+    <li><div class="who"><span class="pill reviewer">Réviseur</span></div><div><p><strong>Harmonise les termes, lit les statistiques, confronte avec la littérature.</strong></p><p>Pour compter les manifestations de façon homogène et repérer ce qui mérite d'être examiné.</p></div></li>
+    <li><div class="who"><span class="pill collector">Enquêteur</span><span class="pill reviewer">Réviseur</span></div><div><p><strong>Lance la recherche des molécules</strong> de la plante et prépare un lot de prédictions de toxicité.</p><p>Pour relier l'usage déclaré à ce que l'on sait de la composition de la plante.</p></div></li>
+    <li><div class="who"><span class="pill reviewer">Réviseur</span></div><div><p><strong>Valide les molécules et les prédictions</strong>, une à une ou par sélection.</p><p>Parce qu'une base ou un modèle peut se tromper : rien n'est retenu sans relecture.</p></div></li>
+    <li><div class="who"><span class="pill reviewer">Réviseur</span></div><div><p><strong>Produit le rapport, le relit et le valide.</strong> La version validée est figée.</p><p>Pour disposer d'un document citable, identique à chaque lecture.</p></div></li>
+  </ol>
+
+  <h2>Ce que garantit cette répartition</h2>
+  <ul>
+    <li><strong>La traçabilité</strong> : chaque décision indique qui l'a prise, quand, et souvent pourquoi.</li>
+    <li><strong>Le double regard</strong> : aucune information ne passe du terrain au rapport sans avoir été relue par une autre personne.</li>
+    <li><strong>La protection des répondants</strong> : leurs paroles restent intactes, leur identité n'est jamais enregistrée, et le rapport ne contient que des effectifs.</li>
+    <li><strong>La comparabilité</strong> : des listes communes, tenues par un seul responsable, permettent de compter et de comparer les fiches de tous les enquêteurs.</li>
+  </ul>
+</section>
+
+<!-- ======================================================== 8. FAQ -->
+<section class="chapter">
+  <h1>8. Questions fréquentes</h1>
+  <dl class="faq">
+    <dt>Comment devenir réviseur ou administrateur ?</dt>
+    <dd>En le demandant à l'administrateur de la plateforme. Il n'existe pas de demande en ligne : l'attribution se fait par une intervention technique et elle est enregistrée.</dd>
+    <dt>Mon profil est «&nbsp;vérifié&nbsp;» : pourquoi ne puis-je pas valider ?</dt>
+    <dd>Le statut «&nbsp;vérifié&nbsp;» atteste votre qualification ; il ne change pas votre rôle. Seul le rôle de réviseur donne les droits de validation.</dd>
+    <dt>Un réviseur peut-il aussi enquêter ?</dt>
+    <dd>Pas avec un compte réviseur : le serveur refuse les enquêtes et observations qui en viennent. Si un réviseur doit aussi aller sur le terrain, parlez-en à l'administrateur.</dd>
+    <dt>Pourquoi un enquêteur ne voit-il pas une plante du catalogue ?</dt>
+    <dd>Elle est sans doute encore en brouillon : seuls les réviseurs et l'administrateur voient les brouillons. En attendant, l'enquêteur saisit le nom local et le nom présumé dans son observation.</dd>
+    <dt>Pourquoi les boutons «&nbsp;Rechercher les métabolites&nbsp;» ou «&nbsp;Produire un rapport&nbsp;» sont-ils grisés ?</dt>
+    <dd>La fiche de la plante doit d'abord être validée par un réviseur. La production d'un rapport est en outre réservée aux réviseurs et à l'administrateur.</dd>
+    <dt>Un enquêteur peut-il voir les fiches de ses collègues ?</dt>
+    <dd>Non. Il voit ses propres enquêtes et ses propres statistiques. Les statistiques de toute l'étude sont réservées aux réviseurs et à l'administrateur.</dd>
+    <dt>Un réviseur peut-il modifier ce qu'a dit un répondant ?</dt>
+    <dd>Non. Il peut rattacher un terme normalisé à une manifestation, mais le terme rapporté par le répondant reste toujours la référence et n'est jamais remplacé.</dd>
+    <dt>Qui contacter en cas de problème de compte, de mot de passe ou de rôle ?</dt>
+    <dd>L'administrateur de la plateforme.</dd>
+  </dl>
+  <div class="note" style="margin-top:6mm"><strong>Pour aller plus loin.</strong> Le <em>Guide d'utilisation d'EthnoVigil</em> (dossier <span class="ui">docs/guide</span>) montre chaque écran pas à pas, avec ses captures.</div>
+</section>
+
+</body>
+</html>
