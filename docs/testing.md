@@ -1,5 +1,25 @@
 # Tests et vérifications
 
+## Première extraction documentaire réelle — 2026-12-12
+
+Une clé `ANTHROPIC_API_KEY` a été posée dans le `.env` de la machine de développement. L'extraction a été passée sur le **schéma de recette** `ethnovigil_e2e`, jamais sur les données de travail : une espèce validée et une source acceptée y ont été semées, la source portant un vrai résumé d'article en accès ouvert sous `cc by`, obtenu par le connecteur lui-même.
+
+- Article : « Complementary and Alternative Medicine-Induced Combined Hepatorenal Toxicity: A Case Report. » (2025, `cc by`, 1 366 caractères), *Alstonia boonei*.
+- Exécution : statut `completed`, modèle `claude-opus-5-5`, version renvoyée `claude-opus-5-5`, identifiant de réponse conservé, **2 527 caractères envoyés**, **2 propositions, 0 écartée**, **12,9 secondes**.
+- Les deux propositions sont entrées en `pending` (point 2 de l'ADR-0034), et **les deux passages cités se retrouvent mot pour mot dans le résumé envoyé** (point 8) — le garde-fou n'a donc rien eu à écarter, et n'a pas écarté à tort.
+- Qualité, à dire d'œil sur deux propositions : les énoncés sont fidèles et conservent les nuances de l'article — l'hépatotoxicité est attribuée au produit et à ses trois plantes, pas à *Alstonia boonei* seule, et la mention « chez des modèles animaux » est préservée. En revanche la seconde proposition est rangée en `preparation` alors qu'elle énonce la composition d'un produit : la catégorie se discute, et c'est exactement ce qu'un réviseur corrige.
+- Coût : non mesurable depuis l'application, le point 15 de l'ADR ayant écarté tout suivi des dépenses. Il se lit dans la console du fournisseur. Ordre de grandeur de l'entrée : 2 527 caractères.
+
+**Défaut trouvé par cette mise en service, corrigé le jour même.** Poser la clé a suffi à faire échouer un test de bout en bout : la recette attendait `503` sur `POST /api/v1/ai/extractions` et recevait `404`, parce qu'elle **empruntait la clé du `.env` de la machine**. Un test aurait donc pu déclencher un appel distant réel et facturé. La recette force désormais `ANTHROPIC_API_KEY` et `OPENROUTER_API_KEY` à vide, comme elle force déjà l'URL de la base et le secret JWT, et `ai-whitelist.spec.ts` échoue si ces deux lignes disparaissent.
+
+**Défaut trouvé en préparant cet appel.** `claim()` lisait `rows[0]` d'un `UPDATE … RETURNING` : sur une file vide, cela donne un tableau vide, toujours vrai, et `drain()` serait entré dans une boucle sans fin au premier passage à vide. Le bouchon de test rendait `[]`, ce que PostgreSQL ne fait jamais, de sorte que rien ne le montrait. Deux tests reproduisent désormais la vraie forme, file vide et file d'un élément. Les cinq traitements manuels du même piège dans `insilico/` et `toxicity/` passent par le même utilitaire : il ne reste plus un seul endroit où le motif soit recopié à la main.
+
+**Résultats réels** : backend `npm run lint` sans avertissement, `npm test` **129 tests (24 fichiers)**, `npm run test:e2e` **28 tests** contre PostgreSQL, `npm run build` réussi.
+
+**Instabilité non élucidée** : lors d'un passage de `npm test` lancé pendant un `nest build` concurrent, un fichier de test sur vingt-quatre a échoué sans que la sortie ait pu être capturée. Quatre relances, dont une volontairement sous charge concurrente, ont toutes rendu 128 tests au vert. L'échec n'a pas été reproduit ni identifié ; il est consigné ici plutôt que passé sous silence.
+
+**Non vérifié** : l'écran d'aide documentaire n'a toujours pas été vu en situation, et la qualité des propositions n'est jugée que sur un article et deux propositions. Une mesure utile demanderait une dizaine d'extractions sur des résumés variés, et le regard d'un pharmacologue sur ce que le modèle propose.
+
 ## Vérification du premier livrable de J10 — 2026-12-12
 
 L'ADR-0034 subordonne la synthèse par plante à la vérification de l'extraction. Faute de clé d'API, la vérification a porté sur ce qui ne dépend pas d'un appel au modèle : ce que l'import ramène réellement, et ce que le serveur fait du résumé.

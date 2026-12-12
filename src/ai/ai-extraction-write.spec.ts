@@ -106,6 +106,43 @@ describe('écriture des propositions', () => {
     expect(failure!.parameters).toEqual(['run-1', "Le fournisseur d'IA est indisponible"]);
   });
 
+  // Le bouchon ci-dessus rend `[]` pour l'UPDATE de `claim()`, ce que PostgreSQL ne fait jamais : il rend la paire
+  // `[lignes, nombre]`. C'est pourquoi la file vide n'a pas été vue plus tôt. Ce test reproduit la vraie forme.
+  it('s’arrête sur une file vide, au lieu de tourner sans fin', async () => {
+    let claims = 0;
+    let runs = 0;
+    class EmptyQueue extends AiExtractionService {
+      protected override async run(): Promise<void> { runs += 1; }
+    }
+    const database = {
+      query: async (sql: string) => {
+        if (sql.includes("SET status = 'running'")) { claims += 1; return [[], 0]; }
+        return [];
+      },
+    } as unknown as DataSource;
+    await new EmptyQueue(database).drain();
+    expect(claims).toBe(1);
+    expect(runs).toBe(0);
+  });
+
+  it('prend un travail quand la file en contient un', async () => {
+    const seen: string[] = [];
+    class OneJob extends AiExtractionService {
+      protected override async run(job: { id: string }): Promise<void> { seen.push(job.id); }
+    }
+    let served = false;
+    const database = {
+      query: async (sql: string) => {
+        if (!sql.includes("SET status = 'running'")) return [];
+        if (served) return [[], 0];
+        served = true;
+        return [[{ id: 'run-7', speciesId: 's', sourceId: 'src', requestedBy: 'r' }], 1];
+      },
+    } as unknown as DataSource;
+    await new OneJob(database).drain();
+    expect(seen).toEqual(['run-7']);
+  });
+
   it('ne lit que l’espèce, ses synonymes et la source', async () => {
     const calls: Call[] = [];
     await serviceWith(calls, JSON.stringify({ assertions: [] })).runJob();

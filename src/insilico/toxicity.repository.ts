@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 import type { SubmissionStatus, ToxicityTool } from './toxicity.dto.js';
+import { returnedRow, returnedRows } from '../database/returning.js';
 
 export interface SubmissionMolecule { id: string; inchikey: string; name: string; smiles: string }
 export interface SubmissionRow {
@@ -111,15 +112,15 @@ export class ToxicityRepository {
   async review(ids: string[], decision: 'accepted' | 'rejected', note: string, actorId: string): Promise<{ updated: number; completedSubmissions: number }> {
     return this.db.transaction(async (manager) => {
       const updated = await manager.query(`UPDATE toxicity_predictions SET review_status = $2, reviewed_by = $3, reviewed_at = now(),
-        review_note = $4 WHERE id = ANY($1::uuid[]) RETURNING id, submission_id`, [ids, decision, actorId, note]) as unknown[];
-      const changed = (Array.isArray(updated[0]) ? updated[0] : updated) as Array<{ id: string; submission_id: string }>;
+        review_note = $4 WHERE id = ANY($1::uuid[]) RETURNING id, submission_id`, [ids, decision, actorId, note]);
+      const changed = returnedRows<{ id: string; submission_id: string }>(updated);
       const submissionIds = [...new Set(changed.map((row) => row.submission_id))];
       let completed: Array<{ id: string }> = [];
       if (submissionIds.length) {
         const result = await manager.query(`UPDATE toxicity_submissions s SET status = 'completed'
           WHERE s.id = ANY($1::uuid[]) AND s.status = 'awaiting_validation'
-            AND NOT EXISTS (SELECT 1 FROM toxicity_predictions p WHERE p.submission_id = s.id AND p.review_status = 'pending') RETURNING s.id`, [submissionIds]) as unknown[];
-        completed = (Array.isArray(result[0]) ? result[0] : result) as Array<{ id: string }>;
+            AND NOT EXISTS (SELECT 1 FROM toxicity_predictions p WHERE p.submission_id = s.id AND p.review_status = 'pending') RETURNING s.id`, [submissionIds]);
+        completed = returnedRows<{ id: string }>(result);
       }
       for (const row of changed) await this.audit(manager, actorId, 'toxicity_prediction', row.id, decision);
       return { updated: changed.length, completedSubmissions: completed.length };
@@ -129,8 +130,8 @@ export class ToxicityRepository {
   async cancel(id: string, actorId: string): Promise<boolean> {
     return this.db.transaction(async (manager) => {
       const rows = await manager.query(`UPDATE toxicity_submissions SET status = 'cancelled' WHERE id = $1
-        AND status IN ('awaiting_results', 'importing', 'failed') RETURNING id`, [id]) as unknown[];
-      const row = (Array.isArray(rows[0]) ? rows[0][0] : rows[0]) as { id: string } | undefined;
+        AND status IN ('awaiting_results', 'importing', 'failed') RETURNING id`, [id]);
+      const row = returnedRow<{ id: string }>(rows);
       if (!row) return false;
       await manager.query(`UPDATE insilico_analyses SET cancel_requested = true,
         status = CASE WHEN status = 'pending' THEN 'cancelled' ELSE status END

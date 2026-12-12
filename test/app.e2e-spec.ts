@@ -73,6 +73,11 @@ describe('EthnoVigil API (e2e)', () => {
       JWT_EXPIRES_IN_SECONDS: '900',
       CORS_ORIGINS: 'http://localhost:8100',
       MEDIA_STORAGE_PATH: '../.local/e2e-media',
+      // Aucune clé d'IA pendant la recette : sans cela, la suite emprunte celle du `.env` de la machine et un test
+      // peut déclencher un appel distant réel et facturé. Relevé le 12 décembre 2026, le jour où une clé a été
+      // posée : la recette, qui comptait sur son absence, a changé de comportement d'elle-même.
+      ANTHROPIC_API_KEY: '',
+      OPENROUTER_API_KEY: '',
     });
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],

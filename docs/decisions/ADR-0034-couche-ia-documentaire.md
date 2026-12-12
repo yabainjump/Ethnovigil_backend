@@ -226,9 +226,28 @@ pour de bon : l'import seul alimente deux références sur cinq, sans saisie man
    `UPDATE … RETURNING`. Huit autres emplacements du projet lisaient ce résultat de la même façon fautive. La lecture
    passe désormais par `src/database/returning.ts`.
 
-**Ce qui reste à vérifier avant d'ouvrir le second livrable** : un appel réel au modèle sur un résumé réel, qui seul
-dira la qualité des propositions, le coût et la durée ; et l'écran en situation, qui demande une espèce validée et une
-source acceptée — deux décisions de réviseur.
+## Première extraction réelle — 12 décembre 2026
+
+Une clé a été posée le même jour, et l'extraction est passée sur le schéma de recette, sur un vrai article en accès
+ouvert (*Alstonia boonei*, toxicité hépatorénale d'un produit de médecine traditionnelle, `cc by`).
+
+- **2 propositions, 0 écartée, 12,9 secondes**, 2 527 caractères envoyés ; modèle, version, identifiant de réponse et
+  empreinte conservés comme le demande le point 7.
+- Les deux propositions sont entrées **`pending`** (point 2), et **les deux passages cités se retrouvent mot pour mot
+  dans le résumé envoyé** (point 8). Le garde-fou n'a donc rien écarté, et n'a rien écarté à tort.
+- Les énoncés conservent les nuances de l'article : l'hépatotoxicité est attribuée au produit et à ses trois plantes,
+  non à l'espèce seule, et la mention « chez des modèles animaux » est préservée. Une des deux catégories se discute,
+  ce qui est précisément le travail du réviseur.
+
+**Un défaut est apparu au moment même où la clé a été posée** : la recette de bout en bout **empruntait la clé du
+fichier `.env` de la machine**. Elle comptait sur son absence pour garantir qu'aucun appel distant ne parte d'un test
+— garantie qui est tombée sans que personne y touche, et un test aurait pu déclencher un appel facturé. La recette
+force désormais les deux clés à vide, et un test échoue si ces lignes disparaissent. Cela complète le point 6 : une
+clé absente désactive la fonction, mais encore faut-il que la recette ne s'en procure pas une.
+
+**Ce qui reste avant d'ouvrir le second livrable** : la qualité n'est jugée que sur un article et deux propositions.
+Une dizaine d'extractions sur des résumés variés, et le regard d'un pharmacologue sur ce qu'elles proposent, diraient
+si l'aide tient sur la durée. L'écran n'a toujours pas été vu en situation.
 
 ### Points restés ouverts
 

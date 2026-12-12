@@ -64,4 +64,13 @@ describe('liste blanche de la couche IA documentaire', () => {
     // Le message d'erreur rendu ne doit pas recopier la réponse distante.
     expect(provider).not.toMatch(/new AiProviderError\(\s*String\(/);
   });
+
+  // Le 12 décembre 2026, poser une clé dans le `.env` de la machine a suffi à changer le comportement de la recette :
+  // elle comptait sur l'absence de clé pour qu'aucun appel distant ne parte d'un test. Une recette ne doit jamais
+  // pouvoir dépenser de l'argent parce qu'un fichier local a changé.
+  it('interdit à la recette d’emprunter la clé de la machine', () => {
+    const e2e = readFileSync(fileURLToPath(new URL('../../test/app.e2e-spec.ts', import.meta.url)), 'utf8');
+    expect(e2e).toMatch(/ANTHROPIC_API_KEY:\s*''/);
+    expect(e2e).toMatch(/OPENROUTER_API_KEY:\s*''/);
+  });
 });

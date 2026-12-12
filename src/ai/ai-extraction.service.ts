@@ -5,6 +5,7 @@ import {
 import { DataSource } from 'typeorm';
 import { appEnvironment } from '../config/environment.js';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
+import { returnedRow } from '../database/returning.js';
 import {
   AiProviderError, AnthropicProvider, OpenRouterProvider, type AiProvider,
 } from './ai-provider.js';
@@ -158,13 +159,16 @@ export class AiExtractionService {
 
   /** Verrou en base : deux processus ne prennent jamais la même extraction. */
   private async claim(): Promise<{ id: string; speciesId: string; sourceId: string; requestedBy: string } | null> {
-    const rows = await this.db.query<Array<{ id: string; speciesId: string; sourceId: string; requestedBy: string }>>(
-      `UPDATE ai_extractions SET status = 'running', started_at = now()
-        WHERE id = (SELECT id FROM ai_extractions WHERE status = 'pending'
-                     ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1)
-        RETURNING id, species_id AS "speciesId", source_id AS "sourceId", requested_by AS "requestedBy"`,
+    // `UPDATE ... RETURNING` rend la paire [lignes, nombre] : lire `rows[0]` donnerait un tableau vide, toujours
+    // vrai, et `drain()` tournerait sans fin sur une file vide. Voir `src/database/returning.ts`.
+    return returnedRow<{ id: string; speciesId: string; sourceId: string; requestedBy: string }>(
+      await this.db.query(
+        `UPDATE ai_extractions SET status = 'running', started_at = now()
+          WHERE id = (SELECT id FROM ai_extractions WHERE status = 'pending'
+                       ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1)
+          RETURNING id, species_id AS "speciesId", source_id AS "sourceId", requested_by AS "requestedBy"`,
+      ),
     );
-    return rows[0] ?? null;
   }
 
   protected async run(job: { id: string; speciesId: string; sourceId: string; requestedBy: string }): Promise<void> {

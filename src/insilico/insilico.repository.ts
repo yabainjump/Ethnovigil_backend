@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 import type { AnalysisStatus, EvidenceLevel } from './insilico.dto.js';
 import { readPhytochemistry, type PhytochemistryMetabolite } from './phytochemistry-read.js';
+import { returnedRow, returnedRows } from '../database/returning.js';
 
 export interface SpeciesSummary { id: string; scientificName: string; validationStatus: string }
 export interface QuotaSettings { maxActivePerUser: number; maxDailyPerUser: number }
@@ -79,8 +80,8 @@ export class InsilicoRepository {
           finished_at = CASE WHEN status = 'pending' THEN now() ELSE finished_at END,
           safe_message = CASE WHEN status = 'pending' THEN 'Analyse annulée avant son exécution.' ELSE safe_message END,
           cancel_requested = true
-        WHERE id = $1 AND status IN ('pending','running') RETURNING status`, [id]) as Array<{ status: AnalysisStatus }> | [Array<{ status: AnalysisStatus }>, number];
-      const row = (Array.isArray(rows[0]) ? rows[0][0] : rows[0]) as { status: AnalysisStatus } | undefined;
+        WHERE id = $1 AND status IN ('pending','running') RETURNING status`, [id]);
+      const row = returnedRow<{ status: AnalysisStatus }>(rows);
       if (row) await this.audit(manager, actorId, 'insilico_analysis', id, 'cancel_requested');
       return row?.status ?? null;
     });
@@ -112,15 +113,15 @@ export class InsilicoRepository {
   async review(ids: string[], decision: 'accepted' | 'rejected', note: string, actorId: string): Promise<{ updated: number; completedAnalyses: number }> {
     return this.db.transaction(async (manager) => {
       const updated = await manager.query(`UPDATE species_metabolite_evidence SET review_status = $2, reviewed_by = $3, reviewed_at = now(),
-          review_note = $4, updated_at = now() WHERE id = ANY($1::uuid[]) RETURNING id, analysis_id`, [ids, decision, actorId, note]) as unknown[];
-      const changed = (Array.isArray(updated[0]) ? updated[0] : updated) as Array<{ id: string; analysis_id: string | null }>;
+          review_note = $4, updated_at = now() WHERE id = ANY($1::uuid[]) RETURNING id, analysis_id`, [ids, decision, actorId, note]);
+      const changed = returnedRows<{ id: string; analysis_id: string | null }>(updated);
       const analysisIds = [...new Set(changed.map((row) => row.analysis_id).filter((id): id is string => Boolean(id)))];
       let completed: Array<{ id: string }> = [];
       if (analysisIds.length) {
         const result = await manager.query(`UPDATE insilico_analyses a SET status = 'completed', validated_by = $2, validated_at = now()
           WHERE a.id = ANY($1::uuid[]) AND a.status = 'awaiting_validation'
-            AND NOT EXISTS (SELECT 1 FROM species_metabolite_evidence e WHERE e.analysis_id = a.id AND e.review_status = 'pending') RETURNING a.id`, [analysisIds, actorId]) as unknown[];
-        completed = (Array.isArray(result[0]) ? result[0] : result) as Array<{ id: string }>;
+            AND NOT EXISTS (SELECT 1 FROM species_metabolite_evidence e WHERE e.analysis_id = a.id AND e.review_status = 'pending') RETURNING a.id`, [analysisIds, actorId]);
+        completed = returnedRows<{ id: string }>(result);
       }
       for (const row of changed) await this.audit(manager, actorId, 'species_metabolite_evidence', row.id, decision);
       for (const row of completed) await this.audit(manager, actorId, 'insilico_analysis', row.id, 'validated');
