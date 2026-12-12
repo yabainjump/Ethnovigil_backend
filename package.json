@@ -14,6 +14,7 @@
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
     "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node tools/run-with-upper-drive.mjs node_modules/vitest/vitest.mjs run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",

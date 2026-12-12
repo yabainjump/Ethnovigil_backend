@@ -5,6 +5,7 @@ import {
   type NestFastifyApplication,
 } from '@nestjs/platform-fastify';
 import request from 'supertest';
+import type { Response as SupertestResponse } from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { configureApplication } from '../src/app.setup.js';
@@ -720,7 +721,9 @@ describe('EthnoVigil API (e2e)', () => {
 
   it('produces, archives and validates a species report for reviewers only (J8.1, ADR-0030)', async () => {
     const server = app.getHttpServer();
-    const binary = (res: NodeJS.ReadableStream, callback: (error: Error | null, body: Buffer) => void) => {
+    // Supertest annonce son propre `Response` au parseur, alors qu'il lui passe le flux HTTP brut ;
+    // on garde donc le type attendu, dont `Stream` fournit déjà les événements que l'on écoute.
+    const binary = (res: SupertestResponse, callback: (error: Error | null, body: Buffer) => void) => {
       const chunks: Buffer[] = []; res.on('data', (chunk: Buffer) => chunks.push(chunk)); res.on('end', () => callback(null, Buffer.concat(chunks)));
     };
     const species = (scientificName: string, validationStatus: 'draft' | 'validated') => request(server).post('/api/v1/species')
@@ -802,7 +805,7 @@ describe('EthnoVigil API (e2e)', () => {
       `UPDATE ai_syntheses SET review_status = 'accepted' WHERE id = $1`, [synthesisId],
     )).rejects.toThrow(/ai_syntheses_review_complete/);
 
-    const decide = (actor: string, body: unknown) => request(server).put(`/api/v1/ai/syntheses/${synthesisId}/review`)
+    const decide = (actor: string, body: object) => request(server).put(`/api/v1/ai/syntheses/${synthesisId}/review`)
       .set('Authorization', `Bearer ${actor}`).send(body);
     await decide(token, { decision: 'accepted' }).expect(403);
     await decide(reviewerToken, { decision: 'approved' }).expect(400);
@@ -2158,5 +2161,100 @@ describe('EthnoVigil API (e2e)', () => {
     // Les quotas d'analyses restent réglables depuis la console.
     await request(server).get('/api/v1/tranquil/insilico/settings').set(auth(adminToken)).expect(200)
       .expect(({ body }) => expect(body).toMatchObject({ maxActivePerUser: expect.any(Number), maxDailyPerUser: expect.any(Number) }));
+  }, 30_000);
+
+  it("borne par utilisateur les demandes d'aide documentaire et laisse l'administrateur régler la borne (J10, point 9 de l'ADR-0034)", async () => {
+    const server = app.getHttpServer();
+    const auth = (value: string) => ({ Authorization: `Bearer ${value}` });
+    const settings = '/api/v1/tranquil/ai/settings';
+    const suffix = randomUUID().slice(0, 8);
+    const [{ id: speciesId }] = await dataSource.query<Array<{ id: string }>>(
+      `INSERT INTO botanical_species (scientific_name, genus, family, created_by, validation_status)
+       VALUES ($1, $2, 'Testaceae', $3, 'validated') RETURNING id`,
+      [`Quotaria documentaria ${suffix}`, `Quotaria${suffix}`, adminId]);
+    // Source extractible : acceptée, avec un résumé autorisé assez long, et fictive de bout en bout.
+    const abstract = 'Résumé fictif de recette, écrit ici pour que la source soit extractible sans rien emprunter à un article réel. '.repeat(3);
+    const [{ id: sourceId }] = await dataSource.query<Array<{ id: string }>>(
+      `INSERT INTO scientific_sources (provider, external_id, title, official_url, authorized_abstract, review_status)
+       VALUES ('crossref', $1, 'Article fictif de recette', 'https://example.test/quota', $2, 'accepted') RETURNING id`,
+      [`quota-${suffix}`, abstract]);
+
+    // La borne se règle dans la console (ADR-0032) : hors administrateur, l'adresse n'existe pas, en lecture comme
+    // en écriture.
+    await request(server).get(settings).set(auth(reviewerToken)).expect(404);
+    await request(server).patch(settings).set(auth(reviewerToken)).send({ maxActivePerUser: 1, maxDailyPerUser: 20 }).expect(404);
+    await request(server).get(settings).set(auth(adminToken)).expect(200)
+      .expect(({ body }) => expect(body).toEqual({ maxActivePerUser: expect.any(Number), maxDailyPerUser: expect.any(Number) }));
+
+    // Entrées bornées aux plages de l'ADR, et rien d'autre n'entre.
+    for (const invalid of [{ maxActivePerUser: 0, maxDailyPerUser: 20 }, { maxActivePerUser: 1, maxDailyPerUser: 9999 },
+      { maxActivePerUser: 21, maxDailyPerUser: 20 }, { maxActivePerUser: 1, maxDailyPerUser: 20, extra: true }])
+      await request(server).patch(settings).set(auth(adminToken)).send(invalid).expect(400);
+
+    // Enregistré, relu, et sans effet sur les quotas d'analyses de J7, qui partagent la table mais pas les colonnes.
+    const insilicoBefore = (await request(server).get('/api/v1/tranquil/insilico/settings').set(auth(adminToken)).expect(200)).body;
+    const quotaAudits = async () => (await dataSource.query<Array<{ count: number }>>(
+      `SELECT count(*)::int AS count FROM audit_events WHERE action = 'ai_quota_updated' AND entity_type = 'insilico_settings'
+         AND entity_id = '00000000-0000-0000-0000-000000000001' AND actor_id = $1`, [adminId]))[0].count;
+    const auditsBefore = await quotaAudits();
+    await request(server).patch(settings).set(auth(adminToken)).send({ maxActivePerUser: 2, maxDailyPerUser: 7 }).expect(200)
+      .expect(({ body }) => expect(body).toEqual({ maxActivePerUser: 2, maxDailyPerUser: 7 }));
+    await request(server).get(settings).set(auth(adminToken)).expect(200)
+      .expect(({ body }) => expect(body).toEqual({ maxActivePerUser: 2, maxDailyPerUser: 7 }));
+    await request(server).get('/api/v1/tranquil/insilico/settings').set(auth(adminToken)).expect(200)
+      .expect(({ body }) => expect(body).toEqual(insilicoBefore));
+    expect(await quotaAudits()).toBe(auditsBefore + 1);
+
+    // Les deux aperçus disent à l'écran où en est la personne connectée, avec les quatre nombres.
+    const overviewQuota = async (kind: 'extractions' | 'syntheses') => (await request(server)
+      .get(`/api/v1/ai/${kind}/species/${speciesId}`).set(auth(reviewerToken)).expect(200)).body.quota;
+    for (const kind of ['extractions', 'syntheses'] as const)
+      expect(await overviewQuota(kind)).toEqual({ maxActivePerUser: 2, maxDailyPerUser: 7, active: 0, daily: expect.any(Number) });
+
+    // Ordre réel, mesuré ici et non supposé : la route vérifie d'abord qu'un fournisseur est configuré. Aucune clé
+    // n'étant posée en recette — les deux lignes qui les vident dans `beforeAll` doivent rester —, la demande
+    // s'arrête en 503 avant d'être comptée, quelle que soit la borne.
+    await request(server).patch(settings).set(auth(adminToken)).send({ maxActivePerUser: 1, maxDailyPerUser: 20 }).expect(200);
+    const [{ id: queuedSynthesis }] = await dataSource.query<Array<{ id: string }>>(
+      `INSERT INTO ai_syntheses (species_id, status, provider, model, input_sha256, requested_by)
+       VALUES ($1, 'pending', 'anthropic', 'claude-opus-5-5', $2, $3) RETURNING id`,
+      [speciesId, 'a'.repeat(64), reviewerId]);
+    await request(server).post('/api/v1/ai/extractions').set(auth(reviewerToken)).send({ speciesId, sourceId }).expect(503);
+    expect(await overviewQuota('extractions')).toMatchObject({ maxActivePerUser: 1, active: 1 });
+
+    // Pour atteindre le contrôle de quota, et lui seul, une clé fictive est posée le temps de la mesure. Le refus
+    // est rendu avant l'écriture et avant toute instanciation de fournisseur : aucun appel distant ne peut partir.
+    // La synthèse posée en file ci-dessus garantit en outre que la borne simultanée est franchie avant l'appel.
+    const assertions = Array.from({ length: 3 }, (_, index) =>
+      `Affirmation fictive ${index + 1} de recette, acceptée pour que la synthèse ait de quoi s'écrire.`);
+    await dataSource.query(
+      `INSERT INTO documentary_assertions (species_id, category, evidence_nature, statement, verification_status, created_by)
+       SELECT $1, 'traditional_use', 'traditional_report', statement, 'accepted', $2 FROM unnest($3::text[]) AS statement`,
+      [speciesId, adminId, assertions]);
+    process.env['ANTHROPIC_API_KEY'] = 'cle-fictive-de-recette-aucun-appel';
+    try {
+      const refusedActive = await request(server).post('/api/v1/ai/extractions').set(auth(reviewerToken))
+        .send({ speciesId, sourceId }).expect(429);
+      expect(refusedActive.body.message).toBe("Limite de 1 demande(s) d'aide documentaire simultanée(s) atteinte.");
+      // Même borne, même refus pour la synthèse : les deux compteurs sont additionnés (point 9).
+      const refusedSynthesis = await request(server).post('/api/v1/ai/syntheses').set(auth(reviewerToken))
+        .send({ speciesId }).expect(429);
+      expect(refusedSynthesis.body.message).toBe("Limite de 1 demande(s) d'aide documentaire simultanée(s) atteinte.");
+      // La borne par 24 heures refuse de son côté, et son message cite sa propre valeur.
+      await request(server).patch(settings).set(auth(adminToken)).send({ maxActivePerUser: 20, maxDailyPerUser: 1 }).expect(200);
+      const refusedDaily = await request(server).post('/api/v1/ai/extractions').set(auth(reviewerToken))
+        .send({ speciesId, sourceId }).expect(429);
+      expect(refusedDaily.body.message).toBe("Limite de 1 demande(s) d'aide documentaire par 24 heures atteinte.");
+    } finally {
+      process.env['ANTHROPIC_API_KEY'] = '';
+    }
+    // La recette retrouve son état : aucune clé, donc aucune aide documentaire disponible.
+    await request(server).get(`/api/v1/ai/extractions/species/${speciesId}`).set(auth(reviewerToken)).expect(200)
+      .expect(({ body }) => expect(body.available).toBe(false));
+    // Un refus de quota n'écrit rien : ni exécution, ni audit de demande.
+    const [{ count: written }] = await dataSource.query<Array<{ count: number }>>(
+      'SELECT count(*)::int AS count FROM ai_extractions WHERE species_id = $1', [speciesId]);
+    expect(written).toBe(0);
+    await dataSource.query('DELETE FROM ai_syntheses WHERE id = $1', [queuedSynthesis]);
   }, 30_000);
 });

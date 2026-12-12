@@ -4,6 +4,7 @@ import { AuthGuard } from '../auth/auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { ReviewSynthesisDto, StartSynthesisDto } from './ai-synthesis.dto.js';
+import { AiQuotaService } from './ai-quota.service.js';
 import { AiSynthesisReviewService } from './ai-synthesis-review.service.js';
 import { AiSynthesisService } from './ai-synthesis.service.js';
 
@@ -17,6 +18,7 @@ export class AiSynthesisController {
   constructor(
     private readonly service: AiSynthesisService,
     private readonly review: AiSynthesisReviewService,
+    private readonly quota: AiQuotaService,
   ) {}
 
   @Post() @Roles('reviewer', 'admin')
@@ -30,8 +32,10 @@ export class AiSynthesisController {
   }
 
   @Get('species/:id') @Roles('reviewer', 'admin')
-  async overview(@Param('id', ParseUUIDPipe) id: string) {
-    return { ...this.service.configuration(), ...(await this.review.overview(id)) };
+  async overview(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    // Le quota accompagne l'aperçu : l'écran peut dire ce qui reste avant qu'un refus ne surprenne (point 9).
+    const [overview, quota] = await Promise.all([this.review.overview(id), this.quota.quota(user.id)]);
+    return { ...this.service.configuration(), ...overview, quota };
   }
 
   @Put(':id/review') @Roles('reviewer', 'admin')

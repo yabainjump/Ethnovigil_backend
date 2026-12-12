@@ -2,6 +2,7 @@ import type { DataSource } from 'typeorm';
 import { describe, expect, it } from 'vitest';
 import { AiProviderError, type AiProvider } from './ai-provider.js';
 import { AiSynthesisReviewService } from './ai-synthesis-review.service.js';
+import type { AiQuotaService } from './ai-quota.service.js';
 import { AiSynthesisService } from './ai-synthesis.service.js';
 
 /**
@@ -57,7 +58,21 @@ function serviceWith(calls: Call[], answer: string | Error, options: { assertion
     // `start()` lit l'environnement du serveur : ce que ce test vérifie est la lecture, qui le précède.
     readFor(speciesId: string) { return this.readInput(speciesId); }
   }
-  return new TestService(fakeDatabase(calls, options));
+  return new TestService(fakeDatabase(calls, options), unusedQuota());
+}
+
+/**
+ * Le service prend un `AiQuotaService` depuis le point 9 (ADR-0034). Ces tests exercent la lecture, l'appel au
+ * fournisseur et l'écriture, jamais la mise en file, donc le quota n'a rien à décider ici. Il échoue bruyamment
+ * plutôt que de rendre une valeur par défaut : un test qui franchirait ce chemin doit le dire, pas passer en
+ * silence avec une borne inventée.
+ */
+function unusedQuota(): AiQuotaService {
+  return new Proxy({} as AiQuotaService, {
+    get(_target, property) {
+      throw new Error(`Ce test ne doit pas consulter le quota (${String(property)}).`);
+    },
+  });
 }
 
 const GOOD = JSON.stringify({

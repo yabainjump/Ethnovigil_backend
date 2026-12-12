@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { AuthGuard } from '../auth/auth.guard.js';
 import type { AuthenticatedRequest } from '../auth/auth.types.js';
 import type { AppEnvironment } from '../config/environment.js';
+import { AiQuotaService } from '../ai/ai-quota.service.js';
 import { InsilicoService } from '../insilico/insilico.service.js';
 import { CatalogPackageService } from '../species/catalog-package.service.js';
 import { configureApplication } from '../app.setup.js';
@@ -35,6 +36,7 @@ async function bootApplication(role: string | null): Promise<NestFastifyApplicat
       { provide: TranquilService, useValue: { overview: () => Promise.resolve({ ok: true }) } },
       { provide: InsilicoService, useValue: {} },
       { provide: CatalogPackageService, useValue: {} },
+      { provide: AiQuotaService, useValue: {} },
     ],
   }).compile();
 

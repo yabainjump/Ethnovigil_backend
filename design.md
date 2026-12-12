@@ -334,8 +334,13 @@ serveur — mieux vaut une fonction absente qu'un bouton qui échoue.
   résumé autorisé d'une référence et **propose** des affirmations, au plus douze ; il ne décide de rien, chaque
   proposition arrive dans la file avec le passage qu'elle cite, et c'est le réviseur qui valide ou rejette. La phrase
   dit aussi qu'une proposition dont le passage ne se retrouve pas dans le résumé est écartée avant de lui parvenir.
-- **Un bouton contour par référence acceptée**, de 44 px, « Proposer à partir de “titre” », désactivé pendant une
-  action en cours.
+- **Ce qui reste du quota**, en texte secondaire sous cette phrase : « Vos demandes assistées : 1/2 en cours ·
+  3/20 sur 24 h », suivi du fait qu'aide documentaire et synthèse par plante partagent cette même borne et sont
+  comptées ensemble. Une seule mention pour les deux fonctions, parce qu'il n'y a qu'un compteur : en afficher deux
+  laisserait croire à deux réserves. Elle est là pour qu'un refus ne surprenne pas, et elle ne nomme aucun montant
+  — ce que la couche IA coûte ne s'affiche nulle part dans l'application (ADR-0034, points 9 et 15).
+- **Un bouton contour par référence acceptée**, de 44 px, « Proposer des affirmations », sous le titre de la
+  référence qu'il concerne, désactivé pendant une action en cours.
 - **Saisie du résumé autorisé**, sous chaque référence — en attente comme acceptée —, dans un pli dont le titre dit
   l'état : « Résumé autorisé (1 240 caractères) » ou « Résumé autorisé — non renseigné ». Le pli contient une phrase
   qui explique que c'est le seul texte lu par l'aide documentaire, qu'aucun import ne le remplit pour les articles
@@ -358,6 +363,59 @@ serveur — mieux vaut une fonction absente qu'un bouton qui échoue.
   affirmation vienne d'un modèle ou d'un clavier.
 - **Aucune marque n'est ajoutée à une affirmation déjà validée.** Une fois acceptée par un réviseur, elle est son
   affirmation, et la fiche ne la distingue plus des autres.
+
+## Synthèse par plante — J10 (ADR-0034)
+
+Le second livrable de J10 n'ouvre pas davantage d'écran : il s'ajoute à la même carte « Base bibliographique » de la
+fiche plante, après la file « Affirmations à valider », et reste réservé aux réviseurs et à l'administrateur. À la
+différence de l'aide documentaire, le bloc ne s'efface pas quand la fonction est indisponible : il reste à l'écran et
+dit pourquoi elle l'est.
+
+- **Phrase d'ouverture** en texte secondaire, sous le titre « Synthèse par plante » : un modèle organise en trois
+  sections les affirmations que le réviseur a **déjà validées** pour cette plante ; il n'ajoute aucun fait ; chaque
+  section doit citer un énoncé validé, sans quoi le serveur l'écarte ; et rien n'entre dans un rapport avant la
+  décision du réviseur. Ces quatre énoncés sont indissociables : ils disent ce que le réviseur lit, et donc ce qu'il
+  lui reste à vérifier.
+- **Lancement ou empêchement, jamais les deux — et ni l'un ni l'autre tant que l'état n'est pas connu.** Le titre et
+  la phrase d'ouverture restent toujours à l'écran, mais le couple bouton/empêchement n'apparaît qu'une fois
+  l'aperçu obtenu du serveur : avant cela, et si son chargement échoue, aucun bouton n'est proposé. Un bouton qui
+  promet une action dont on ignore si elle fonctionne vaut moins qu'un blanc d'un instant. Quand la synthèse est
+  possible, un bouton contour de petite taille et
+  de 44 px, « Proposer une synthèse », désactivé pendant une action en cours. Sinon, un message en ambre (classe
+  `caution`) prend sa place et nomme l'obstacle : « La synthèse assistée n'est pas configurée sur ce serveur. » quand
+  aucune clé n'est posée ; ou, en deçà du minimum d'affirmations validées, une phrase qui rappelle que la synthèse part
+  des affirmations déjà validées, puis donne le minimum exigé et le compte réel de la plante. Un empêchement nommé vaut
+  mieux qu'un bouton inerte, et le compte réel dit au réviseur ce qui lui manque.
+- **Compte rendu de la dernière synthèse**, sous le bouton, en texte secondaire. Pendant le calcul : « Synthèse en
+  cours : rechargez la fiche dans un instant. » — l'écran n'attend jamais devant un sablier. En cas d'échec, le message
+  court du serveur, sans détail technique. Sinon le compte rendu dit l'état de la revue : **à relire** (le nombre de
+  sections, celles qu'un passage manquant a fait écarter, le nombre d'affirmations validées dont elle part, et qu'elle
+  n'entrera dans aucun rapport avant d'être acceptée), **acceptée** (la date de la décision, et que le prochain rapport
+  produit la contiendra), **rejetée** (avec l'invitation à la relancer si les affirmations ont changé), ou **aucune
+  section retenue** — et, dans ce dernier cas, si c'est faute de passage retrouvé que rien n'a été gardé.
+- **Synthèse à relire** : une carte au liseré gauche ambre de 3 px (classe `proposed`), le même liseré qu'une
+  affirmation proposée, parce que c'est la même chose qui est en jeu — un texte que personne n'a encore tranché. Elle
+  porte en tête la mention en ambre « Proposé par un modèle de langage (*modèle*) · à vérifier avant d'entrer dans un
+  rapport », puis, pour chaque section, son titre en gras, son texte, et les passages cités sous le texte.
+- **Les trois sections, dans cet ordre** : « Usages rapportés », « Données expérimentales et cliniques », « Signaux de
+  sécurité ». L'ordre est fixe et va du rapporté au mesuré, puis au risque : il ne dépend ni du modèle, ni du volume de
+  chaque section.
+- **Les passages cités sont montrés, non repliés** : chacun en bloc de citation sur Fond Ambre Léger, entre guillemets
+  français, suivi de la mention « énoncé validé » en petit texte gris. C'est ce que le réviseur confronte au texte de
+  la section. Ils restent visibles parce que le garde-fou du serveur n'exige qu'un passage retrouvé par section, et non
+  une vérification phrase par phrase : une section peut donc citer juste et rédiger mal, et seule la lecture humaine
+  le voit.
+- **Note de couverture**, en ambre, sous les sections : elle nomme les catégories où aucune affirmation validée
+  n'existe et ajoute que la synthèse ne dit rien de ces aspects, ce qui ne signifie pas qu'ils soient sans objet. Ce
+  comptage vient du serveur, qui lit les affirmations validées ; il ne vient jamais du modèle, et ne lui est pas
+  demandé.
+- **Décision**, en bas de la carte : deux boutons de 44 px, « Accepter la synthèse » (plein) et « Rejeter » (contour),
+  désactivés pendant une action en cours. Ils n'apparaissent que si au moins une section a été retenue : il n'y a rien
+  à accepter d'une synthèse vide. Comme les autres décisions de revue, ils exigent un motif de 3 caractères au
+  minimum, saisi dans le champ « Motif de décision » déjà en tête de carte.
+- **Pli « Synthèse en vigueur, que le prochain rapport figera »**, avec le nombre de sections entre parenthèses dans
+  son résumé. Il montre, pour chaque section de la synthèse acceptée, son titre en gras et son texte. Les passages
+  cités n'y figurent pas : la vérification a eu lieu, et le pli ne sert plus qu'à relire ce qu'un rapport reprendra.
 
 ## Toxicologie — J8
 
@@ -415,6 +473,15 @@ Premier écran du projet pensé pour un **grand écran**, et non pour un télép
 - **Ancienneté d'une file de revue** : en gris jusqu'à 6 jours, en Ambre à partir de 7, avec le nombre de jours en toutes lettres (« 9 jours d'attente »). Aucun seuil n'est présenté comme une alerte : c'est une information de charge.
 - **Confirmations** : fenêtre de 420 px au plus, posée sur l'élément `dialog` du navigateur — fond assombri, piège au clavier et fermeture par Échap viennent de lui, non d'une bibliothèque. Un titre en 18 px/700, la phrase d'explication en dessous, puis « Annuler » et « Confirmer » alignés à droite. Toute fermeture qui n'est pas « Confirmer » — Échap, clic hors du cadre, Annuler — vaut refus : aucune action de la console ne part sur un geste ambigu.
 - **Actions sur un compte** : boutons contour de 36 px en bout de ligne. Toute action ouvre une **confirmation** qui nomme la personne et l'effet (« Dédé Ngo perdra l'accès à la plateforme dès sa prochaine requête. »). Les deux actions interdites — agir sur son propre compte, retirer le dernier administrateur actif — n'affichent pas de bouton désactivé : le bouton est absent, et une phrase grise en bout de ligne en donne la raison.
+- **Deux jeux de quotas dans la section Calcul, qui ne doivent pas se confondre.** Sous « Quotas d'analyses » vient
+  « Quotas d'aide documentaire », présenté de la même manière — deux champs numériques, « Demandes d'IA simultanées »
+  et « Demandes d'IA par 24 heures », puis un bouton « Enregistrer » et la mention « Enregistré. » —, mais son
+  paragraphe dit en toutes lettres ce qui les sépare : les demandes d'extraction et de synthèse sont comptées
+  ensemble parce que ces limites bornent la **dépense chez le fournisseur d'IA**, tandis que les quotas d'analyses
+  protègent le **serveur de calcul**. Deux blocs qui se ressemblent et ne bornent pas la même chose sont une source
+  d'erreur : c'est le texte, non la disposition, qui les distingue. Enregistrer l'un éteint la mention de l'autre,
+  pour qu'un « Enregistré. » resté affiché ne laisse jamais croire à un enregistrement qui n'a pas eu lieu. Aucune
+  confirmation n'est demandée, ici comme pour les quotas d'analyses : une borne se corrige en la réécrivant.
 - **Formulaires de la section Calcul** : les quotas d'analyses et la création d'un paquet du catalogue tiennent sur une ligne de champs, alignés à gauche et repliés si l'écran se rétrécit. Un champ de saisie fait au moins 260 px, pour que son indication reste entière. La portée d'un paquet commande le champ qui la suit : une région ou une famille demandent une valeur, « tout le catalogue validé » n'en demande aucune et le champ disparaît. Un paquet en brouillon porte son état en Ambre : il n'est encore sur aucun téléphone. Publier ouvre une confirmation qui nomme le paquet et dit ce qui en découle.
 - **Ce que la console ne montre jamais** : aucune parole de répondant, aucun contenu de fiche, aucune coordonnée, aucun instantané de synchronisation. Les sections Synchronisation et Journal n'affichent que des comptes, des dates, des types et des codes.
 - **Codes du serveur traduits, jamais masqués** : un motif de refus de synchronisation, une action du journal et un type d'élément s'affichent en français quand la console sait les nommer, et tels quels sinon. Une nouveauté du serveur reste donc lisible sans attendre une mise à jour de l'interface. Les motifs décrivent l'incohérence relevée (« Mois de grossesse sans grossesse déclarée »), jamais le contenu de la fiche.

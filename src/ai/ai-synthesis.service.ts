@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
-  BadRequestException, ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException,
+  BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger, NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { appEnvironment } from '../config/environment.js';
@@ -8,6 +9,7 @@ import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { returnedRow } from '../database/returning.js';
 import { ASSERTION_CATEGORIES } from './ai-extraction.prompt.js';
 import { AiProviderError, AnthropicProvider, OpenRouterProvider, type AiProvider } from './ai-provider.js';
+import { AiQuotaService } from './ai-quota.service.js';
 import {
   MAX_ASSERTIONS, MAX_METABOLITES, MIN_ASSERTIONS, SYNTHESIS_SYSTEM_PROMPT, buildSynthesisPrompt, coverageOf,
   parseSynthesis, type ProposedSection, type SynthesisAssertion, type SynthesisInput, type SynthesisMetabolite,
@@ -29,7 +31,7 @@ export class AiSynthesisService {
   /** Une exécution à la fois dans ce processus : l'appel distant est long et payant. */
   private running = false;
 
-  constructor(private readonly db: DataSource) {}
+  constructor(private readonly db: DataSource, private readonly quota: AiQuotaService) {}
 
   configuration() {
     const environment = appEnvironment();
@@ -48,27 +50,34 @@ export class AiSynthesisService {
     const environment = appEnvironment();
     const input = await this.readInput(speciesId);
     const prompt = buildSynthesisPrompt(input);
-    const rows = await this.db.query<Array<{ id: string }>>(
-      `INSERT INTO ai_syntheses(species_id, provider, model, input_sha256, input_chars, assertion_count,
-         metabolite_count, requested_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-      [
-        speciesId, environment.aiProvider, environment.aiModel,
-        createHash('sha256').update(prompt).digest('hex'), prompt.length,
-        input.assertions.length, input.metabolites.length, user.id,
-      ],
-    ).catch((error: unknown) => {
-      if (String(error).includes('ai_syntheses_active_idx'))
-        throw new ConflictException('Une synthèse est déjà en cours pour cette plante');
-      throw error;
+    // Quota, verrou et écriture dans la même transaction (point 9) : hors transaction, le verrou serait relâché
+    // avant l'INSERT et deux demandes simultanées franchiraient la borne ensemble.
+    const id = await this.db.transaction(async (manager) => {
+      const refusal = await this.quota.refusalFor(manager, user.id);
+      if (refusal) throw new HttpException(refusal, HttpStatus.TOO_MANY_REQUESTS);
+      const rows = await manager.query<Array<{ id: string }>>(
+        `INSERT INTO ai_syntheses(species_id, provider, model, input_sha256, input_chars, assertion_count,
+           metabolite_count, requested_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+        [
+          speciesId, environment.aiProvider, environment.aiModel,
+          createHash('sha256').update(prompt).digest('hex'), prompt.length,
+          input.assertions.length, input.metabolites.length, user.id,
+        ],
+      ).catch((error: unknown) => {
+        if (String(error).includes('ai_syntheses_active_idx'))
+          throw new ConflictException('Une synthèse est déjà en cours pour cette plante');
+        throw error;
+      });
+      await manager.query(
+        "INSERT INTO audit_events(actor_id, entity_type, entity_id, action) VALUES ($1, 'ai_synthesis', $2, 'requested')",
+        [user.id, rows[0].id],
+      );
+      return rows[0].id;
     });
-    await this.db.query(
-      "INSERT INTO audit_events(actor_id, entity_type, entity_id, action) VALUES ($1, 'ai_synthesis', $2, 'requested')",
-      [user.id, rows[0].id],
-    );
     // L'appel distant dure. La requête rend la main tout de suite, comme les moteurs J7 et J8 (point 9).
     setImmediate(() => void this.drain());
-    return { id: rows[0].id, status: 'pending' as const };
+    return { id, status: 'pending' as const };
   }
 
   /**

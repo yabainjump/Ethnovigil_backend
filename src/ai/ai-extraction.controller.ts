@@ -21,7 +21,9 @@ export class AiExtractionController {
   }
 
   @Get('species/:id') @Roles('reviewer', 'admin')
-  overview(@Param('id', ParseUUIDPipe) id: string) {
-    return this.service.overview(id);
+  async overview(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    // Le quota accompagne l'aperçu : l'écran peut dire ce qui reste avant qu'un refus ne surprenne (point 9).
+    const [overview, quota] = await Promise.all([this.service.overview(id), this.service.quotaFor(user.id)]);
+    return { ...overview, quota };
   }
 }

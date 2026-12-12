@@ -75,9 +75,38 @@ la console ne suit pas les dépenses d'IA.
    vaut refus. Cela écarte mécaniquement les énoncés inventés, qui sont le risque principal de cette couche.
 
 9. **Tâche de fond, bornée.** L'appel passe par un job, comme les moteurs J7 et J8, jamais par une attente à l'écran.
-   Bornes retenues : un seul job d'extraction en cours par espèce, texte envoyé limité, nombre de propositions par
-   exécution limité, délai d'attente et nombre de tentatives bornés. Un quota par utilisateur réutilise le mécanisme
-   de `insilico_settings` plutôt que d'en créer un autre.
+   Bornes retenues : un seul job d'extraction en cours par couple espèce–référence, texte envoyé limité, nombre de
+   propositions par exécution limité, délai d'attente et nombre de tentatives bornés. Pour la synthèse, dont l'entrée
+   est la plante entière et non une référence, la borne porte sur l'espèce : une synthèse à la fois.
+
+   **Un quota par utilisateur réutilise le mécanisme de `insilico_settings`** plutôt que d'en créer un autre, et il
+   est appliqué aux deux livrables depuis le 12 décembre 2026. La table de réglages de J7, son écran dans la console
+   et son verrou transactionnel existent et répondent exactement au besoin : une table et un écran de plus
+   n'auraient rien borné davantage, et auraient donné deux endroits où régler la même sorte de limite. Deux colonnes
+   y sont donc ajoutées par une migration **additive** — `max_active_ai_per_user`, 1 par défaut, et
+   `max_daily_ai_per_user`, 20 par défaut, toutes deux bornées en base par un `CHECK` — plus deux index par
+   demandeur et date, qui servent exactement le comptage fait avant chaque mise en file. Aucune colonne n'est
+   supprimée, aucune valeur existante n'est touchée. Une ligne de réglages absente ne lève pas la borne : le service
+   retombe sur les mêmes défauts que la migration.
+
+   **Compteurs distincts de ceux de J7, dans la même table.** Une analyse in silico dépense le CPU du serveur de
+   calcul, un appel d'IA dépense de l'argent chez un fournisseur. Partager les mêmes valeurs ferait qu'une analyse
+   phytochimique en cours empêcherait une extraction documentaire, ce qui n'a aucun sens pour la personne qui
+   travaille. **Extractions et synthèses, en revanche, sont comptées ensemble** : ce qui doit être borné est la
+   dépense, pas le type d'appel, et deux compteurs séparés laisseraient dépenser le double sans qu'aucune borne soit
+   franchie. Une demande en échec compte — elle a coûté un appel, ou au moins une tentative — et la fenêtre
+   journalière glisse sur 24 heures.
+
+   **Ce qui fait tenir la borne.** Le décompte, le verrou et l'écriture de la demande sont dans la même transaction :
+   hors transaction, le verrou serait relâché avant l'insertion et deux demandes simultanées franchiraient la borne
+   ensemble. Le verrou est un `pg_advisory_xact_lock` par personne, dans un espace de nommage `ai:` distinct de celui
+   de J7, sans quoi lancer une analyse bloquerait une extraction. Le refus est un **`429`** nommant la borne
+   atteinte, et la décision elle-même vient de `quotaError`, la fonction pure déjà écrite et déjà testée pour J7. Les
+   deux aperçus d'IA renvoient les bornes et la consommation de la personne connectée, pour que l'écran dise ce qui
+   reste avant qu'un refus ne surprenne. Les bornes se règlent dans la console, sur une route dédiée plutôt que par
+   un champ ajouté à celle de J7 — les deux quotas ne bornent pas la même ressource, et étendre un contrat déjà
+   utilisé exposerait J7 à une régression pour rien — et tout changement est audité sous l'action
+   `ai_quota_updated`. Conformément au point 15, ce quota se compte en exécutions et n'affiche aucun montant.
 
 10. **Affichage.** Une proposition non validée porte partout la mention « proposé par un modèle de langage, à
     vérifier », avec le nom du modèle et la date. Dans les rapports, la rubrique de synthèse n'est écrite que si un
@@ -131,6 +160,7 @@ la console ne suit pas les dépenses d'IA.
 | Traçabilité (point 7) | migration `1764500000000-ai-documentary.ts`, tables `ai_extractions` et `ai_extraction_assertions` |
 | Rien sans passage à l'appui (point 8) | `containsPassage` et `parseProposals`, appelés avant toute écriture |
 | Tâche de fond bornée (point 9) | `src/ai/ai-extraction.service.ts`, verrou `FOR UPDATE SKIP LOCKED` et index partiel d'unicité |
+| Quota par utilisateur (point 9) | `src/ai/ai-quota.service.ts` et migration `1764700000000-ai-quota.ts`, qui décomptent et bornent les deux livrables ensemble |
 | Affichage (point 10) | `ethnovigil_frontend/src/app/features/plants/ai-assistance-labels.ts` et `literature-editor.component.*` |
 | Résumé autorisé seul (point 13) | `readInput`, qui refuse une source sans `authorized_abstract` d'au moins 200 caractères |
 
@@ -356,10 +386,45 @@ garde-fou écarte ce qui ne s'appuie sur rien ; il ne dispense pas de lire.
 
 ### Points restés ouverts après le second livrable
 
-- La qualité des synthèses n'a pas été mesurée sur des appels réels : la recette n'a pas de clé, par construction,
-  et aucune plante de la base de travail n'a les trois affirmations acceptées que la synthèse exige. C'est la
-  mesure qui manque, du même genre que celle faite le même jour sur l'extraction.
+- La qualité des synthèses a été mesurée le 12 décembre 2026 sur trois appels réels (section ci-dessous). Ce qui
+  reste non mesuré est la qualité jugée par un pharmacologue : la lecture rapportée est celle d'un lecteur
+  attentif, pas celle d'un spécialiste du domaine.
 - L'écran de revue de la synthèse n'a pas été vu en situation, pour la même raison que l'écran d'aide
   documentaire : il n'existe pas encore de compte utilisable avec une plante validée et des affirmations acceptées.
-- Le quota par utilisateur du point 9 n'est pas appliqué à la synthèse : une seule synthèse à la fois par plante
-  est garantie par un index, mais rien ne borne le nombre d'exécutions d'un même réviseur.
+- Le quota par utilisateur du point 9, qui ne bornait pas la synthèse, l'a été le 12 décembre 2026 : il borne
+  désormais les deux livrables, extractions et synthèses comptées ensemble. L'index qui garantit une seule synthèse
+  à la fois par plante reste en place ; il borne la plante, le quota borne la personne.
+
+## Première série de synthèses réelles — 12 décembre 2026
+
+Trois synthèses passées sur `claude-opus-5-5`, sur un schéma dédié `ethnovigil_synthese` et jamais sur la base de
+travail : valider une espèce et accepter des affirmations sont des décisions de réviseur. Les 21 affirmations
+semées ne sont pas inventées — ce sont celles que la série d'extractions du même jour a réellement produites sur
+des résumés réels, acceptées pour que la synthèse ait de quoi partir. Chiffres complets dans `docs/testing.md`.
+
+**Le garde-fou du point 8 tient aussi pour la synthèse.** Sur 17 passages cités par les six sections produites,
+les 17 se retrouvent mot pour mot dans les énoncés validés, et aucune section n'a été écartée. Comme pour
+l'extraction, ce n'est pas la preuve que le garde-fou serait inutile : il n'a rien eu à écarter.
+
+**Le modèle ne dépasse pas ce qu'on lui donne.** Chaque section nomme le sujet de l'observation dans les termes
+des énoncés — in vitro sur les souches 3D7 et DD2, chez la souris, chez le poulet de chair — dit quand l'effet est
+attribué à une association et non à la plante seule, et laisse au conditionnel les conclusions des auteurs. Deux
+sections vont jusqu'à écrire que les affirmations fournies ne disent rien de la transposition à l'organisme, ni
+d'aucune observation chez l'humain. C'est exactement la prudence que le point 8 et le prompt exigent.
+
+**Deux sections sur trois à chaque fois, et c'est le comportement voulu.** Aucune des trois synthèses n'a produit
+les trois sections. Chaque absence s'explique par les affirmations disponibles : ni *Moringa oleifera* ni
+*Rauvolfia vomitoria* n'avait d'affirmation d'usage traditionnel, donc aucune section d'usages rapportés n'a été
+écrite ; pour *Azadirachta indica*, les quatre affirmations d'interaction — des synergies antipaludiques mesurées
+in vitro — ont été rangées dans la section expérimentale et non dans les signaux de sécurité, ce qui est le
+classement juste. Une synthèse qui aurait rempli les trois sections dans ces conditions aurait ajouté des faits.
+
+**Ce que la mesure révèle de la base, et non du modèle.** La section des usages rapportés n'apparaît que si des
+affirmations d'usage traditionnel ont été validées, et l'import bibliographique en produit peu : les articles
+ramenés sont de la pharmacologie expérimentale. Une synthèse reflète donc la composition de la base documentaire
+de la plante, jamais la plante elle-même. La note de couverture, qui nomme les catégories vides, est ce qui
+empêche de confondre les deux ; elle est produite par le serveur et jamais demandée au modèle.
+
+**Durées et volumes.** 15,0 s, 15,3 s et 21,6 s par synthèse, 8 626 caractères envoyés au total pour les trois.
+Les titres des trois sections ne viennent pas du modèle : ils sont posés à la lecture par `SECTION_TITLES`, et
+seuls la clé de section, le texte et les passages cités sont stockés.

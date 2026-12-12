@@ -14,7 +14,9 @@ const read = (name: string) =>
     .replace(/\/\*[\s\S]*?\*\//g, ' ')
     .replace(/\/\/[^\n]*/g, ' ')
     // `FOR UPDATE SKIP LOCKED` est un verrou, pas une table : il ne doit pas passer pour l'un des deux.
-    .replace(/FOR UPDATE SKIP LOCKED/g, ' ');
+    .replace(/FOR UPDATE SKIP LOCKED/g, ' ')
+    // Idem pour `ON CONFLICT … DO UPDATE SET` : le mot qui suit `UPDATE` y est une colonne, pas une table.
+    .replace(/DO UPDATE SET/g, ' ');
 
 const service = read('ai-extraction.service.ts');
 const prompt = read('ai-extraction.prompt.ts');
@@ -24,6 +26,9 @@ const provider = read('ai-provider.ts');
 const synthesisService = read('ai-synthesis.service.ts');
 const synthesisPrompt = read('ai-synthesis.prompt.ts');
 const synthesisReview = read('ai-synthesis-review.service.ts');
+// Le quota (point 9) lit la table de réglages de J7 et compte les demandes : encore du SQL, donc encore sous
+// surveillance. Un fichier de la couche IA qui contient du SQL et n'est pas relu ici est un trou dans le point 3.
+const quota = read('ai-quota.service.ts');
 
 /** Tables que la couche IA ne doit jamais lire, directement ou par jointure. */
 const FORBIDDEN_TABLES = [
@@ -36,6 +41,9 @@ const ALLOWED_TABLES = [
   'botanical_species', 'species_synonyms', 'scientific_sources', 'documentary_assertions',
   'assertion_sources', 'ai_extractions', 'ai_extraction_assertions', 'audit_events',
 ];
+
+/** Les seules tables que le quota a le droit de lire : des réglages et ses propres files. */
+const ALLOWED_QUOTA_TABLES = ['insilico_settings', 'ai_extractions', 'ai_syntheses', 'audit_events'];
 
 /** Les seules tables que la synthèse a le droit de lire : celles de l'amendement du point 3. */
 const ALLOWED_SYNTHESIS_TABLES = [
@@ -92,6 +100,19 @@ describe('liste blanche de la couche IA documentaire', () => {
     // Et elle ne touche jamais aux affirmations : elle les lit acceptées, rien de plus.
     expect(synthesisService).not.toMatch(/(INSERT\s+INTO|UPDATE)\s+documentary_assertions/i);
     expect(synthesisService).not.toMatch(/SET[^;]*verification_status/i);
+  });
+
+  it('ne laisse le quota lire que des réglages et ses propres files', () => {
+    for (const table of FORBIDDEN_TABLES) {
+      if (table === 'users') continue;
+      expect(quota, `le quota ne doit pas interroger ${table}`)
+        .not.toMatch(new RegExp(`(FROM|JOIN|INTO|UPDATE)\\s+${table}\\b`, 'i'));
+    }
+    for (const match of quota.matchAll(/(?:FROM|JOIN|INTO|UPDATE)\s+([a-z_]+)/gi)) {
+      expect(ALLOWED_QUOTA_TABLES, `table inattendue dans le quota : ${match[1]}`).toContain(match[1]);
+    }
+    // Le quota compte et borne : il ne décide d'aucune revue et n'appelle aucun fournisseur.
+    expect(quota).not.toMatch(/verification_status|review_status\s*=|provider\(\)|AnthropicProvider/);
   });
 
   it('ne construit le texte de synthèse que dans le fichier prévu pour cela', () => {

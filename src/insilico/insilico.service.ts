@@ -6,9 +6,15 @@ import { LOTUS_ATTRIBUTION } from './phytochemistry-read.js';
 
 const REVIEWERS = new Set(['reviewer', 'admin']);
 
-export function quotaError(usage: QuotaUsage, settings: QuotaSettings): string | null {
-  if (usage.active >= settings.maxActivePerUser) return `Limite de ${settings.maxActivePerUser} analyse(s) simultanée(s) atteinte.`;
-  if (usage.daily >= settings.maxDailyPerUser) return `Limite de ${settings.maxDailyPerUser} analyse(s) par 24 heures atteinte.`;
+/**
+ * Le motif de refus d'une demande, ou `null` si elle passe. `noun` nomme ce qui est compté : la couche IA de J10
+ * réutilise ce mécanisme (point 9 de l'ADR-0034) et ne parle pas d'« analyses », mais de demandes d'aide
+ * documentaire. Le défaut garde le libellé de J7 inchangé.
+ */
+export function quotaError(usage: QuotaUsage, settings: QuotaSettings, noun = 'analyse(s)'): string | null {
+  // `noun` porte son propre pluriel : un nom de plusieurs mots ne supporte pas un « (s) » collé à la fin.
+  if (usage.active >= settings.maxActivePerUser) return `Limite de ${settings.maxActivePerUser} ${noun} simultanée(s) atteinte.`;
+  if (usage.daily >= settings.maxDailyPerUser) return `Limite de ${settings.maxDailyPerUser} ${noun} par 24 heures atteinte.`;
   return null;
 }
 

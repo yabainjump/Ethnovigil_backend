@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
 import {
-  BadRequestException, ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException,
+  BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger, NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { appEnvironment } from '../config/environment.js';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { returnedRow } from '../database/returning.js';
+import { AiQuotaService } from './ai-quota.service.js';
 import {
   AiProviderError, AnthropicProvider, OpenRouterProvider, type AiProvider,
 } from './ai-provider.js';
@@ -29,9 +31,9 @@ export class AiExtractionService {
   /** Une exécution à la fois dans ce processus : l'appel distant est long et payant. */
   private running = false;
 
-  constructor(private readonly db: DataSource) {}
+  constructor(private readonly db: DataSource, private readonly quota: AiQuotaService) {}
 
-  /** L'état de la fonction, pour que l'écran sache quoi proposer. */
+  /** L'état de la fonction, pour que l'écran sache quoi proposer. Sans utilisateur, le quota n'est pas compté. */
   configuration() {
     const environment = appEnvironment();
     return {
@@ -49,25 +51,32 @@ export class AiExtractionService {
     const environment = appEnvironment();
     const input = await this.readInput(speciesId, sourceId);
     const prompt = buildUserPrompt(input);
-    const rows = await this.db.query<Array<{ id: string }>>(
-      `INSERT INTO ai_extractions(species_id, source_id, provider, model, input_sha256, input_chars, requested_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-      [
-        speciesId, sourceId, environment.aiProvider, environment.aiModel,
-        createHash('sha256').update(prompt).digest('hex'), prompt.length, user.id,
-      ],
-    ).catch((error: unknown) => {
-      if (String(error).includes('ai_extractions_active_idx'))
-        throw new ConflictException('Une extraction est déjà en cours pour cette source');
-      throw error;
+    // Quota, verrou et écriture dans la même transaction (point 9) : hors transaction, le verrou serait relâché
+    // avant l'INSERT et deux demandes simultanées franchiraient la borne ensemble.
+    const id = await this.db.transaction(async (manager) => {
+      const refusal = await this.quota.refusalFor(manager, user.id);
+      if (refusal) throw new HttpException(refusal, HttpStatus.TOO_MANY_REQUESTS);
+      const rows = await manager.query<Array<{ id: string }>>(
+        `INSERT INTO ai_extractions(species_id, source_id, provider, model, input_sha256, input_chars, requested_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+        [
+          speciesId, sourceId, environment.aiProvider, environment.aiModel,
+          createHash('sha256').update(prompt).digest('hex'), prompt.length, user.id,
+        ],
+      ).catch((error: unknown) => {
+        if (String(error).includes('ai_extractions_active_idx'))
+          throw new ConflictException('Une extraction est déjà en cours pour cette source');
+        throw error;
+      });
+      await manager.query(
+        "INSERT INTO audit_events(actor_id, entity_type, entity_id, action) VALUES ($1, 'ai_extraction', $2, 'requested')",
+        [user.id, rows[0].id],
+      );
+      return rows[0].id;
     });
-    await this.db.query(
-      "INSERT INTO audit_events(actor_id, entity_type, entity_id, action) VALUES ($1, 'ai_extraction', $2, 'requested')",
-      [user.id, rows[0].id],
-    );
     // L'appel distant dure. La requête rend la main tout de suite, comme les moteurs J7 et J8 (point 9).
     setImmediate(() => void this.drain());
-    return { id: rows[0].id, status: 'pending' as const };
+    return { id, status: 'pending' as const };
   }
 
   /** Exécutions récentes d'une espèce, et propositions encore à examiner. */
@@ -97,6 +106,11 @@ export class AiExtractionService {
       ),
     ]);
     return { ...this.configuration(), runs, pending };
+  }
+
+  /** Ce que l'écran affiche du quota de la personne connectée, pour qu'un refus ne soit pas une surprise. */
+  quotaFor(userId: string) {
+    return this.quota.quota(userId);
   }
 
   /**

@@ -1,5 +1,61 @@
 # Tests et vérifications
 
+## Quota de la couche IA (point 9 de l'ADR-0034) — 2026-12-12
+
+**Ce que la mesure a corrigé dans la conception.** Le message de refus était d'abord construit en collant « (s) » au nom passé à `quotaError`, ce qui donnait « Limite de 2 demande d'aide documentaire(s) simultanée(s) atteinte. » — grammaticalement bancal dès que le nom fait plus d'un mot. Le nom porte désormais son propre pluriel (`demande(s) d'aide documentaire`), et le message de J7 reste identique au caractère près, ce qu'un test fige.
+
+**Unitaire** : `src/ai/ai-quota.spec.ts` (9 cas) couvre le comptage commun aux extractions et aux synthèses, le verrou pris dans la transaction de l'appelant, les deux bornes, les messages exacts et le repli quand la ligne de réglages est absente — une ligne effacée ne lève pas la borne. `src/ai/ai-whitelist.spec.ts` relit en plus `ai-quota.service.ts` : le quota ne peut lire que `insilico_settings`, `ai_extractions`, `ai_syntheses` et `audit_events`.
+
+**De bout en bout contre PostgreSQL**, un test dense qui mesure plutôt qu'il ne suppose :
+
+1. **L'ordre réel est 503 avant 429.** Les deux `start()` vérifient qu'un fournisseur est configuré *avant* tout comptage. En recette, où les deux clés sont vides par construction, une demande s'arrête donc en 503 quelle que soit la borne. C'est mesuré et consigné dans le test, parce que le plan initial supposait l'inverse.
+2. **Le 429 est atteint sans qu'aucun appel distant ne soit possible.** Une clé fictive est posée le temps des trois assertions de refus, puis remise à vide dans un `finally`. Le refus est levé dans la transaction, avant l'`INSERT`, avant le `setImmediate(drain)` et avant toute instanciation de fournisseur ; aucun planificateur ne draine la file de son côté. L'aperçu rejoué après coup vérifie que la recette a retrouvé son état, clés vides et aide indisponible.
+3. **Les deux fonctions partagent bien un compteur** : une synthèse laissée en file fait refuser une extraction, avec le message `Limite de 1 demande(s) d'aide documentaire simultanée(s) atteinte.`, et la demande de synthèse reçoit le même refus. La borne par 24 heures refuse de son côté en citant sa propre valeur.
+4. **Un refus n'écrit rien** : aucune ligne d'exécution après le 429.
+5. **Les routes de console** : `GET /api/v1/tranquil/ai/settings` rend les deux bornes à l'administrateur et **404** au réviseur ; le `PATCH` refuse `{0, 20}`, `{1, 9999}`, `{21, 20}` et une propriété inconnue en `400`, enregistre `{2, 7}` et le relit identique, **laisse intacts les quotas d'analyses de J7** — même table, colonnes distinctes — et écrit exactement une entrée d'audit `ai_quota_updated`.
+6. **Le champ `quota` est présent dans les deux aperçus**, avec ses quatre nombres.
+
+**Trois défauts de mon implémentation trouvés par ces vérifications, et corrigés** : les deux specs d'écriture construisaient encore les services avec un seul argument, alors qu'ils prennent désormais `AiQuotaService` (4 erreurs de type, invisibles pour vitest qui ne vérifie pas les types) ; et `src/tranquil/tranquil.guard.spec.ts` ne fournissait pas ce service à son module de test (3 tests en échec). C'est le script `npm run typecheck`, ajouté le même jour, qui a rendu les quatre premières visibles.
+
+**Côté écran** : le refus 429 n'était pas traité — il s'affichait « Action impossible : vérifiez la connexion au serveur », ce qui envoyait chercher la panne au mauvais endroit. Les messages de refus sont sortis du composant dans une fonction pure `assistanceErrorMessage`, testée sans monter la couche HTTP d'Angular. Deux codes reprennent désormais le message du serveur, parce que lui seul sait de quoi il parle : le 429, qui nomme la borne, et le **409**, qui venait d'être trouvé faux — il annonçait une extraction en cours pour une référence alors que le même code signale aussi une synthèse en cours pour la plante.
+
+**Deux défauts d'affichage corrigés en même temps**, tous deux vérifiés avant d'être crus :
+
+- la classe `caution` n'avait **aucune règle** dans la feuille de l'éditeur de littérature, et Angular encapsule les styles par composant : les quatre mises en garde de cet écran s'affichaient en gris, y compris celle du premier livrable que `design.md` décrivait déjà en ambre. La règle ajoutée porte deux sélecteurs, car `.row small` l'emportait sur `.caution` seule ; la cascade a été résolue sur la feuille **réellement compilée** par Angular, le CSSOM de jsdom ignorant la spécificité et ne pouvant donc pas servir d'arbitre ;
+- le bouton « Proposer une synthèse » s'affichait alors que l'aperçu n'avait pas chargé, sans qu'on sache si la fonction est configurée. Le couple bouton/empêchement n'apparaît plus qu'une fois l'aperçu connu ; le titre et la phrase d'ouverture, eux, restent toujours à l'écran, comme `design.md` l'exige.
+
+**Résultats réels** : backend `npm run lint` sans avertissement, `npm run typecheck` sans erreur, `npm test` **180 tests (28 fichiers)**, `npm run test:e2e` **29 tests** contre PostgreSQL, `npm run build` réussi. Frontend : lint propre, `tsc --noEmit -p tsconfig.app.json` et `-p tsconfig.spec.json` tous deux à zéro erreur, `npm test` **165 tests (34 fichiers)**, build de production à 1,26 Mo sans dépassement de budget.
+
+**Piège d'outillage relevé** : `npx tsc --noEmit` sans `-p` au frontend sort 405 erreurs qui n'en sont pas — le `tsconfig.json` racine ne déclare pas les globales de vitest, donc chaque spec du dépôt se plaint de `describe` et `expect`. Les deux projets réels sont `tsconfig.app.json` et `tsconfig.spec.json` ; ce sont eux qu'il faut vérifier.
+
+**Réglables depuis la console**, et non seulement par l'API : un bloc « Quotas d'aide documentaire » a été ajouté sous celui des quotas d'analyses, avec les mêmes éléments et un texte qui dit ce qui les sépare — l'un borne la dépense chez le fournisseur d'IA, l'autre protège le serveur de calcul. Cinq tests gardent ce qui compte : les deux jeux de bornes se chargent sans se confondre, enregistrer l'un n'écrit pas sur l'autre, l'écran retient ce que le serveur a réellement enregistré plutôt que ce qui a été demandé, un échec ne prétend pas avoir enregistré, et un « Enregistré. » resté affiché ne peut pas laisser croire à un enregistrement qui n'a pas eu lieu.
+
+**Écart relevé et non corrigé** : le champ « Analyses par 24 heures » de J7 porte `max="200"` alors que son DTO accepte 500. L'écart est antérieur à J10 et n'a pas été touché ; le champ correspondant de l'IA porte bien `max="500"`, conforme à son DTO.
+
+## Synthèses réelles par plante — 2026-12-12
+
+Trois synthèses passées contre `claude-opus-5-5`, sur un schéma dédié `ethnovigil_synthese` créé et migré comme celui de la recette. Jamais sur la base de travail : valider une espèce et accepter des affirmations sont des décisions de réviseur, que je n'ai pas prises sur des données réelles. Les 21 affirmations semées sont celles que la série d'extractions du même jour a réellement produites (passe 4), acceptées pour que la synthèse ait de quoi partir — une synthèse jugée sur des énoncés inventés ne dirait rien de sa qualité.
+
+| Espèce | Affirmations | Catégories semées | Sections | Écartées | Durée |
+| --- | --- | --- | --- | --- | --- |
+| *Azadirachta indica* | 6 | usage traditionnel, indication, interaction | 2 | 0 | 15,3 s |
+| *Moringa oleifera* | 8 | indication, toxicité | 2 | 0 | 21,6 s |
+| *Rauvolfia vomitoria* | 7 | indication, toxicité | 2 | 0 | 15,0 s |
+
+**Le garde-fou du point 8 n'a rien eu à écarter** : les **17** passages cités par les six sections se retrouvent tous mot pour mot dans les énoncés validés (17/17), et aucune section n'a été rejetée. 8 626 caractères envoyés au total pour les trois appels.
+
+**La prudence attendue est au rendez-vous.** Chaque section nomme le sujet de l'observation dans les termes des énoncés — « in vitro […] contre les souches 3D7 et DD2 », « chez des souris porteuses d'un cancer colorectal », « chez le poulet de chair » —, dit quand l'effet est attribué à une association plutôt qu'à la plante seule (« L'effet est attribué à l'association et non à la plante seule »), et laisse au conditionnel les conclusions des auteurs. Deux sections écrivent d'elles-mêmes que les affirmations fournies ne disent rien de la transposition à l'organisme, ni d'aucune observation chez l'humain.
+
+**Aucune synthèse n'a produit les trois sections, et chaque absence s'explique.** Ni *Moringa* ni *Rauvolfia* n'avait d'affirmation d'usage traditionnel, donc aucune section d'usages rapportés n'a été écrite. Pour *Azadirachta*, les quatre interactions — des synergies antipaludiques mesurées in vitro — ont été rangées dans la section expérimentale et non dans les signaux de sécurité, ce qui est le classement juste : une synergie mesurée n'est pas un signal de sécurité. Remplir les trois sections dans ces conditions aurait voulu dire ajouter des faits.
+
+**Ce que la mesure dit de la base plutôt que du modèle** : la section des usages rapportés n'apparaît que si des affirmations d'usage traditionnel ont été validées, et l'import bibliographique en produit peu, les articles ramenés étant de la pharmacologie expérimentale. La note de couverture produite par le serveur, qui nomme les catégories vides, est ce qui empêche de lire une synthèse comme un portrait de la plante.
+
+**L'écran de revue a été vu en situation le même jour**, pour la première fois depuis le début de J10 : le serveur a été lancé sur ce schéma de mesure et la fiche plante ouverte dans un navigateur piloté, avec un compte réviseur réel. Ce qui a été relevé dans le DOM, et non seulement sur une image : la rubrique affiche le quota (« Vos demandes assistées : 0/1 en cours · 3/20 sur 24 h »), le compte rendu (« Synthèse à relire : 2 sections, à partir de 8 affirmations validées. Elle n'entrera dans aucun rapport avant d'être acceptée. »), la mention « Proposé par un modèle de langage (claude-opus-5-5) · à vérifier avant d'entrer dans un rapport », les titres des sections retenues, les passages cités sur fond ambre léger suivis de « énoncé validé », la note de couverture nommant les catégories vides, et les deux boutons de décision. **Les quatre mises en garde sont bien rendues en ambre** — couleur calculée `rgb(113, 77, 24)`, graisse 600 —, ce qui vérifie dans un vrai navigateur la correction de style décrite plus haut. **Aucune erreur de console.** Le contraste de cet ambre sur blanc est de 7,56:1, au-delà du seuil AAA.
+
+**Non vérifié, et c'est la limite qui reste** : aucun pharmacologue n'a relu ces six sections. Le jugement rapporté ici est celui d'un lecteur attentif, pas d'un spécialiste du domaine.
+
+**Un faux défaut écarté en cours de mesure** : le titre des sections apparaît absent quand on lit la colonne `sections` directement en base. C'est voulu — `readSections` le pose à la lecture depuis `SECTION_TITLES`, de sorte qu'un modèle ne choisisse jamais le titre d'une rubrique de rapport. Seuls la clé de section, le texte et les passages cités sont stockés.
+
 ## Second livrable de J10 : synthèse par plante — 2026-12-12
 
 La synthèse organise des affirmations **déjà acceptées** par un réviseur. Elle n'a pas été exercée contre un vrai modèle : la recette force les clés à vide, par construction, et aucune plante de la base de travail n'a les trois affirmations acceptées que la synthèse exige. Ce qui a donc été vérifié est tout le reste — la liste blanche, le garde-fou, la décision du réviseur, la contrainte de base et l'entrée dans le rapport.
@@ -23,9 +79,9 @@ La synthèse organise des affirmations **déjà acceptées** par un réviseur. E
 
 **Résultats réels** : backend `npm run lint` sans avertissement, `npm test` **170 tests (27 fichiers)** contre 133 avant, `npm run test:e2e` **28 tests** contre PostgreSQL, `npm run build` réussi. Frontend : lint, `tsc --noEmit` sans erreur hors fichiers de test, **155 tests (34 fichiers)** contre 148 avant, build de production réussi sans dépassement de budget.
 
-**Faiblesse de l'outillage relevée en passant** : les fichiers `*.spec.ts` sont exclus de `tsconfig.build.json`, donc jamais vérifiés par le compilateur, et vitest ne vérifie pas les types. Un champ manquant dans la fabrique d'un test passait inaperçu. `npx tsc --noEmit -p tsconfig.json` les couvre et a trouvé quatre erreurs de type dans le travail du jour, toutes corrigées ; il reste **trois erreurs préexistantes** dans `test/app.e2e-spec.ts`, sur les appels `.parse()` de supertest, qui n'ont pas été touchées ici.
+**Faiblesse de l'outillage relevée en passant** : les fichiers `*.spec.ts` sont exclus de `tsconfig.build.json`, donc jamais vérifiés par le compilateur, et vitest ne vérifie pas les types. Un champ manquant dans la fabrique d'un test passait inaperçu. `npx tsc --noEmit -p tsconfig.json` les couvre et a trouvé quatre erreurs de type dans le travail du jour, toutes corrigées ; il restait **cinq erreurs préexistantes** dans `test/app.e2e-spec.ts`, sur les appels `.parse()` de supertest ; elles ont été corrigées le même jour en typant la réponse avec `Response` de supertest, et un script `npm run typecheck` rend la vérification reproductible.
 
-**Non vérifié** : la qualité des synthèses sur des appels réels, l'écran de revue en situation, et le quota par utilisateur du point 9, qui n'est pas appliqué à la synthèse — un index garantit une seule synthèse à la fois par plante, rien ne borne le nombre d'exécutions d'un réviseur.
+**Non vérifié au moment de cette entrée** : la qualité des synthèses sur des appels réels, l'écran de revue en situation, et le quota par utilisateur du point 9. Les deux premiers points et le quota ont été traités le même jour ; voir les sections du 12 décembre 2026 sur le quota et sur les synthèses réelles, en tête de ce document. L'écran de revue reste, lui, non vu en situation.
 
 ## Série d'extractions réelles et réglage du prompt — 2026-12-12
 

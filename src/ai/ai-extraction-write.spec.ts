@@ -1,6 +1,7 @@
 import type { DataSource } from 'typeorm';
 import { describe, expect, it } from 'vitest';
 import { AiExtractionService } from './ai-extraction.service.js';
+import type { AiQuotaService } from './ai-quota.service.js';
 import { AiProviderError, type AiProvider } from './ai-provider.js';
 
 /**
@@ -53,7 +54,21 @@ function serviceWith(calls: Call[], answer: string | Error) {
       return this.run({ id: 'run-1', speciesId: 'species-1', sourceId: 'source-1', requestedBy: 'reviewer-1' });
     }
   }
-  return new TestService(fakeDatabase(calls));
+  return new TestService(fakeDatabase(calls), unusedQuota());
+}
+
+/**
+ * Le service prend un `AiQuotaService` depuis le point 9 (ADR-0034). Ces tests exercent la lecture, l'appel au
+ * fournisseur et l'écriture, jamais la mise en file, donc le quota n'a rien à décider ici. Il échoue bruyamment
+ * plutôt que de rendre une valeur par défaut : un test qui franchirait ce chemin doit le dire, pas passer en
+ * silence avec une borne inventée.
+ */
+function unusedQuota(): AiQuotaService {
+  return new Proxy({} as AiQuotaService, {
+    get(_target, property) {
+      throw new Error(`Ce test ne doit pas consulter le quota (${String(property)}).`);
+    },
+  });
 }
 
 const PROPOSAL = {
@@ -120,7 +135,7 @@ describe('écriture des propositions', () => {
         return [];
       },
     } as unknown as DataSource;
-    await new EmptyQueue(database).drain();
+    await new EmptyQueue(database, unusedQuota()).drain();
     expect(claims).toBe(1);
     expect(runs).toBe(0);
   });
@@ -139,7 +154,7 @@ describe('écriture des propositions', () => {
         return [[{ id: 'run-7', speciesId: 's', sourceId: 'src', requestedBy: 'r' }], 1];
       },
     } as unknown as DataSource;
-    await new OneJob(database).drain();
+    await new OneJob(database, unusedQuota()).drain();
     expect(seen).toEqual(['run-7']);
   });
 
