@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
+import { AiSynthesisReviewService } from '../ai/ai-synthesis-review.service.js';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { PrivateFileStorageService } from '../photos/private-photo-storage.service.js';
 import { reportCsv, type ReportStatus } from './report-csv.js';
@@ -24,7 +25,11 @@ const sha256 = (content: Buffer) => createHash('sha256').update(content).digest(
  */
 @Injectable()
 export class ReportsService {
-  constructor(private readonly repository: ReportsRepository, private readonly storage: PrivateFileStorageService) {}
+  constructor(
+    private readonly repository: ReportsRepository,
+    private readonly storage: PrivateFileStorageService,
+    private readonly synthesisReview: AiSynthesisReviewService,
+  ) {}
 
   async list(speciesId: string): Promise<ReportSummary[]> {
     if (!await this.repository.species(speciesId)) throw new NotFoundException();
@@ -42,7 +47,12 @@ export class ReportsService {
     try {
       const row = await this.repository.transaction(async (manager) => {
         const version = await this.repository.nextVersion(manager, speciesId);
-        const snapshot = buildSnapshot(await this.repository.snapshotInput(speciesId, { id, version, generatedAt: new Date().toISOString(), generatedBy }));
+        // La synthèse est figée ici, telle qu'un réviseur l'a acceptée (point 14). Une synthèse validée plus tard
+        // n'altère aucun rapport déjà produit : elle demande une nouvelle version.
+        const snapshot = buildSnapshot({
+          ...await this.repository.snapshotInput(speciesId, { id, version, generatedAt: new Date().toISOString(), generatedBy }),
+          synthesis: await this.synthesisReview.current(speciesId),
+        });
         const data = Buffer.from(JSON.stringify(snapshot), 'utf8');
         const dataSha = sha256(data);
         const base = `reports/${speciesId}/${id}/v${version}`;
@@ -134,6 +144,7 @@ function summaryOf(snapshot: ReportSnapshot): Record<string, number> {
     observations: snapshot.field.observations, manifestations: snapshot.field.manifestations, metabolites: snapshot.metabolites.length,
     moleculesWithPredictions: snapshot.toxicity.length, predictions: snapshot.toxicity.reduce((sum, m) => sum + m.predictions.length, 0),
     documentedStatements: snapshot.documented.length, references: snapshot.references.length,
+    synthesisSections: snapshot.synthesis?.sections.length ?? 0,
   };
 }
 

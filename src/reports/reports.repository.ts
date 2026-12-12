@@ -54,7 +54,11 @@ export class ReportsRepository {
   }
 
   /** Tout ce que le rapport contient, lu en une fois. */
-  async snapshotInput(speciesId: string, report: SnapshotInput['report']): Promise<SnapshotInput> {
+  /**
+   * Tout l'instantané sauf la synthèse : celle-ci est lue par `AiSynthesisReviewService`, seul responsable de la
+   * décision du réviseur (ADR-0034, point 10). Ce dépôt ne nomme donc pas `ai_syntheses`.
+   */
+  async snapshotInput(speciesId: string, report: SnapshotInput['report']): Promise<Omit<SnapshotInput, 'synthesis'>> {
     const [species] = await this.db.query(`SELECT scientific_name, taxonomic_author, family, genus, taxon_rank, taxonomic_status, validated_at
       FROM botanical_species WHERE id = $1`, [speciesId]) as Array<Record<string, unknown>>;
     const [synonyms, vernacular, identifiers, field, presumed, assertions, metabolites, predictions, analyses, submissions, sources] = await Promise.all([

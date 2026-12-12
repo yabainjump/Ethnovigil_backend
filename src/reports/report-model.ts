@@ -1,3 +1,4 @@
+import type { AcceptedSynthesis } from '../ai/ai-synthesis-review.service.js';
 import type { PhytochemistryMetabolite } from '../insilico/phytochemistry-read.js';
 import type { PredictionRow } from '../insilico/toxicity.repository.js';
 import { TOXICITY_NOTICE } from '../insilico/toxicity.service.js';
@@ -10,7 +11,9 @@ import {
 } from './report-labels.js';
 
 /** Version du format de l'instantané et de la mise en page : elle figure dans chaque rapport. */
-export const REPORT_FORMAT = 'ethnovigil-rapport-1';
+// Version 2 depuis le 12 décembre 2026 : l'instantané porte la synthèse validée (ADR-0034, point 14). Un rapport
+// archivé en version 1 n'en a pas, et se relit inchangé : le rendu traite `synthesis` comme absente.
+export const REPORT_FORMAT = 'ethnovigil-rapport-2';
 
 export interface CountLine { label: string; count: number; share: number }
 export interface DocumentedStatement { category: string; evidence: string; nature: 'documentaire' | 'experimental'; statement: string; population: string; sources: string[] }
@@ -47,6 +50,12 @@ export interface ReportSnapshot {
     normalizedTerms: CountLine[]; toNormalize: number; bodySystems: CountLine[]; severities: CountLine[]; evolutions: CountLine[]; onsets: CountLine[];
   };
   documented: DocumentedStatement[];
+  /**
+   * Synthèse par plante acceptée par un réviseur, figée ici telle quelle (ADR-0034, point 14). `null` tant
+   * qu'aucune n'a été validée : la rubrique garde alors son « non réalisée » (point 10). Absente des instantanés
+   * de format 1.
+   */
+  synthesis: AcceptedSynthesis | null;
   metabolites: ReportMetabolite[];
   toxicity: ReportMoleculeToxicity[];
   methods: { lotus: Array<{ version: string; doi: string; license: string }>; analyses: ReportAnalysis[]; submissions: ReportSubmission[] };
@@ -58,6 +67,7 @@ export interface SnapshotInput {
   species: ReportSnapshot['species'];
   statistics: FieldStatistics; presumedOnly: number;
   assertions: LiteratureAssertion[];
+  synthesis: AcceptedSynthesis | null;
   metabolites: PhytochemistryMetabolite[];
   predictions: PredictionRow[];
   lotus: ReportSnapshot['methods']['lotus'];
@@ -123,6 +133,7 @@ export function buildSnapshot(input: SnapshotInput): ReportSnapshot {
       nature: EXPERIMENTAL_EVIDENCE.has(assertion.evidenceNature) ? 'experimental' : 'documentaire', statement: assertion.statement,
       population: assertion.population, sources: assertion.sources.map((source) => source.doi ? `doi:${source.doi}` : source.title).filter(Boolean),
     })),
+    synthesis: input.synthesis,
     metabolites: input.metabolites.map((metabolite) => ({
       name: metabolite.name, inchikey: metabolite.inchikey, formula: metabolite.formula, exactMass: metabolite.exactMass, pubchemCid: metabolite.pubchemCid,
       pathway: metabolite.npPathway, superclass: metabolite.npSuperclass, chemicalClass: metabolite.npClass || metabolite.classyfireClass,
@@ -150,10 +161,32 @@ export const REPORT_LIMITS: ReadonlyArray<{ nature: ReportNature; text: string }
   { nature: 'terrain', text: 'Les données de terrain sont déclaratives : elles rapportent ce que disent les personnes interrogées. Elles ne prouvent ni l’efficacité, ni la toxicité de la plante, ni un lien de causalité entre la plante et une manifestation. Seules les observations dont l’identification botanique a été confirmée par un réviseur sont comptées.' },
   { nature: 'documentaire', text: 'Une molécule rapportée dans une publication pour cette espèce n’est pas présente dans tous les spécimens : sa présence dépend de l’organe, de la provenance, de la saison et de la méthode d’extraction.' },
   { nature: 'predictif', text: TOXICITY_NOTICE },
-  { nature: 'predictif', text: 'Le docking moléculaire et la synthèse assistée par intelligence artificielle ne sont pas encore réalisés par la plateforme : leurs rubriques restent vides plutôt que d’afficher un résultat qui n’a pas été calculé.' },
+  { nature: 'predictif', text: 'Le docking moléculaire n’est pas encore réalisé par la plateforme : sa rubrique reste vide plutôt que d’afficher un résultat qui n’a pas été calculé.' },
   { nature: 'experimental', text: 'La plateforme ne produit aucun résultat expérimental. Les résultats expérimentaux et cliniques cités proviennent de publications, validées par un réviseur.' },
   { nature: 'methode', text: 'Aucune causalité ne peut être affirmée entre la plante et une manifestation indésirable sur la seule base de ce rapport. Ses résultats doivent être vérifiés par un chercheur.' },
 ];
+
+/**
+ * Les limites d'un rapport donné : celles qui ne dépendent pas des données, plus celle de la synthèse, qui dépend
+ * de ce qu'un réviseur a validé. Un lecteur doit savoir d'où vient la rubrique 8 sans avoir à le deviner.
+ */
+export function reportLimits(snapshot: ReportSnapshot): ReadonlyArray<{ nature: ReportNature; text: string }> {
+  const synthesis = snapshot.synthesis;
+  return [
+    ...REPORT_LIMITS,
+    {
+      nature: 'methode',
+      text: synthesis
+        ? `La synthèse de la rubrique 8 a été rédigée par un modèle de langage (${synthesis.model}${synthesis.modelVersion && synthesis.modelVersion !== synthesis.model ? `, version ${synthesis.modelVersion}` : ''}) à partir des seules ${synthesis.assertionCount} affirmations documentaires déjà validées pour cette plante, puis acceptée par un réviseur le ${frenchDate(synthesis.reviewedAt)}. Elle n’ajoute aucun fait et n’affirme aucune causalité ; elle ne remplace pas la lecture des affirmations et de leurs sources, rubriques 2 et 9.`
+        : 'La synthèse assistée par intelligence artificielle n’a pas été validée pour cette plante : sa rubrique reste vide plutôt que d’afficher un texte qu’aucun réviseur n’a accepté.',
+    },
+  ];
+}
+
+function frenchDate(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('fr-FR', { timeZone: 'UTC' });
+}
 
 /** Rubriques dans l'ordre du cahier des charges (§ 2.4.10). */
 export const RUBRICS = [

@@ -739,7 +739,7 @@ describe('EthnoVigil API (e2e)', () => {
     await request(server).post(`/api/v1/species/${randomUUID()}/reports`).set('Authorization', `Bearer ${reviewerToken}`).expect(404);
 
     const first = await request(server).post(`/api/v1/species/${id}/reports`).set('Authorization', `Bearer ${reviewerToken}`).expect(201);
-    expect(first.body).toMatchObject({ version: 1, status: 'draft', generatedBy: 'Reviewer Test', reviewedAt: null, format: 'ethnovigil-rapport-1',
+    expect(first.body).toMatchObject({ version: 1, status: 'draft', generatedBy: 'Reviewer Test', reviewedAt: null, format: 'ethnovigil-rapport-2',
       summary: { observations: 0, manifestations: 0, metabolites: 0, predictions: 0 } });
     expect(first.body.dataSha256).toMatch(/^[0-9a-f]{64}$/);
     const reportId = first.body.id as string;
@@ -771,6 +771,64 @@ describe('EthnoVigil API (e2e)', () => {
     expect(second.body.version).toBe(2);
     await request(server).get(`/api/v1/species/${id}/reports`).set('Authorization', `Bearer ${reviewerToken}`).expect(200)
       .expect(({ body }) => expect(body.map((item: { version: number; status: string }) => [item.version, item.status])).toEqual([[2, 'draft'], [1, 'validated']]));
+    // --- J10, second livrable (ADR-0034, points 10 et 14) : la rubrique 8 n'est écrite qu'après validation ---
+    const csvOf = async (report: string) => ((await request(server).get(`/api/v1/reports/${report}/csv`)
+      .set('Authorization', `Bearer ${reviewerToken}`).buffer(true).parse(binary).expect(200)).body as Buffer).toString('utf8');
+    const secondId = second.body.id as string;
+    expect(await csvOf(secondId)).toContain('Non réalisée : aucune synthèse validée par un réviseur');
+
+    // Sans clé d'IA, aucune synthèse ne peut être produite en recette : la route le dit, et la ligne qui suit est
+    // posée à la main. Ce que ce bloc vérifie est la décision du réviseur et l'entrée dans le rapport, pas l'appel
+    // distant, qui est couvert sans réseau par `ai-synthesis-write.spec.ts`.
+    await request(server).post('/api/v1/ai/syntheses').set('Authorization', `Bearer ${token}`).send({ speciesId: id }).expect(403);
+    await request(server).post('/api/v1/ai/syntheses').set('Authorization', `Bearer ${reviewerToken}`).send({}).expect(400);
+    await request(server).post('/api/v1/ai/syntheses').set('Authorization', `Bearer ${reviewerToken}`).send({ speciesId: id }).expect(503);
+    await request(server).get(`/api/v1/ai/syntheses/species/${id}`).set('Authorization', `Bearer ${token}`).expect(403);
+    await request(server).get(`/api/v1/ai/syntheses/species/${id}`).set('Authorization', `Bearer ${reviewerToken}`).expect(200)
+      .expect(({ body }) => expect(body).toMatchObject({ available: false, runs: [], current: null }));
+
+    const [{ id: requesterId }] = await dataSource.query<Array<{ id: string }>>(`SELECT id FROM users WHERE role = 'reviewer' LIMIT 1`);
+    const sections = JSON.stringify([{ section: 'traditional', text: 'Les affirmations validées rapportent un usage traditionnel de cette plante.', quotedPassages: ['usage traditionnel'] }]);
+    const coverage = JSON.stringify({ covered: [{ category: 'traditional_use', count: 3 }], missing: ['interaction'] });
+    const [{ id: synthesisId }] = await dataSource.query<Array<{ id: string }>>(
+      `INSERT INTO ai_syntheses (species_id, status, provider, model, model_version, input_sha256, input_chars,
+         sections, coverage, assertion_count, requested_by)
+       VALUES ($1, 'completed', 'anthropic', 'claude-opus-5-5', 'claude-opus-5-5', $2, 1200, $3::jsonb, $4::jsonb, 3, $5)
+       RETURNING id`,
+      [id, 'e'.repeat(64), sections, coverage, requesterId]);
+
+    // La base refuse une décision sans auteur ni date : une synthèse ne peut pas devenir acceptée par accident.
+    await expect(dataSource.query(
+      `UPDATE ai_syntheses SET review_status = 'accepted' WHERE id = $1`, [synthesisId],
+    )).rejects.toThrow(/ai_syntheses_review_complete/);
+
+    const decide = (actor: string, body: unknown) => request(server).put(`/api/v1/ai/syntheses/${synthesisId}/review`)
+      .set('Authorization', `Bearer ${actor}`).send(body);
+    await decide(token, { decision: 'accepted' }).expect(403);
+    await decide(reviewerToken, { decision: 'approved' }).expect(400);
+    await request(server).put(`/api/v1/ai/syntheses/${randomUUID()}/review`)
+      .set('Authorization', `Bearer ${reviewerToken}`).send({ decision: 'accepted' }).expect(404);
+    await decide(reviewerToken, { decision: 'accepted', note: 'Relu, fidèle aux affirmations.' }).expect(200)
+      .expect(({ body }) => expect(body).toMatchObject({ reviewStatus: 'accepted' }));
+    // Une synthèse déjà tranchée ne se retranche pas : refaire la synthèse est une nouvelle exécution.
+    await decide(reviewerToken, { decision: 'rejected' }).expect(400);
+    const [{ count: synthesisAudits }] = await dataSource.query<Array<{ count: number }>>(
+      `SELECT count(*)::int AS count FROM audit_events WHERE entity_type = 'ai_synthesis' AND entity_id = $1 AND action = 'synthesis_accepted'`,
+      [synthesisId]);
+    expect(synthesisAudits).toBe(1);
+
+    // Un rapport produit maintenant porte la synthèse ; celui qui existait déjà n'est pas altéré (point 14).
+    const third = await request(server).post(`/api/v1/species/${id}/reports`).set('Authorization', `Bearer ${reviewerToken}`).expect(201);
+    expect(third.body).toMatchObject({ version: 3, summary: { synthesisSections: 1 } });
+    const thirdCsv = await csvOf(third.body.id as string);
+    expect(thirdCsv).toContain('Les affirmations validées rapportent un usage traditionnel de cette plante.');
+    expect(thirdCsv).toContain('"Usages rapportés"');
+    expect(thirdCsv).toContain('claude-opus-5-5');
+    expect(thirdCsv).not.toContain('Non réalisée : aucune synthèse validée par un réviseur');
+    // Le garde-fou reste dans `ai_syntheses` : le rapport porte le texte validé, pas la mécanique du filtrage.
+    expect(thirdCsv).not.toContain('quotedPassages');
+    expect(await csvOf(secondId)).toContain('Non réalisée : aucune synthèse validée par un réviseur');
+
     await request(server).get(`/api/v1/reports/${randomUUID()}/pdf`).set('Authorization', `Bearer ${reviewerToken}`).expect(404);
 
     const audit = await dataSource.query<Array<{ action: string; count: number }>>(

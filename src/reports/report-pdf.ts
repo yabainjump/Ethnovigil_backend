@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import PDFDocument from 'pdfkit';
-import { NATURE_LABELS, type ReportNature } from './report-labels.js';
-import { REPORT_LIMITS, RUBRICS, type CountLine, type ReportSnapshot } from './report-model.js';
+import { ASSERTION_CATEGORY_LABELS, NATURE_LABELS, labelOf, type ReportNature } from './report-labels.js';
+import { REPORT_LIMITS, RUBRICS, reportLimits, type CountLine, type ReportSnapshot } from './report-model.js';
 import type { ReportStatus } from './report-csv.js';
 
 // DejaVu Sans couvre le grec et les symboles scientifiques (α-pinène, ± µ ≤) que les polices standard du PDF ignorent.
@@ -131,7 +131,24 @@ export function renderReportPdf(snapshot: ReportSnapshot, status: ReportStatus, 
 
   // --- 7 et 8. Docking et IA ---
   rubric(7, 'predictif'); note('Non réalisé à ce stade : le docking moléculaire est prévu au jalon J9. Aucun résultat n’est affiché à sa place.', 'predictif');
-  rubric(8, 'predictif'); note('Non réalisée à ce stade : la synthèse assistée par intelligence artificielle est prévue au jalon J10.', 'predictif');
+  // Rubrique 8 : écrite seulement si un réviseur a validé la synthèse (ADR-0034, point 10). Sans validation, elle
+  // garde son « non réalisée » — une synthèse produite mais non acceptée n'apparaît nulle part.
+  rubric(8, 'predictif');
+  const synthesis = snapshot.synthesis;
+  if (!synthesis) note('Non réalisée pour cette plante : aucune synthèse n’a été validée par un réviseur. Rien n’est affiché à sa place.', 'predictif');
+  else {
+    note(`Rédigée par ${synthesis.model} à partir des ${synthesis.assertionCount} affirmations documentaires validées de cette plante, `
+      + `puis acceptée par un réviseur le ${dateFr(synthesis.reviewedAt)}. Proposée par un modèle de langage, vérifiée par un humain.`, 'predictif');
+    for (const section of synthesis.sections) {
+      ensure(40); text(section.title, { font: 'bold', size: 9 });
+      text(section.text, { size: 9 });
+    }
+    if (!synthesis.sections.length) note('La synthèse validée ne contient aucune section : rien n’est affiché à sa place.', 'predictif');
+    // Ce que les affirmations ne couvrent pas est un comptage du serveur, jamais une phrase du modèle.
+    if (synthesis.coverage.missing.length)
+      note(`Aucune affirmation validée pour cette plante dans les catégories suivantes : ${synthesis.coverage.missing.map((category) => labelOf(ASSERTION_CATEGORY_LABELS, category)).join(', ')}. `
+        + 'La synthèse ne dit donc rien de ces aspects, ce qui ne signifie pas qu’ils soient sans objet.', 'predictif');
+  }
 
   // --- 9. Références ---
   rubric(9, 'documentaire');
@@ -151,7 +168,7 @@ export function renderReportPdf(snapshot: ReportSnapshot, status: ReportStatus, 
 
   // --- 11. Limites ---
   rubric(11, 'methode');
-  for (const limit of REPORT_LIMITS) note(limit.text, limit.nature);
+  for (const limit of reportLimits(snapshot)) note(limit.text, limit.nature);
 
   // --- 12. Date ---
   rubric(12, 'methode');

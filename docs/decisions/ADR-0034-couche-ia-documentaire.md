@@ -289,3 +289,77 @@ vite devient « plante toxique ». Si ce cas devient fréquent, une catégorie s
 **Ce que la série ne tranche pas.** Le tri des sources reste au réviseur : un article de zootechnie avicole a
 produit huit propositions fidèles mais sans valeur pour une thèse de pharmacovigilance humaine. Aucune des
 propositions de la série n'a été acceptée ; toutes sont restées `pending`, dans le schéma de recette.
+
+## Amendement du 12 décembre 2026 : ce qu'une synthèse a le droit de lire
+
+Le point 3 est une liste blanche fermée, et elle ne nommait pas les affirmations documentaires. Écrire une synthèse
+par plante à partir des seuls résumés d'articles était possible, mais revenait à ignorer le travail de validation
+du réviseur et à redire, moins bien, ce que les affirmations acceptées disent déjà.
+
+**Décision, prise par la responsable du projet après que les deux options lui ont été présentées.** La liste
+blanche du point 3 est étendue, pour la synthèse seulement, aux **affirmations documentaires dont un réviseur a
+accepté la vérification** — énoncé, catégorie, nature de preuve, population, partie de plante, et la référence de
+leurs sources acceptées — ainsi qu'aux métabolites dont la relation à l'espèce est acceptée. Rien d'autre ne
+change : les interdits du point 3 restent entiers, `normalized_terms` comprise, parce que le dictionnaire de
+normalisation porte du vocabulaire relevé sur le terrain.
+
+**Ce qui rend l'extension défendable** : une affirmation documentaire ne contient que ce qu'une publication dit, et
+elle a été relue une par une par un humain avant d'être acceptée. Elle ne porte ni parole de répondant, ni nom
+local, ni lieu, ni identité. La synthèse part donc d'un savoir déjà public et déjà validé, et non de données
+d'enquête.
+
+**Ce qui le vérifie** : `ai-whitelist.spec.ts` relit `ai-synthesis.service.ts` et `ai-synthesis-review.service.ts`
+et échoue si une table hors de cette liste y est nommée. Sans cette extension du test, la garantie du point 3
+n'aurait couvert que l'extraction, et la synthèse aurait pu envoyer n'importe quoi sans qu'un test le dise.
+
+## Implémentation — 12 décembre 2026 (second livrable : synthèse par plante)
+
+**Ce qui a été écrit.** Une table, `ai_syntheses`, où `status` dit où en est l'exécution et `review_status` ce
+qu'un humain a décidé — deux colonnes distinctes, parce que ce sont deux faits distincts. Une contrainte de base,
+`ai_syntheses_review_complete`, refuse une décision sans auteur ni date : une synthèse ne peut pas devenir acceptée
+par accident. Le texte produit est conservé là, et non dans `documentary_assertions` : une synthèse n'est pas une
+affirmation documentaire, elle n'a ni source ni passage unique, et la confondre avec une affirmation la ferait
+entrer dans les comparaisons terrain/littérature de J6.2, où elle n'a rien à faire.
+
+**La production et la validation sont deux fichiers.** `ai-synthesis.service.ts` appelle le fournisseur et n'a
+aucun chemin pour écrire `review_status` ni `reviewed_by` ; `ai-synthesis-review.service.ts` tranche et n'appelle
+aucun fournisseur. Un test relit les deux sources et le vérifie. Le point 10 n'est donc pas une intention : le code
+qui parle au modèle est structurellement incapable de faire entrer sa propre sortie dans un rapport.
+
+**Trois sections, pas quatre.** Le modèle rédige `traditional`, `experimental` et `safety`. Une quatrième rubrique
+« ce que les sources ne disent pas » avait été envisagée et écartée : une section d'absences ne peut citer aucun
+passage, donc le garde-fou du point 8 ne la protégerait pas. Les lacunes sont **comptées** par le serveur
+(`coverageOf`), catégorie par catégorie, et le rapport les nomme. Un comptage, jamais une inférence.
+
+**Le point 8 appliqué à une synthèse.** Le texte citable est fait des seuls énoncés validés — ni la consigne, ni
+les noms de molécules, ni le nom de l'espèce. Une section qui ne retrouve aucun passage dans ces énoncés est
+écartée avant la revue. Une phrase de synthèse s'appuie donc toujours sur un énoncé qu'un humain a déjà accepté.
+
+**Le point 14 appliqué.** `ReportSnapshot` passe au format `ethnovigil-rapport-2` et porte la synthèse acceptée au
+moment où le rapport est produit. Un rapport archivé avant cette date n'a pas le champ et se relit inchangé : la
+rubrique 8 y garde son « non réalisée ». Une synthèse acceptée plus tard n'altère aucun rapport déjà produit — il
+en faut une nouvelle version. Vérifié de bout en bout contre PostgreSQL : un rapport produit avant l'acceptation
+continue de rendre « Non réalisée » après elle.
+
+**Ce que le rapport dit de la rubrique 8.** Le modèle, le nombre d'affirmations validées utilisées, la date
+d'acceptation, et les catégories dans lesquelles aucune affirmation n'a été validée. La limite correspondante
+remplace l'ancienne, qui annonçait la synthèse comme non réalisée au jalon J10 ; celle du docking reste.
+
+**La portée exacte du garde-fou, à ne pas surestimer.** Pour une affirmation documentaire, le point 8 vérifie la
+proposition entière : un énoncé, un passage. Pour une synthèse, il vérifie qu'une section **cite au moins un**
+passage retrouvé dans les énoncés validés — pas que chaque phrase de la section soit couverte, ni que le passage
+cité porte précisément sur ce que la phrase affirme. Une section pourrait donc mêler une citation exacte et une
+phrase qui va au-delà. Une vérification phrase par phrase a été écartée : elle transformerait la synthèse en liste
+de citations, ce qui lui ôterait sa raison d'être. C'est pourquoi la validation humaine reste obligatoire, et
+pourquoi l'écran de revue montre au réviseur les passages cités sous chaque section plutôt que de les cacher. Le
+garde-fou écarte ce qui ne s'appuie sur rien ; il ne dispense pas de lire.
+
+### Points restés ouverts après le second livrable
+
+- La qualité des synthèses n'a pas été mesurée sur des appels réels : la recette n'a pas de clé, par construction,
+  et aucune plante de la base de travail n'a les trois affirmations acceptées que la synthèse exige. C'est la
+  mesure qui manque, du même genre que celle faite le même jour sur l'extraction.
+- L'écran de revue de la synthèse n'a pas été vu en situation, pour la même raison que l'écran d'aide
+  documentaire : il n'existe pas encore de compte utilisable avec une plante validée et des affirmations acceptées.
+- Le quota par utilisateur du point 9 n'est pas appliqué à la synthèse : une seule synthèse à la fois par plante
+  est garantie par un index, mais rien ne borne le nombre d'exécutions d'un même réviseur.

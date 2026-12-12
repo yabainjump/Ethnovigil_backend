@@ -1,5 +1,5 @@
 import { NATURE_LABELS, type ReportNature } from './report-labels.js';
-import { REPORT_LIMITS, RUBRICS, type CountLine, type ReportSnapshot } from './report-model.js';
+import { RUBRICS, reportLimits, type CountLine, type ReportSnapshot } from './report-model.js';
 
 /**
  * CSV du rapport (ADR-0030), aux conventions de l'export J5.2 : BOM UTF-8, séparateur « ; », CRLF, champs entre
@@ -88,13 +88,24 @@ export function reportCsv(snapshot: ReportSnapshot, status: ReportStatus, dataSh
     rows.push([toxicity, 'predictif', molecule.name, `${p.category} · ${p.endpoint}`, p.result, null, null, `${p.model} ${p.version} · confiance : ${p.confidence}`.trim(), p.date]);
   }
   rows.push([docking, 'predictif', 'Docking moléculaire', 'Statut', 'Non réalisé à ce stade (jalon J9)']);
-  rows.push([ai, 'predictif', 'Synthèse assistée par IA', 'Statut', 'Non réalisée à ce stade (jalon J10)']);
+  // Rubrique 8 : écrite seulement si un réviseur a validé la synthèse (ADR-0034, point 10).
+  if (!snapshot.synthesis)
+    rows.push([ai, 'predictif', 'Synthèse assistée par IA', 'Statut', 'Non réalisée : aucune synthèse validée par un réviseur']);
+  else {
+    const synthesis = snapshot.synthesis;
+    const origin = `${synthesis.model}${synthesis.modelVersion && synthesis.modelVersion !== synthesis.model ? ` (${synthesis.modelVersion})` : ''} · acceptée le ${synthesis.reviewedAt}`;
+    for (const section of synthesis.sections)
+      rows.push([ai, 'predictif', 'Synthèse assistée par IA', section.title, section.text, null, null, origin, synthesis.reviewedAt]);
+    rows.push([ai, 'predictif', 'Synthèse assistée par IA', 'Affirmations validées utilisées', String(synthesis.assertionCount), null, null, origin]);
+    if (synthesis.coverage.missing.length)
+      rows.push([ai, 'predictif', 'Synthèse assistée par IA', 'Catégories sans affirmation validée', synthesis.coverage.missing.join(' ; ')]);
+  }
   for (const reference of snapshot.references) rows.push([references, 'documentaire', 'Référence', reference.doi ? `doi:${reference.doi}` : 'Sans DOI', reference.text, null, null, reference.url]);
   for (const release of snapshot.methods.lotus) rows.push([methods, 'methode', 'LOTUS', 'Version figée', release.version, null, null, `doi:${release.doi} · ${release.license}`]);
   for (const a of snapshot.methods.analyses) rows.push([methods, 'methode', a.kind, a.status, a.tools, null, null, a.inputSha256 ? `entrée sha256:${a.inputSha256}` : null, a.finishedAt]);
   for (const sub of snapshot.methods.submissions) rows.push([methods, 'methode', 'Prédiction toxicologique', sub.tool, sub.version, null, null, sub.fileSha256 ? `fichier sha256:${sub.fileSha256}` : null, sub.predictedOn]);
   rows.push([methods, 'methode', 'EthnoVigil', 'Format du rapport', snapshot.format]);
-  for (const limit of REPORT_LIMITS) rows.push([limits, limit.nature, NATURE_LABELS[limit.nature], 'Limite', limit.text]);
+  for (const limit of reportLimits(snapshot)) rows.push([limits, limit.nature, NATURE_LABELS[limit.nature], 'Limite', limit.text]);
   rows.push([date, 'methode', 'Rapport', 'Produit le', snapshot.report.generatedAt, null, null, snapshot.report.generatedBy]);
   if (status.reviewedAt) rows.push([date, 'methode', 'Rapport', status.status === 'validated' ? 'Validé le' : 'Rejeté le', status.reviewedAt, null, null, status.reviewedBy]);
 

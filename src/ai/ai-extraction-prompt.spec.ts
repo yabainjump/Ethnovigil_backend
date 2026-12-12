@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ASSERTION_CATEGORIES, SYSTEM_PROMPT } from './ai-extraction.prompt';
+import { ASSERTION_CATEGORIES, SYSTEM_PROMPT } from './ai-extraction.prompt.js';
 
 /**
  * Ce que trois séries d'extractions réelles ont coûté à établir, le 12 décembre 2026.

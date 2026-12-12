@@ -3,7 +3,7 @@ import type { PhytochemistryMetabolite } from '../insilico/phytochemistry-read.j
 import type { PredictionRow } from '../insilico/toxicity.repository.js';
 import { computeFieldStatistics, type StatObservation } from '../statistics/field-statistics.js';
 import { csvCell, reportCsv } from './report-csv.js';
-import { buildSnapshot, type SnapshotInput } from './report-model.js';
+import { buildSnapshot, reportLimits, type ReportSnapshot, type SnapshotInput } from './report-model.js';
 import { renderReportPdf } from './report-pdf.js';
 
 // Données fictives, construites pour tester la forme du rapport : elles ne décrivent aucune plante réelle.
@@ -49,9 +49,21 @@ function input(overrides: Partial<SnapshotInput> = {}): SnapshotInput {
     lotus: [{ version: '260413', doi: '10.5281/zenodo.19360665', license: 'CC BY 4.0' }],
     analyses: [{ kind: 'phytochemistry', status: 'completed', finishedAt: '2026-11-28T08:00:00.000Z', toolVersions: { rdkit: '2026.09.2' }, inputSha256: 'a'.repeat(64) }],
     submissions: [{ tool: 'protox3', version: '3.0', predictedOn: '2026-11-25', fileSha256: 'b'.repeat(64) }],
-    sources: [], ...overrides,
+    sources: [], synthesis: null, ...overrides,
   };
 }
+
+/** Une synthèse telle qu'un réviseur l'a acceptée. Les énoncés cités viennent des affirmations de `input()`. */
+const SYNTHESIS: NonNullable<SnapshotInput['synthesis']> = {
+  id: 'syn-1', provider: 'anthropic', model: 'claude-opus-5-5', modelVersion: 'claude-opus-5-5',
+  generatedAt: '2026-12-12T10:00:00.000Z', reviewedAt: '2026-12-12T11:30:00.000Z',
+  sections: [
+    { section: 'traditional', title: 'Usages rapportés', text: 'Les affirmations validées rapportent un usage traditionnel.' },
+    { section: 'safety', title: 'Signaux de sécurité', text: 'Une constipation est décrite chez l’adulte.' },
+  ],
+  coverage: { covered: [{ category: 'adverse_effect', count: 1 }], missing: ['interaction', 'risk_population'] },
+  assertionCount: 2,
+};
 const DRAFT = { status: 'draft' as const, reviewedBy: null, reviewedAt: null, note: '' };
 
 describe('rapport scientifique par plante (J8.1)', () => {
@@ -91,6 +103,52 @@ describe('rapport scientifique par plante (J8.1)', () => {
     expect(csv).toContain('"302,0427"');
     expect(csv).not.toContain(VERBATIM);
     expect(csvCell('+33 1 23')).toBe('"\'+33 1 23"');
+  });
+
+  // --- Rubrique 8 : synthèse par plante (J10, ADR-0034, points 10 et 14) ---
+
+  it('garde la rubrique 8 vide tant qu’aucun réviseur n’a validé de synthèse', async () => {
+    const snapshot = buildSnapshot(input());
+    expect(snapshot.synthesis).toBeNull();
+    const csv = reportCsv(snapshot, DRAFT, 'c'.repeat(64));
+    expect(csv).toContain('"Non réalisée : aucune synthèse validée par un réviseur"');
+    const limits = reportLimits(snapshot).map((limit) => limit.text).join(' ');
+    expect(limits).toMatch(/n’a pas été validée pour cette plante/);
+    expect((await renderReportPdf(snapshot, DRAFT, 'd'.repeat(64))).subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
+  it('écrit la synthèse validée, en disant d’où elle vient et ce qu’elle ne couvre pas', () => {
+    const snapshot = buildSnapshot(input({ synthesis: SYNTHESIS }));
+    const csv = reportCsv(snapshot, DRAFT, 'c'.repeat(64));
+    expect(csv).toContain('"Usages rapportés"');
+    expect(csv).toContain('Les affirmations validées rapportent un usage traditionnel.');
+    expect(csv).toContain('"Affirmations validées utilisées";"2"');
+    expect(csv).toContain('"interaction ; risk_population"');
+    expect(csv).not.toContain('"Non réalisée : aucune synthèse validée par un réviseur"');
+    // La limite nomme le modèle, le nombre d'affirmations et la date d'acceptation : un lecteur sait d'où vient
+    // la rubrique 8 sans avoir à le deviner.
+    const limit = reportLimits(snapshot).map((entry) => entry.text).join(' ');
+    expect(limit).toContain('claude-opus-5-5');
+    expect(limit).toContain('2 affirmations documentaires déjà validées');
+    expect(limit).toContain('12/12/2026');
+    expect(limit).toMatch(/n’ajoute aucun fait et n’affirme aucune causalité/);
+  });
+
+  it('fige la synthèse dans l’instantané, sans y remettre les passages cités', () => {
+    // Point 14 : le rapport est un instantané. Les passages ayant servi au garde-fou restent dans `ai_syntheses` ;
+    // le rapport porte le texte validé, pas la mécanique qui l'a filtré.
+    const snapshot = buildSnapshot(input({ synthesis: SYNTHESIS }));
+    expect(JSON.stringify(snapshot.synthesis)).not.toContain('quotedPassages');
+    expect(snapshot.synthesis?.reviewedAt).toBe('2026-12-12T11:30:00.000Z');
+  });
+
+  it('relit un instantané de format 1, qui n’a pas de rubrique 8', async () => {
+    // Un rapport archivé avant J10 se relit à l'identique : le champ est absent, pas nul.
+    const old: Partial<ReportSnapshot> = { ...buildSnapshot(input()) };
+    delete old.synthesis;
+    const snapshot = old as ReportSnapshot;
+    expect(reportCsv(snapshot, DRAFT, 'c'.repeat(64))).toContain('"Non réalisée : aucune synthèse validée par un réviseur"');
+    expect((await renderReportPdf(snapshot, DRAFT, 'd'.repeat(64))).subarray(0, 5).toString()).toBe('%PDF-');
   });
 
   it('produit un PDF lisible, y compris avec des lettres grecques et sur plusieurs pages', async () => {

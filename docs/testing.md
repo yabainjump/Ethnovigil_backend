@@ -1,5 +1,32 @@
 # Tests et vérifications
 
+## Second livrable de J10 : synthèse par plante — 2026-12-12
+
+La synthèse organise des affirmations **déjà acceptées** par un réviseur. Elle n'a pas été exercée contre un vrai modèle : la recette force les clés à vide, par construction, et aucune plante de la base de travail n'a les trois affirmations acceptées que la synthèse exige. Ce qui a donc été vérifié est tout le reste — la liste blanche, le garde-fou, la décision du réviseur, la contrainte de base et l'entrée dans le rapport.
+
+**Ce que la liste blanche garantit maintenant.** `ai-whitelist.spec.ts` relit `ai-synthesis.service.ts` et `ai-synthesis-review.service.ts` en plus du service d'extraction : une table hors de la liste autorisée fait échouer la suite. Sans cette extension, la garantie du point 3 n'aurait couvert que l'extraction, et la synthèse aurait pu envoyer n'importe quoi sans qu'un test le dise. Le même fichier vérifie que la production **ne peut pas** écrire `review_status` ni `reviewed_by`, ni toucher `documentary_assertions` : le point 10 cesse d'être une intention.
+
+**Un défaut trouvé par ce test, dans le test lui-même.** Le premier motif écrit interdisait `review_status = 'accepted'` dans le service de production. Il échouait, à juste titre : la synthèse **lit** légitimement les sources et les relations acceptées. Le motif a été resserré sur l'écriture (`SET … review_status`), ce qui est l'interdit réel. Un garde-fou trop large aurait été désactivé tôt ou tard ; mieux vaut qu'il dise exactement ce qu'il protège.
+
+**Le garde-fou du point 8 appliqué à une synthèse.** Le texte citable est fait des seuls énoncés validés. Les tests figent les cas qui comptent : une section qui cite un énoncé validé est retenue ; une section qui cite une phrase vraisemblable mais que personne n'a validée est écartée ; une section qui ne cite que la consigne ou un nom de molécule est écartée ; sur plusieurs passages, seuls les retrouvables sont conservés ; une section vide est admise sans compter comme écartée ; une section inconnue ou rendue deux fois est écartée ; les sections sont remises dans l'ordre du rapport.
+
+**Ce que ce garde-fou ne fait pas, et qu'il serait trompeur de laisser croire.** Il exige qu'une section cite **au moins un** passage retrouvé dans les énoncés validés. Il ne vérifie ni que chaque phrase de la section soit couverte, ni que le passage cité porte sur ce que la phrase affirme. Une section peut donc mêler une citation exacte et une phrase qui va au-delà. Une vérification phrase par phrase a été écartée parce qu'elle réduirait la synthèse à une liste de citations. La validation humaine reste donc indispensable, et l'écran de revue affiche les passages cités sous chaque section pour que le réviseur puisse confronter l'un à l'autre.
+
+**Trois sections, pas quatre.** Une rubrique « ce que les sources ne disent pas » a été envisagée et écartée : une section d'absences ne pouvant citer aucun passage, le garde-fou ne la protégerait pas. Les lacunes sont comptées par le serveur, catégorie par catégorie, et le test vérifie que les neuf catégories se répartissent entre couvertes et manquantes sans perte ni doublon.
+
+**Vérifié de bout en bout contre PostgreSQL**, avec une synthèse posée à la main faute de clé : refus au collecteur sur la demande comme sur la décision, `400` sur un corps invalide et sur une décision inconnue, `503` sans clé, `404` sur une synthèse inconnue, `400` sur une synthèse déjà tranchée, une seule entrée d'audit `synthesis_accepted`, et surtout deux faits :
+
+1. **La base refuse une décision sans auteur ni date.** Un `UPDATE` direct posant `review_status = 'accepted'` sans `reviewed_by` est rejeté par la contrainte `ai_syntheses_review_complete`. Une synthèse ne peut pas devenir acceptée par accident, même en contournant le service.
+2. **Un rapport déjà produit n'est pas altéré** (point 14). Le rapport de version 2, produit avant l'acceptation, continue de rendre « Non réalisée : aucune synthèse validée par un réviseur » après elle ; la version 3, produite après, porte le texte de la synthèse, le nom du modèle et les catégories sans affirmation validée. La relecture d'un instantané de **format 1**, qui n'a pas le champ, est vérifiée sans base : le CSV et le PDF se rendent sans erreur et gardent le « non réalisée ».
+
+**Un test existant mis à jour, non contourné** : la recette attendait `format: 'ethnovigil-rapport-1'`. L'instantané porte désormais une rubrique de plus, donc le format passe à `2` et le test le dit.
+
+**Résultats réels** : backend `npm run lint` sans avertissement, `npm test` **170 tests (27 fichiers)** contre 133 avant, `npm run test:e2e` **28 tests** contre PostgreSQL, `npm run build` réussi. Frontend : lint, `tsc --noEmit` sans erreur hors fichiers de test, **155 tests (34 fichiers)** contre 148 avant, build de production réussi sans dépassement de budget.
+
+**Faiblesse de l'outillage relevée en passant** : les fichiers `*.spec.ts` sont exclus de `tsconfig.build.json`, donc jamais vérifiés par le compilateur, et vitest ne vérifie pas les types. Un champ manquant dans la fabrique d'un test passait inaperçu. `npx tsc --noEmit -p tsconfig.json` les couvre et a trouvé quatre erreurs de type dans le travail du jour, toutes corrigées ; il reste **trois erreurs préexistantes** dans `test/app.e2e-spec.ts`, sur les appels `.parse()` de supertest, qui n'ont pas été touchées ici.
+
+**Non vérifié** : la qualité des synthèses sur des appels réels, l'écran de revue en situation, et le quota par utilisateur du point 9, qui n'est pas appliqué à la synthèse — un index garantit une seule synthèse à la fois par plante, rien ne borne le nombre d'exécutions d'un réviseur.
+
 ## Série d'extractions réelles et réglage du prompt — 2026-12-12
 
 Après la première extraction, une série a été passée sur **neuf espèces** du catalogue, chacune avec un résumé d'article obtenu par le connecteur et autorisé par la licence. Toujours sur le schéma de recette `ethnovigil_e2e`. Le but était de juger la qualité, pas de valider des affirmations : rien n'a été écrit dans la base de travail.
