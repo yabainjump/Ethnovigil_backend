@@ -1,0 +1,173 @@
+# ADR-0034 — Couche IA documentaire : extraction assistée et synthèse par plante (J10)
+
+## Statut
+
+**Accepté le 12 décembre 2026** par l'utilisatrice (« je valide l'ADR-0034 »), après la livraison de J9. Les trois
+questions laissées ouvertes ont été tranchées le même jour : résumé autorisé seul, synthèse figée, pas d'estimation
+de coût. Elles sont devenues les points 13 à 15 de la décision.
+
+## Contexte
+
+Le module 4 du cahier des charges (§ 2.4.6) demande une aide documentaire : extraction, classification, résumés,
+comparaison terrain / in silico, hypothèses et synthèse par plante. L'ADR-0011 a écarté la reconnaissance d'images
+faute de modèle validé, et a renvoyé la couche documentaire à son propre ADR : c'est celui-ci.
+
+Trois choses existent déjà et ne sont pas à refaire :
+
+- **Les affirmations documentaires** (`documentary_assertions`, J4.2) : énoncé, catégorie, nature de preuve, partie de
+  plante, préparation, voie, dose, durée, population, puis un statut `pending` / `accepted` / `rejected`, une note de
+  revue et le réviseur qui a tranché. Chaque affirmation est reliée à ses sources par `assertion_sources`, qui porte
+  le **passage pertinent** et la page.
+- **Les sources scientifiques** (`scientific_sources`) : auteurs, année, titre, revue, DOI, PMID, licence, droits, et
+  un champ `authorized_abstract` — le texte que la licence autorise à conserver.
+- **Les rapports par plante** (J8.1, ADR-0030), dont la rubrique de synthèse indique « non réalisée » en attendant
+  J10.
+
+L'IA n'a donc rien à inventer : elle a un formulaire à remplir, une source à citer et un réviseur devant elle.
+
+Les arbitrages du 12 décembre 2026, pris par l'utilisatrice, sont repris ici sans être rouverts : l'API Claude
+d'Anthropic est **ajoutée** à côté d'OpenRouter, qui n'est pas retiré ; la rétention standard d'Anthropic est acceptée
+à condition que le code interdise tout envoi de donnée du terrain ; les clés restent dans l'environnement du serveur ;
+la console ne suit pas les dépenses d'IA.
+
+## Décision
+
+1. **Deux livrables, dans cet ordre.** D'abord l'**extraction documentaire assistée** : à partir d'une source
+   scientifique déjà enregistrée, le modèle propose des affirmations documentaires pour une espèce. Ensuite la
+   **synthèse par plante**, qui alimente la rubrique restée vide des rapports. Le second ne commence pas avant que le
+   premier soit vérifié.
+
+2. **Une sortie de modèle n'est jamais une donnée.** Toute proposition entre en base avec
+   `verification_status = 'pending'` et n'apparaît nulle part comme établie tant qu'un réviseur ne l'a pas acceptée.
+   Le code n'écrit jamais `accepted` au nom d'un modèle. C'est la règle du cahier des charges — « la validation
+   humaine est obligatoire » — et elle est vérifiée par un test.
+
+3. **Liste blanche de ce qui peut partir.** Le serveur n'envoie au fournisseur que : le nom scientifique de l'espèce
+   et ses synonymes, les métadonnées de la source (auteurs, année, titre, revue, DOI), son `authorized_abstract`, et
+   les métabolites acceptés avec leur référence. **Ne partent jamais** : enquêtes, observations, manifestations,
+   paroles de répondants, parties de ces paroles, noms locaux relevés sur le terrain, positions, photos, identités
+   d'enquêteurs ou de répondants, et le contenu des tables `surveys`, `observations`, `adverse_events`, `uses`,
+   `locations`, `botanical_photos`, `users`, `user_profiles`. La construction de la requête passe par une seule
+   fonction, qui n'accepte que les champs de la liste blanche ; un test relit le source pour vérifier qu'aucune autre
+   table n'y est lue.
+
+4. **Deux fournisseurs, une seule couche.** Une interface commune, deux adaptateurs : l'API Claude d'Anthropic
+   (SDK officiel `@anthropic-ai/sdk`) et OpenRouter (HTTP). Le fournisseur se choisit par configuration
+   (`AI_PROVIDER=anthropic|openrouter`), sans changement de code. Le modèle par défaut est **Claude Opus 5.5**
+   (`claude-opus-5-5` chez Anthropic, `anthropic/claude-opus-5.5` chez OpenRouter). Aucun appel ne part du téléphone
+   ni du navigateur.
+
+5. **Rétention.** Pour OpenRouter, l'ADR-0022 ne change pas : routage vers des fournisseurs à rétention nulle,
+   journalisation des prompts désactivée. Pour l'API Claude, la **rétention standard d'Anthropic est acceptée**, parce
+   que le point 3 garantit que seules des données scientifiques publiques sortent du serveur. Si cette garantie devait
+   être levée un jour, cet arbitrage tomberait avec elle.
+
+6. **Clés.** `ANTHROPIC_API_KEY` et `OPENROUTER_API_KEY` vivent dans l'environnement du serveur, jamais dans Git,
+   jamais dans une réponse d'API, jamais dans un journal. Une clé absente désactive la fonction et renvoie un message
+   clair, sans détail technique.
+
+7. **Traçabilité.** Chaque proposition conserve le fournisseur, le modèle, sa version telle que renvoyée par l'API, la
+   date, l'empreinte SHA-256 du texte envoyé et l'identifiant de la réponse. Un réviseur peut donc toujours savoir
+   d'où vient une phrase, et la même source relue plus tard est comparable.
+
+8. **Rien sans passage à l'appui.** Une proposition qui ne cite pas un extrait présent dans le texte envoyé est
+   rejetée par le serveur avant d'atteindre la revue : le passage est recherché dans le texte source, et l'absence
+   vaut refus. Cela écarte mécaniquement les énoncés inventés, qui sont le risque principal de cette couche.
+
+9. **Tâche de fond, bornée.** L'appel passe par un job, comme les moteurs J7 et J8, jamais par une attente à l'écran.
+   Bornes retenues : un seul job d'extraction en cours par espèce, texte envoyé limité, nombre de propositions par
+   exécution limité, délai d'attente et nombre de tentatives bornés. Un quota par utilisateur réutilise le mécanisme
+   de `insilico_settings` plutôt que d'en créer un autre.
+
+10. **Affichage.** Une proposition non validée porte partout la mention « proposé par un modèle de langage, à
+    vérifier », avec le nom du modèle et la date. Dans les rapports, la rubrique de synthèse n'est écrite que si un
+    réviseur l'a validée ; sans validation, elle garde son « non réalisée ». Aucune synthèse n'affirme de causalité
+    entre une plante et une manifestation.
+
+11. **Ce que la couche IA ne fait pas.** Elle ne calcule aucune prédiction, ne produit aucun score, n'invente ni
+    publication, ni métabolite, ni DOI, ne modifie aucune donnée existante et ne reformule jamais la parole d'un
+    répondant. Elle ne décide pas non plus du classement de J9, qui reste un comptage.
+
+12. **Pas de suivi des dépenses dans la console** (`/tranquil`), conformément à l'arbitrage du 12 décembre : les
+    consoles des fournisseurs le font déjà.
+
+## Conséquences
+
+- Le travail de saisie des affirmations documentaires, aujourd'hui entièrement manuel, devient une revue : le
+  réviseur corrige et tranche au lieu de tout taper. Le temps gagné est réel, le pouvoir de décision ne change pas.
+- La rubrique de synthèse des rapports cesse d'être vide, sans que le rapport affirme quoi que ce soit qu'un humain
+  n'ait validé.
+- Une dépendance externe payante s'ajoute, à déclarer avec les coûts récurrents (§ 2.4.17 du cahier des charges).
+- Une table nouvelle sera nécessaire pour les exécutions et leur traçabilité ; les affirmations proposées réutilisent
+  `documentary_assertions` sans changer sa forme.
+- `docs/architecture.md`, `docs/backend-api.md`, `docs/security.md`, `docs/testing.md` et `docs/project-status.md`
+  ont été mis à jour à l'implémentation. `design.md` reste à modifier, une fois l'autorisation demandée.
+
+## Points tranchés le 12 décembre 2026
+
+13. **Le modèle ne lit que l'`authorized_abstract`.** Aucun dépôt de texte intégral n'est ouvert : pas de fichier à
+    stocker, pas de licence à vérifier à chaque dépôt, et un texte dont les droits sont déjà connus. Une source sans
+    résumé autorisé ne peut tout simplement pas être extraite, et l'écran le dit. Ce choix borne la richesse des
+    affirmations proposées, ce qui est assumé : un résumé suffit à proposer l'énoncé, la partie de plante et la
+    population, et le réviseur complète le reste depuis l'article qu'il a sous les yeux.
+
+14. **La synthèse validée est figée dans le rapport archivé.** Elle y est copiée telle quelle, avec le modèle et la
+    date, comme le reste de l'instantané (ADR-0030). Une synthèse refaite n'altère aucun rapport déjà archivé : elle
+    exige une nouvelle version du rapport. Un rapport se relit donc toujours à l'identique.
+
+15. **Aucune estimation de coût n'est affichée.** Ni avant le lancement, ni dans la console : le suivi reste entier
+    du côté des consoles des fournisseurs, comme pour les autres dépenses. Le quota par utilisateur du point 9 est
+    la seule borne visible, et il se compte en exécutions, pas en argent.
+
+## Implémentation — 12 décembre 2026 (premier livrable : extraction documentaire)
+
+### Ce qui a été écrit
+
+| Point de la décision | Où il vit |
+| --- | --- |
+| Liste blanche de ce qui part (point 3) | `ethnovigil_backend/src/ai/ai-extraction.prompt.ts`, seul constructeur du texte envoyé |
+| Deux fournisseurs, une couche (point 4) | `src/ai/ai-provider.ts`, `AnthropicProvider` et `OpenRouterProvider` |
+| Clés en environnement (point 6) | `src/config/environment.ts`, `AI_PROVIDER`, `AI_MODEL`, `AI_TIMEOUT_MS`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY` |
+| Traçabilité (point 7) | migration `1764500000000-ai-documentary.ts`, tables `ai_extractions` et `ai_extraction_assertions` |
+| Rien sans passage à l'appui (point 8) | `containsPassage` et `parseProposals`, appelés avant toute écriture |
+| Tâche de fond bornée (point 9) | `src/ai/ai-extraction.service.ts`, verrou `FOR UPDATE SKIP LOCKED` et index partiel d'unicité |
+| Affichage (point 10) | `ethnovigil_frontend/src/app/features/plants/ai-assistance-labels.ts` et `literature-editor.component.*` |
+| Résumé autorisé seul (point 13) | `readInput`, qui refuse une source sans `authorized_abstract` d'au moins 200 caractères |
+
+`documentary_assertions` n'a pas changé de forme : une proposition y entre par le chemin ordinaire, avec son statut
+`pending` par défaut, et `ai_extraction_assertions` dit seulement qu'un modèle l'a rédigée. L'écran de revue est
+celui de J4.2, enrichi de la mention du modèle et du passage cité ; la validation passe par les routes existantes.
+
+Le fournisseur Anthropic demande un repli côté serveur (`fallbacks: 'default'`) : un résumé d'article de
+toxicologie parle de poisons et d'effets indésirables, et un classificateur de sécurité peut décliner la demande.
+Un refus non rattrapé devient un échec d'extraction, consigné sans détail technique.
+
+### Vérifications exécutées
+
+| Vérification | Résultat |
+| --- | --- |
+| `npm run lint` (backend) | sans avertissement |
+| `npm test` (backend) | 85 tests, 19 fichiers — 22 ajoutés en 3 fichiers |
+| `npm run test:e2e` (backend) | 27 tests, dont les trois issues de `POST /api/v1/ai/extractions` |
+| `npm run build` (backend) | succès |
+| `npm audit --omit=dev` | 0 vulnérabilité après l'ajout de `@anthropic-ai/sdk` 1.20.0 |
+| `npm run lint` (frontend) | sans avertissement |
+| `npm test` (frontend) | 142 tests, 33 fichiers — 7 ajoutés |
+| `npm run build` (frontend) | succès |
+| `npm run db:migrate` | `AiDocumentary1764500000000` exécutée sur la base de travail et sur le schéma de recette |
+
+Trois tests portent la garantie du point 3 : `ai-whitelist.spec.ts` relit les sources et échoue si une table
+d'enquête y entre, si une affirmation y est écrite comme acceptée, ou si un détail du fournisseur peut remonter ;
+`ai-extraction.spec.ts` vérifie qu'un passage inventé, une catégorie inconnue ou une réponse illisible sont
+écartés ; `ai-extraction-write.spec.ts` exécute le flux complet contre une base factice et vérifie ce qui est
+réellement écrit, sans appeler aucun fournisseur.
+
+### Ce qui n'est pas vérifié
+
+- **Aucun appel réel n'a été fait** : aucune clé n'est configurée sur cette machine, et aucun test n'en exige. La
+  qualité des propositions sur un vrai résumé reste donc inconnue, de même que le coût d'une extraction.
+- L'écran n'a pas été examiné en situation, faute de source portant un résumé autorisé dans la base de recette.
+- `design.md` ne décrit pas encore le bloc d'aide documentaire ni la mention portée par une affirmation proposée :
+  l'autorisation de le modifier pour J10 n'a pas été demandée.
+- Le second livrable — la synthèse par plante dans les rapports (points 1 et 14) — n'est pas commencé : l'ADR
+  demande que l'extraction soit vérifiée d'abord.

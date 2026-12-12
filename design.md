@@ -323,6 +323,35 @@ textes. Rien n’est masqué, rien n’est coupé — toutes les molécules cit�
   compte — et dans le CSV, ligne « Articles qui la rapportent », écrite « 7 pour l’espèce, 2 sous un nom à vérifier ».
   Une molécule présente à la fois en acceptée et en attente figure dans les deux listes, avec le même compte.
 
+## Aide documentaire — J10 (ADR-0034)
+
+L'aide documentaire n'ouvre aucun écran : elle s'ajoute à la carte « Base bibliographique » de la fiche plante,
+réservée aux réviseurs et à l'administrateur. Elle disparaît entièrement quand aucune clé n'est configurée sur le
+serveur — mieux vaut une fonction absente qu'un bouton qui échoue.
+
+- **Bloc « Aide documentaire »**, entre le formulaire de saisie et la file de validation, visible seulement s'il
+  existe au moins une référence acceptée. Une phrase en texte secondaire ouvre le bloc : un modèle de langage relit le
+  résumé autorisé d'une référence et **propose** des affirmations, au plus douze ; il ne décide de rien, chaque
+  proposition arrive dans la file avec le passage qu'elle cite, et c'est le réviseur qui valide ou rejette. La phrase
+  dit aussi qu'une proposition dont le passage ne se retrouve pas dans le résumé est écartée avant de lui parvenir.
+- **Un bouton contour par référence acceptée**, de 44 px, « Proposer à partir de “titre” », désactivé pendant une
+  action en cours.
+- **Compte rendu de la dernière extraction**, sous les boutons, en texte secondaire : « Dernière extraction :
+  3 propositions, 2 écartées faute de passage retrouvé. » Pendant le calcul : « Extraction en cours : rechargez la
+  fiche dans un instant » — l'écran n'attend jamais devant un sablier. En cas d'échec, le message court du serveur,
+  sans détail technique.
+- **Affirmation proposée**, dans « Affirmations à valider » : la ligne porte un liseré gauche ambre de 3 px et deux
+  éléments de plus qu'une saisie humaine :
+  - la mention en ambre « Proposé par un modèle de langage (*modèle*), le *date* · à vérifier ». Elle ne dit jamais
+    « validé », « confirmé » ni « prouvé », et ne disparaît pas tant que l'affirmation est en attente ;
+  - le passage cité, en bloc sur Fond Ambre Léger, entre guillemets français, suivi du titre de la référence en petit
+    texte gris.
+
+  Les boutons « Valider » et « Rejeter » sont ceux de J4.2, inchangés : la décision reste au même endroit, qu'une
+  affirmation vienne d'un modèle ou d'un clavier.
+- **Aucune marque n'est ajoutée à une affirmation déjà validée.** Une fois acceptée par un réviseur, elle est son
+  affirmation, et la fiche ne la distingue plus des autres.
+
 ## Toxicologie — J8
 
 - **Rubrique « Toxicologie prédictive »** (fiche plante, tous les rôles, en ligne) : carte placée après la phytochimie, icône flacon. La note en Fond Ambre Léger rappelle qu'une prédiction vient d'un modèle appliqué à la seule structure, ne mesure rien et n'exclut rien.

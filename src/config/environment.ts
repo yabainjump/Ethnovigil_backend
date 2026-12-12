@@ -18,6 +18,12 @@ export interface AppEnvironment {
   scientificRequestDelayMs: number;
   scientificEnrichmentBatchMax: number;
   scientificProviders: string[];
+  /** J10 (ADR-0034) : couche IA documentaire. Sans clé, la fonction est simplement indisponible. */
+  aiProvider: 'anthropic' | 'openrouter';
+  aiModel: string;
+  aiTimeoutMs: number;
+  anthropicApiKey?: string;
+  openrouterApiKey?: string;
 }
 
 const allowedEnvironments = new Set(['development', 'test', 'production']);
@@ -55,7 +61,14 @@ export function validateEnvironment(source: Record<string, unknown>): Record<str
     throw new Error('SCIENTIFIC_REQUEST_DELAY_MS must be between 0 and 60000');
   if (!Number.isInteger(scientificEnrichmentBatchMax) || scientificEnrichmentBatchMax < 1 || scientificEnrichmentBatchMax > 100)
     throw new Error('SCIENTIFIC_ENRICHMENT_BATCH_MAX must be between 1 and 100');
+  const aiProvider = String(source['AI_PROVIDER'] ?? 'anthropic').trim();
+  if (!['anthropic', 'openrouter'].includes(aiProvider))
+    throw new Error('AI_PROVIDER must be anthropic or openrouter');
+  const aiTimeoutMs = Number(source['AI_TIMEOUT_MS'] ?? 120_000);
+  if (!Number.isInteger(aiTimeoutMs) || aiTimeoutMs < 5_000 || aiTimeoutMs > 600_000)
+    throw new Error('AI_TIMEOUT_MS must be between 5000 and 600000');
   return { ...source, HOST: host, PORT: port, NODE_ENV: nodeEnv, CORS_ORIGINS: corsOrigins,
+    AI_PROVIDER: aiProvider, AI_TIMEOUT_MS: aiTimeoutMs,
     DATABASE_URL: databaseUrl, DATABASE_SSL: databaseSsl, JWT_SECRET: jwtSecret,
     JWT_EXPIRES_IN_SECONDS: jwtExpiresInSeconds, MEDIA_STORAGE_PATH: mediaStoragePath,
     SCIENTIFIC_REQUEST_DELAY_MS: scientificRequestDelayMs,
@@ -85,6 +98,11 @@ export function appEnvironment(): AppEnvironment {
     scientificEnrichmentBatchMax: Number(validated['SCIENTIFIC_ENRICHMENT_BATCH_MAX']),
     scientificProviders: String(validated['SCIENTIFIC_PROVIDERS'] ?? 'gbif,inaturalist,europe_pmc,pubmed,crossref')
       .split(',').map((value) => value.trim()).filter(Boolean),
+    aiProvider: String(validated['AI_PROVIDER']) as AppEnvironment['aiProvider'],
+    aiModel: optionalSecret(validated['AI_MODEL']) ?? 'claude-opus-5-5',
+    aiTimeoutMs: Number(validated['AI_TIMEOUT_MS']),
+    anthropicApiKey: optionalSecret(validated['ANTHROPIC_API_KEY']),
+    openrouterApiKey: optionalSecret(validated['OPENROUTER_API_KEY']),
   };
 }
 

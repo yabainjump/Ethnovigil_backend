@@ -94,6 +94,10 @@ describe('EthnoVigil API (e2e)', () => {
       scientificRequestDelayMs: 0,
       scientificEnrichmentBatchMax: 50,
       scientificProviders: ['gbif', 'inaturalist', 'europe_pmc', 'pubmed', 'crossref'],
+      // J10 (ADR-0034) : aucune clé en recette, donc aucun appel distant ne peut partir d'ici.
+      aiProvider: 'anthropic',
+      aiModel: 'claude-opus-5-5',
+      aiTimeoutMs: 120_000,
     });
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
@@ -1828,6 +1832,19 @@ describe('EthnoVigil API (e2e)', () => {
     const [checkRow] = await dataSource.query<Array<{ kind: string; status: string }>>('SELECT kind, status FROM insilico_analyses WHERE id = $1', [checkJob.body.id]);
     expect(checkRow).toMatchObject({ kind: 'reference_check', status: 'pending' });
     await dataSource.query(`UPDATE insilico_analyses SET status = 'cancelled' WHERE id = $1`, [checkJob.body.id]);
+
+    // J10 (ADR-0034) : l'aide documentaire est réservée à la revue, et elle reste indisponible tant qu'aucune clé
+    // n'est configurée — ce qui est le cas en recette, de sorte qu'aucun appel distant ne peut partir d'un test.
+    await request(server).post('/api/v1/ai/extractions').set(auth(token))
+      .send({ speciesId: validated, sourceId: validated }).expect(403);
+    await request(server).get(`/api/v1/ai/extractions/species/${validated}`).set(auth(token)).expect(403);
+    await request(server).post('/api/v1/ai/extractions').set(auth(reviewerToken))
+      .send({ speciesId: validated }).expect(400);
+    await request(server).post('/api/v1/ai/extractions').set(auth(reviewerToken))
+      .send({ speciesId: validated, sourceId: validated }).expect(503);
+    const aiOverview = await request(server).get(`/api/v1/ai/extractions/species/${validated}`)
+      .set(auth(reviewerToken)).expect(200);
+    expect(aiOverview.body).toMatchObject({ provider: 'anthropic', model: 'claude-opus-5-5', available: false, runs: [], pending: [] });
 
     const created = await request(server).post('/api/v1/tranquil/catalog-packages').set(auth(adminToken))
       .send({ slug: `phyto-${suffix}`, name: 'Phytochimie test', scopeType: 'family', filters: { genus: `Testchemia${suffix}` } }).expect(201);

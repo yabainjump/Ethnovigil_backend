@@ -776,3 +776,47 @@ carte molécule et les trois états du lien.
 
 Non vérifié : une plante réelle portant plusieurs centaines de références, et donc la durée réelle du contrôle et son
 comportement au-delà des 300 références d'une exécution.
+
+## Jalon J10, aide documentaire — 12 décembre 2026
+
+L'ADR-0034 ajoute une couche IA qui **propose** des affirmations documentaires à partir du résumé autorisé d'une
+source. Elle ne décide de rien : tout passe par la revue de J4.2.
+
+**Tests automatisés ajoutés** (29 tests en 4 fichiers) :
+
+- `src/ai/ai-whitelist.spec.ts` (backend, 5 tests) : relit `ai-extraction.service.ts`, `ai-extraction.prompt.ts` et
+  `ai-provider.ts`, commentaires retirés, et échoue si la couche interroge une table de terrain, nomme une table hors
+  de la liste autorisée, écrit `verification_status = 'accepted'`, construit un texte ailleurs que dans le fichier
+  prévu, ou laisse remonter un détail technique du fournisseur ;
+- `src/ai/ai-extraction.spec.ts` (backend, 12 tests) : le texte envoyé ne porte que l'espèce, la source et le résumé,
+  et il est borné ; une proposition dont le passage est absent du résumé est écartée, comme une catégorie inventée ;
+  une réponse entourée de prose ou de balises de code reste lisible, une réponse illisible rend une liste vide sans
+  lever ; la citation reste acceptée malgré la casse, les espaces, les apostrophes et tirets typographiques, mais pas
+  en dessous de vingt caractères ;
+- `src/ai/ai-extraction-write.spec.ts` (backend, 5 tests) : exécute le flux complet contre une base factice et un
+  fournisseur factice, sans réseau. Il vérifie ce qui est réellement écrit — affirmation sans statut explicite donc
+  `pending`, source, lien avec l'extraction —, le compte rendu d'exécution, le cas où rien n'est citable, et un échec
+  de fournisseur qui n'écrit aucune affirmation. Il vérifie aussi que l'exécution ne fait que trois lectures, toutes
+  sur des tables scientifiques ;
+- `ai-assistance-labels.spec.ts` (frontend, 7 tests) : la mention porte le modèle, la date et « à vérifier », et ne
+  dit jamais « validé », « confirmé » ou « prouvé » ; le compte rendu annonce les propositions écartées, au singulier
+  comme au pluriel, dit qu'une extraction est en cours, et rapporte un échec sans détail technique.
+
+Le test de bout en bout couvre les trois issues de `POST /api/v1/ai/extractions` : `403` pour un collecteur, `400` sur
+une requête incomplète, `503` faute de clé configurée — ce qui est l'état de la recette, de sorte qu'**aucun test ne
+peut déclencher d'appel distant**.
+
+**Suites complètes** : backend 85 tests (19 fichiers), bout en bout 27 tests, frontend 142 tests (33 fichiers) ; lint
+et build de production réussis des deux côtés. `npm audit --omit=dev` ne relève aucune vulnérabilité après l'ajout de
+`@anthropic-ai/sdk` 1.20.0. La migration `AiDocumentary1764500000000` a été exécutée sur la base de travail et sur le
+schéma de recette.
+
+**Choix de conception pris pendant l'écriture des tests** : la configuration est lue au point d'usage et non dans un
+champ d'instance, et le délai d'attente appartient au fournisseur. Sans cela, le service exigeait un environnement
+complet pour être construit, et le flux d'écriture n'était pas testable. Côté frontend, les deux phrases montrées au
+réviseur vivent dans `ai-assistance-labels.ts`, hors du composant : les tester n'oblige plus à charger toute la
+chaîne Ionic, que le compilateur JIT refuse en test.
+
+Non vérifié, et c'est l'essentiel : **aucun appel réel n'a été passé**, aucune clé n'étant configurée. La qualité des
+propositions sur un vrai résumé, leur coût et la durée d'une extraction restent inconnus. L'écran n'a pas été examiné
+en situation, faute de source portant un résumé autorisé dans la base de recette.

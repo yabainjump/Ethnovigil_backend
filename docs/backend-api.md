@@ -157,6 +157,12 @@ Les erreurs externes sont bornées et ne renvoient ni secret ni contenu scientif
   - `GET|PATCH /api/v1/tranquil/insilico/settings` : quotas par utilisateur, administrateur seulement (déplacées par l’ADR-0032) ;
   - `GET /api/v1/catalog-packages/:id/phytochemistry?page=` : molécules acceptées des espèces d’un paquet publié, par 20 espèces, pour la consultation hors ligne. Le détail `GET /api/v1/species/:id` contient aussi `phytochemistry`.
 
+**Aide documentaire (J10, ADR-0034)**, routes authentifiées, réservées aux réviseurs et à l’administrateur (`403` sinon). Le serveur n’envoie au fournisseur d’IA que des données scientifiques publiques : nom de l’espèce, ses synonymes, métadonnées de la source et son résumé autorisé. Aucune donnée de terrain ne sort :
+  - `POST /api/v1/ai/extractions` `{ speciesId, sourceId }` : met en file une extraction. `400` si l’espèce n’est pas validée, si la source n’est pas acceptée ou si son `authorized_abstract` fait moins de 200 caractères ; `409` si une extraction est déjà en cours pour ce couple ; `503` si aucune clé n’est configurée. Le modèle propose au plus 12 affirmations `pending` dans `documentary_assertions` ; une proposition dont le passage ne se retrouve pas dans le texte envoyé est écartée avant d’atteindre la revue ;
+  - `GET /api/v1/ai/extractions/species/:id` : fournisseur, modèle, disponibilité, 20 dernières exécutions et propositions encore à examiner, avec leur passage cité.
+
+  La validation d’une proposition passe par la route existante `PATCH /api/v1/species/:id/assertions/:assertionId` : rien n’est accepté au nom d’un modèle.
+
 **Toxicologie prédictive (J8, ADR-0027)**, routes authentifiées. Le serveur n’exécute aucun modèle et n’appelle aucun service de prédiction :
   - `GET /api/v1/insilico/toxicity/species/:id` : avertissement, compteurs, lots et prédictions acceptées ; les prédictions à valider sont réservées aux réviseurs et à l’administrateur ;
   - `POST /api/v1/insilico/toxicity/submissions` `{ speciesId, tool, toolVersion, predictedOn?, note? }` : fige les molécules acceptées du dossier. Espèce non validée ou sans molécule acceptée `400`, lot déjà en attente pour cette espèce et cet outil `409` ;
