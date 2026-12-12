@@ -252,7 +252,40 @@ si l'aide tient sur la durée. L'écran n'a toujours pas été vu en situation.
 ### Points restés ouverts
 
 - `design.md` décrit le bloc d'aide documentaire depuis le 12 décembre 2026, avec l'autorisation reçue.
-- La qualité des propositions, leur coût et la durée d'une extraction restent à mesurer dès qu'un résumé sera
-  disponible et qu'une clé sera posée sur le serveur.
+- La qualité des propositions a été mesurée le même jour sur neuf extractions réelles (section suivante). Elle
+  reste jugée par l'assistant seul : le regard d'un pharmacologue est nécessaire avant tout usage en thèse.
 - Le second livrable — la synthèse par plante dans les rapports (points 1 et 14) — n'est pas commencé : l'ADR
   demande que l'extraction soit vérifiée d'abord.
+
+## Série d'extractions et réglage du prompt — 12 décembre 2026
+
+Neuf espèces, neuf résumés réels obtenus par le connecteur, sur le schéma de recette. Mesure et chiffres complets
+dans `docs/testing.md`; ce qui relève de la décision est consigné ici.
+
+**Le garde-fou du point 8 tient.** Sur 37 puis 39 propositions, aucune n'a été écartée pour citation absente, et
+aucune reformulation n'a été relevée : les passages cités se retrouvent dans le texte envoyé, aux espaces près
+pour huit d'entre eux. Le point 8 ne protège donc pas d'un défaut théorique — il n'a simplement rien eu à
+écarter, ce qui est le résultat attendu et non une preuve qu'il serait inutile.
+
+**Le vocabulaire de J4.2 ne couvre pas ce que l'aide documentaire lit.** Les neuf catégories de
+`documentary_assertions` ont été écrites pour l'enquête de terrain : usage rapporté, préparation traditionnelle,
+effet indésirable chez une personne. Les articles que l'import ramène sont majoritairement de la pharmacologie
+expérimentale — cellules, rongeurs, bioessais. Trois réglages successifs du prompt l'ont montré : définir
+`therapeutic_indication` comme réservée à l'humain fait tomber la série de 37 à 2 propositions, en supprimant des
+articles entièrement exploitables.
+
+**Décision de formulation, sans changement de schéma.** `therapeutic_indication` couvre l'effet thérapeutique
+recherché ou observé, et `evidence_nature` dit chez qui : `experimental` quand ce n'est pas l'humain. Le prompt
+exige en outre que l'énoncé nomme le sujet de l'observation. Aucune catégorie n'a été ajoutée, aucun contrat
+public ni modèle de données n'est touché, donc aucun ADR nouveau n'est requis — mais le sens d'une catégorie est
+désormais fixé par ce document et par `src/ai/ai-extraction-prompt.spec.ts`, qui échoue si une catégorie du schéma
+n'est plus définie pour le modèle.
+
+**Limite assumée.** Une activité contre un insecte ou une bactérie n'a pas de case juste dans J4.2. Elle est
+rangée en `therapeutic_indication` avec son sujet nommé, et non plus en `toxicity` comme le prompt d'origine le
+laissait faire — ce dernier point était le défaut le plus gênant de la série, puisqu'une activité larvicide lue
+vite devient « plante toxique ». Si ce cas devient fréquent, une catégorie supplémentaire se discutera par ADR.
+
+**Ce que la série ne tranche pas.** Le tri des sources reste au réviseur : un article de zootechnie avicole a
+produit huit propositions fidèles mais sans valeur pour une thèse de pharmacovigilance humaine. Aucune des
+propositions de la série n'a été acceptée ; toutes sont restées `pending`, dans le schéma de recette.

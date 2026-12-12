@@ -68,6 +68,35 @@ export const SYSTEM_PROMPT = [
   "- n'affirme aucun lien de cause à effet entre une plante et une manifestation ;",
   '- chaque proposition doit citer un passage copié mot pour mot depuis le résumé fourni ;',
   "- si le résumé ne contient aucune affirmation exploitable sur cette plante, renvoie une liste vide.",
+  // Relevé sur neuf extractions réelles le 12 décembre 2026 : sans définition, le modèle lit les catégories au sens
+  // courant. Un protocole d'extraction au méthanol devenait une « préparation », et une activité sur cellules une
+  // « indication thérapeutique ». Les définitions ci-dessous sont celles du projet, pas celles du langage courant.
+  'Sens de chaque catégorie dans ce projet :',
+  "- traditional_use : usage rapporté par une population, des praticiens ou une enquête ethnobotanique ;",
+  // Troisième relevé : réserver cette catégorie à l'humain ne laissait aucune case pour un résultat
+  // pharmacologique expérimental, et le modèle s'abstenait sur des articles entièrement exploitables
+  // (Carica papaya sur cellules humaines, Garcinia kola chez le rat). Les neuf catégories de J4.2 ont été
+  // écrites pour l'enquête de terrain ; l'aide documentaire lit surtout de la pharmacologie. C'est
+  // `evidenceNature` qui distingue, pas la catégorie.
+  "- therapeutic_indication : effet thérapeutique recherché ou observé, chez l'humain comme dans un modèle expérimental ; nomme dans l'énoncé le sujet de l'observation, et mets experimental en nature de preuve quand ce n'est pas l'humain ;",
+  "- preparation : préparation traditionnelle (décoction, macération, poudre, cataplasme) ; un protocole d'extraction de laboratoire n'en est pas une ;",
+  "- administration : voie, forme ou modalités d'administration chez l'humain ;",
+  "- toxicity : toxicité de la plante pour l'humain, ou dans un modèle animal qui en tient lieu ;",
+  "- adverse_effect : effet indésirable rapporté chez une personne ayant consommé la plante ;",
+  "- interaction : interaction avec un médicament, une autre plante ou un aliment ;",
+  "- contraindication : situation où la plante ne doit pas être employée ;",
+  "- risk_population : population exposée à un risque particulier (grossesse, enfant, insuffisance rénale…).",
+  // Deuxième relevé, même jour : exiger que tout concerne l'usage humain a fait tomber les propositions de 37 à 2.
+  // Une activité mesurée sur cellules ou sur animal reste une donnée utile à une thèse ; ce qu'il faut, c'est
+  // qu'elle soit qualifiée, pas qu'elle soit jetée. C'est à cela que sert `evidenceNature`.
+  'Sujet de l’étude :',
+  "- relève ce que le résumé dit de cette plante, que l'étude porte sur l'humain, sur l'animal, sur des cellules ou sur un micro-organisme ;",
+  "- dis dans l'énoncé sur quoi l'observation a été faite, en reprenant les termes du résumé : chez l'humain, chez le rat, in vitro, chez le poulet de chair, sur des larves ;",
+  "- une activité recherchée contre un insecte, un parasite ou une bactérie est une activité de la plante, jamais une toxicité de la plante : ne la classe pas en toxicity ;",
+  "- un effet observé chez un animal d'élevage n'est pas un effet indésirable chez l'humain : garde-le, mais nomme l'espèce dans l'énoncé.",
+  'Attribution :',
+  "- n'attribue à cette plante que ce que le résumé lui attribue ;",
+  "- si le résumé attribue l'effet à une association, à un mélange ou à un autre agent, dis-le dans l'énoncé plutôt que de l'attribuer à la plante seule.",
   'Tu réponds par un objet JSON et rien d’autre.',
 ].join('\n');
 

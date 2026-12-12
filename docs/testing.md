@@ -1,5 +1,42 @@
 # Tests et vérifications
 
+## Série d'extractions réelles et réglage du prompt — 2026-12-12
+
+Après la première extraction, une série a été passée sur **neuf espèces** du catalogue, chacune avec un résumé d'article obtenu par le connecteur et autorisé par la licence. Toujours sur le schéma de recette `ethnovigil_e2e`. Le but était de juger la qualité, pas de valider des affirmations : rien n'a été écrit dans la base de travail.
+
+**Première passe, prompt d'origine** : 37 propositions, **0 écartée par le garde-fou du point 8**, 28 502 caractères envoyés, durées de 2,9 s à 20,2 s (médiane 16,7 s). Trente-et-un passages cités se retrouvent à l'identique dans le résumé envoyé ; les six autres ne diffèrent que par des espaces, et `containsPassage` les accepte. **Aucune reformulation, aucune citation inventée** sur 37 propositions.
+
+**Ce que la série montre de bon** : aucune invention ; l'attribution est explicite (« Selon le résumé », « Les auteurs concluent ») ; les chiffres sont fidèles ; le modèle s'abstient quand le résumé est hors sujet (*Prunus africana* et *Voacanga africana* : zéro proposition, ce qui est la bonne réponse) ; et il distingue un usage rapporté d'un résultat expérimental.
+
+**Trois confusions, régulières et non aléatoires** : un protocole d'extraction au méthanol rangé en `preparation` (qui désigne une préparation traditionnelle) ; des résultats sur cellules ou sur rongeur rangés en `therapeutic_indication` sans que le sujet soit nommé ; et, plus gênant, une activité larvicide contre *Anopheles* rangée en `toxicity` — lu vite, cela se retourne en « plante toxique ».
+
+**Le réglage a demandé trois passes, dont deux fautives.** Les propositions sont comptées sur les mêmes couples espèce/source à chaque fois.
+
+| Prompt | Propositions | Ce que la mesure a appris |
+|---|---|---|
+| d'origine | 37 | les trois confusions ci-dessus |
+| + définition des catégories, périmètre « usage humain » | **2** | correction trop forte : sept espèces sur neuf tombent à zéro, dont des articles entièrement exploitables |
+| périmètre remplacé par « nomme le sujet de l'étude » | 10 | les dix propositions sont justes, mais trois espèces restent à zéro |
+| + `therapeutic_indication` élargie au modèle expérimental | 39 | réglage retenu |
+
+La deuxième passe est l'enseignement principal. Exiger que tout concerne l'usage humain a supprimé des résultats pharmacologiques réels — *Carica papaya* sur cellules humaines de cancer colorectal, *Garcinia kola* chez le rat — parce que **les neuf catégories de `documentary_assertions` viennent de J4.2, écrites pour l'enquête de terrain, et aucune ne nomme une activité pharmacologique expérimentale**. Le modèle, privé de case, s'abstenait. La correction n'a pas été d'ajouter une catégorie, ce qui aurait changé un contrat public pour un besoin de formulation, mais de reconnaître que `evidenceNature` porte déjà la distinction : `therapeutic_indication` couvre l'effet recherché ou observé, et la nature de preuve dit chez qui.
+
+**État du réglage retenu** : 39 propositions, 0 écartée, 31 passages exacts sur 39 (les 8 autres aux espaces près). Les trois confusions ont disparu : plus aucune `preparation` abusive, plus aucune activité contre un insecte rangée en toxicité, et chaque énoncé nomme son sujet (« Chez le poulet de chair », « sur des larves d'*Anopheles arabiensis* », « dans des cellules humaines »). La règle d'attribution produit des énoncés comme « le résumé attribue au traitement associant les alcaloïdes et le 5-fluorouracile, et non aux alcaloïdes seuls ».
+
+**Ce qui reste imparfait, et qui ne se règle pas par le prompt :**
+
+- Une activité larvicide se range désormais en `therapeutic_indication`, ce qui n'est pas juste non plus : le vocabulaire de J4.2 n'a pas de case pour elle. Elle n'est plus présentée comme une toxicité, et le sujet est nommé, donc le réviseur voit ce dont il s'agit. Une catégorie supplémentaire se discuterait, avec un ADR, si ce cas devenait fréquent.
+- *Moringa oleifera* rend huit propositions tirées d'un article de zootechnie avicole. L'extraction est fidèle ; c'est la **source** qui n'a pas sa place dans une thèse de pharmacovigilance humaine. Le tri des sources appartient au réviseur, et l'écran de revue est fait pour ça.
+- La qualité n'a été jugée que par l'assistant, sur neuf résumés. **Le regard d'un pharmacologue reste nécessaire**, et aucune de ces propositions n'a été acceptée : toutes sont restées `pending`, dans le schéma de recette.
+
+**Nouveau test** : `src/ai/ai-extraction-prompt.spec.ts` (4 cas) lie le prompt au schéma — une catégorie ajoutée à `ASSERTION_CATEGORIES` sans définition dans le prompt fait échouer la suite — et fige les règles que ces mesures ont coûté à établir. Il ne juge pas la qualité des extractions, qui demande des appels réels et facturés.
+
+**Résultats réels** : backend `npm run lint` sans avertissement, `npm test` **129 tests (24 fichiers)** puis **133 tests (25 fichiers)** avec le nouveau fichier, `npm run test:e2e` **28 tests** contre PostgreSQL, `npm run build` réussi.
+
+**Instabilité e2e, non élucidée.** Un premier passage de `npm run test:e2e`, lancé immédiatement après `npm test`, a rendu « 1 failed | 27 passed » sans que le nom du test ait été capturé. **Cinq relances consécutives ont rendu 28 tests au vert**, dont quatre avec la sortie enregistrée sur disque. L'échec n'a pas été reproduit. C'est le second incident de ce genre le même jour, les deux fois sur un premier passage suivant une autre commande npm ; l'hypothèse d'un délai dépassé à froid n'est pas démontrée. Consigné plutôt que passé sous silence.
+
+**Coût** : quatre séries de neuf appels réels, plus la première extraction, soit une quarantaine d'appels sur `claude-opus-5-5`. Non mesurable depuis l'application (point 15 de l'ADR-0034) ; il se lit dans la console du fournisseur.
+
 ## Première extraction documentaire réelle — 2026-12-12
 
 Une clé `ANTHROPIC_API_KEY` a été posée dans le `.env` de la machine de développement. L'extraction a été passée sur le **schéma de recette** `ethnovigil_e2e`, jamais sur les données de travail : une espèce validée et une source acceptée y ont été semées, la source portant un vrai résumé d'article en accès ouvert sous `cc by`, obtenu par le connecteur lui-même.
