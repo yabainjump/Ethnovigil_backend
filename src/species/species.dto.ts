@@ -110,3 +110,14 @@ export class ReviewCatalogItemDto {
   @IsIn(['accepted', 'rejected']) status: 'accepted' | 'rejected';
   @IsString() @MinLength(3) @MaxLength(1000) note: string;
 }
+
+/**
+ * J10 (ADR-0034) : le résumé autorisé d'une source, saisi par un réviseur. Aucun import ne le remplit — Europe PMC,
+ * PubMed et Crossref ne livrent que des métadonnées — et l'aide documentaire ne lit rien d'autre. Le réviseur
+ * déclare en même temps les droits sous lesquels il le conserve : c'est lui qui atteste, pas le serveur.
+ */
+export class SetAuthorizedAbstractDto {
+  /** Vide efface le résumé. La borne haute laisse passer un résumé long sans ouvrir la porte à un texte intégral. */
+  @IsString() @MaxLength(20000) abstract: string;
+  @IsOptional() @IsString() @MaxLength(500) rights?: string;
+}

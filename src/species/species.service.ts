@@ -14,6 +14,7 @@ import {
 import type {
   CreateAssertionDto,
   ReviewCatalogItemDto,
+  SetAuthorizedAbstractDto,
   SpeciesDto,
   SpeciesValidationDto,
 } from './species.dto.js';
@@ -99,6 +100,26 @@ export class SpeciesService {
     if (!result[0]) throw new NotFoundException();
     await this.auditReview(user.id, assertionId, `assertion_${input.status}`);
     return result[0];
+  }
+  /**
+   * J10 (ADR-0034) : saisie du résumé autorisé d'une source. Les connecteurs de J4.2 n'importent délibérément que
+   * des métadonnées, si bien que ce champ ne peut venir que d'un réviseur, qui recopie ce qu'il a le droit de
+   * conserver et déclare sous quels droits. Un résumé vide efface le champ et rend la source non extractible.
+   */
+  async setAuthorizedAbstract(
+    sourceId: string,
+    input: SetAuthorizedAbstractDto,
+    user: AuthenticatedUser,
+  ) {
+    const abstract = input.abstract.trim();
+    const result = await this.db.query<Array<{ id: string; length: number }>>(
+      `UPDATE scientific_sources SET authorized_abstract=$2, rights=COALESCE(NULLIF($3,''), rights)
+         WHERE id=$1 RETURNING id, length(authorized_abstract) AS length`,
+      [sourceId, abstract, input.rights?.trim() ?? ''],
+    );
+    if (!result[0]) throw new NotFoundException();
+    await this.auditReview(user.id, sourceId, abstract ? 'source_abstract_set' : 'source_abstract_cleared');
+    return { id: result[0].id, length: Number(result[0].length) };
   }
   async reviewSource(
     sourceId: string,

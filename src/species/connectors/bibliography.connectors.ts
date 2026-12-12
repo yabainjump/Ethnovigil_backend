@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { appEnvironment } from '../../config/environment.js';
 import { ProviderHttpService } from './provider-http.service.js';
+import { decideAbstract } from './authorized-abstract.js';
 import type { BibliographyConnector, ConnectorStatus, JsonRecord } from './scientific-connector.js';
 
 @Injectable()
@@ -8,14 +9,20 @@ export class EuropePmcConnector implements BibliographyConnector {
   readonly id = 'europe_pmc';
   constructor(private readonly http: ProviderHttpService) {}
   status(): ConnectorStatus { return { id: this.id, name: 'Europe PMC', mode: 'public_api', state: 'available', configured: true,
-    bulkMethod: 'API de métadonnées paginée', rightsNote: 'Métadonnées seulement; aucun texte intégral téléchargé.' }; }
+    bulkMethod: 'API de métadonnées paginée',
+    rightsNote: 'Métadonnées ; résumé conservé seulement si l’article est en accès ouvert sous licence libre (ADR-0034). Aucun texte intégral téléchargé.' }; }
   async lookupPublications(name: string): Promise<JsonRecord[]> {
-    const data = await this.http.json(`https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(`\"${name}\"`)}&format=json&pageSize=8`);
+    // `resultType=core` ajoute le résumé, l'accès ouvert et la licence. Le résumé n'est conservé que si cette
+    // licence l'autorise : c'est `decideAbstract` qui tranche, et elle seule (ADR-0034).
+    const data = await this.http.json(`https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(`\"${name}\"`)}&format=json&resultType=core&pageSize=8`);
     const rows = (((data['resultList'] as JsonRecord | undefined)?.['result']) as JsonRecord[] | undefined) ?? [];
-    return rows.map((x) => ({ provider: this.id, externalId: String(x['pmid'] ?? x['pmcid'] ?? x['doi'] ?? ''), authors: String(x['authorString'] ?? ''),
-      year: Number(x['pubYear'] ?? 0) || null, title: String(x['title'] ?? ''), containerTitle: String(x['journalTitle'] ?? ''), doi: String(x['doi'] ?? ''),
-      pmid: String(x['pmid'] ?? ''), publicationType: String(x['pubType'] ?? ''), officialUrl: x['pmid'] ? `https://europepmc.org/article/MED/${x['pmid']}` : `https://europepmc.org/search?query=${encodeURIComponent(name)}`,
-      rights: 'Metadata supplied by Europe PMC; full text not downloaded', license: '' })).filter((x) => x.externalId && x.title);
+    return rows.map((x) => {
+      const decision = decideAbstract(x);
+      return { provider: this.id, externalId: String(x['pmid'] ?? x['pmcid'] ?? x['doi'] ?? ''), authors: String(x['authorString'] ?? ''),
+        year: Number(x['pubYear'] ?? 0) || null, title: String(x['title'] ?? ''), containerTitle: String(x['journalTitle'] ?? ''), doi: String(x['doi'] ?? ''),
+        pmid: String(x['pmid'] ?? ''), publicationType: String(x['pubType'] ?? ''), officialUrl: x['pmid'] ? `https://europepmc.org/article/MED/${x['pmid']}` : `https://europepmc.org/search?query=${encodeURIComponent(name)}`,
+        authorizedAbstract: decision.abstract, rights: decision.rights, license: decision.license };
+    }).filter((x) => x.externalId && x.title);
   }
 }
 

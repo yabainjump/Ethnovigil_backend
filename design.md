@@ -336,6 +336,13 @@ serveur — mieux vaut une fonction absente qu'un bouton qui échoue.
   dit aussi qu'une proposition dont le passage ne se retrouve pas dans le résumé est écartée avant de lui parvenir.
 - **Un bouton contour par référence acceptée**, de 44 px, « Proposer à partir de “titre” », désactivé pendant une
   action en cours.
+- **Saisie du résumé autorisé**, sous chaque référence — en attente comme acceptée —, dans un pli dont le titre dit
+  l'état : « Résumé autorisé (1 240 caractères) » ou « Résumé autorisé — non renseigné ». Le pli contient une phrase
+  qui explique que c'est le seul texte lu par l'aide documentaire, qu'aucun import ne le remplit pour les articles
+  sous droits réservés et que le texte intégral n'est jamais déposé ; puis une zone de texte de six lignes, un champ
+  « Droits sous lesquels vous le conservez » et un bouton « Enregistrer le résumé ». Un champ vidé efface le résumé.
+  Une référence acceptée sans résumé n'offre pas de bouton d'extraction : elle affiche, en ambre, que le modèle ne
+  peut pas la lire et invite à recopier le résumé.
 - **Compte rendu de la dernière extraction**, sous les boutons, en texte secondaire : « Dernière extraction :
   3 propositions, 2 écartées faute de passage retrouvé. » Pendant le calcul : « Extraction en cours : rechargez la
   fiche dans un instant » — l'écran n'attend jamais devant un sablier. En cas d'échec, le message court du serveur,

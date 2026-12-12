@@ -178,16 +178,27 @@ métadonnées (« full text not downloaded »), Crossref ne copie pas le résum�
 `authorized_abstract` n'est rempli par aucun import ; seule une saisie manuelle peut le remplir, et aucun écran ne
 le propose.
 
-Tant que ce point n'est pas tranché, poser une clé d'API ne sert à rien. Deux voies, à décider avec l'encadrement :
+## Amendement du 12 décembre 2026 : d'où viennent les résumés
 
-1. **Saisie manuelle du résumé** par le réviseur, au moment où il accepte la source. Aucun risque de licence — il
-   recopie ce qu'il a le droit de recopier — mais cela ajoute une étape à un travail déjà long.
-2. **Import du résumé depuis Europe PMC**, qui le fournit avec sa licence pour les articles en accès ouvert. Cela
-   demande de ne retenir que les licences qui autorisent la conservation, de l'enregistrer avec le texte, et donc un
-   amendement à cet ADR ou à l'ADR-0026.
+Les deux voies envisagées ont été **retenues toutes les deux** par l'utilisatrice, le même jour, et implémentées
+ensemble. Elles ne se recouvrent pas : l'import couvre les articles ouverts, la saisie couvre le reste.
 
-Le code n'anticipe aucune des deux : il refuse simplement, avec un message explicite, une source sans résumé d'au
-moins 200 caractères.
+13. **Saisie manuelle par un réviseur.** `PUT /api/v1/species/sources/:sourceId/abstract` enregistre le résumé que
+    le réviseur recopie, et les droits sous lesquels il le conserve. C'est lui qui atteste, pas le serveur : la
+    citation d'un résumé relève de sa responsabilité professionnelle, comme la citation d'un passage dans une
+    affirmation. Un résumé vide efface le champ. L'écran place la saisie dans un pli, sous chaque référence, pour ne
+    pas alourdir la revue.
+
+14. **Import depuis Europe PMC, sous condition de licence.** Le connecteur demande désormais `resultType=core`, qui
+    renvoie le résumé, l'accès ouvert et la licence. Le résumé n'est conservé que si l'article est en **accès
+    ouvert** *et* porte une **licence libre nommée** (`cc0`, `cc by` et ses variantes, domaine public). Europe PMC
+    renvoie le résumé de presque tous les articles, y compris sous droits réservés : le renvoyer n'est pas
+    l'autoriser. Tout refus est consigné en clair dans `rights` — « résumé non conservé (licence « … ») » ou
+    « (article non ouvert) » — pour rester vérifiable. La longueur est bornée à 12 000 caractères, afin qu'un texte
+    intégral ne passe pas pour un résumé. Un import n'écrase jamais une saisie manuelle existante.
+
+La règle de licence vit dans une seule fonction, `decideAbstract`, testée à part : c'est elle qui décide, et elle
+seule.
 
 ### Points restés ouverts
 

@@ -319,7 +319,9 @@ export class ScientificCatalogRepository {
     for (const source of (payload['literature'] as Record<string, unknown>[]) ??
       []) {
       const inserted = await m.query<Array<{ id: string }>>(
-        `INSERT INTO scientific_sources(provider,external_id,authors,publication_year,title,container_title,doi,pmid,official_url,publication_type,rights,license) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT(provider,external_id) DO UPDATE SET accessed_at=now() RETURNING id`,
+        // J10 (ADR-0034) : le résumé n'est écrit que lorsque la licence l'autorise, et une saisie manuelle déjà
+        // faite n'est jamais écrasée par un import qui n'apporte rien.
+        `INSERT INTO scientific_sources(provider,external_id,authors,publication_year,title,container_title,doi,pmid,official_url,publication_type,rights,license,authorized_abstract) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT(provider,external_id) DO UPDATE SET accessed_at=now(), authorized_abstract=CASE WHEN EXCLUDED.authorized_abstract <> '' THEN EXCLUDED.authorized_abstract ELSE scientific_sources.authorized_abstract END RETURNING id`,
         [
           source['provider'],
           source['externalId'],
@@ -338,6 +340,7 @@ export class ScientificCatalogRepository {
           boundedText(source['publicationType'], 120),
           source['rights'],
           source['license'],
+          boundedText(source['authorizedAbstract'], 12_000),
         ],
       );
       await m.query(

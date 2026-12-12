@@ -6,6 +6,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -16,6 +17,7 @@ import type { AuthenticatedUser } from '../auth/auth.types.js';
 import {
   CreateAssertionDto,
   ReviewCatalogItemDto,
+  SetAuthorizedAbstractDto,
   SpeciesDto,
   SpeciesImportDto,
   SpeciesValidationDto,
@@ -113,6 +115,14 @@ export class SpeciesController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.service.reviewAssertion(id, assertionId, input, user);
+  }
+  /** J10 (ADR-0034) : seul un réviseur peut saisir le résumé autorisé d'une source, et il en atteste les droits. */
+  @Put('sources/:sourceId/abstract') @Roles('reviewer', 'admin') sourceAbstract(
+    @Param('sourceId', ParseUUIDPipe) sourceId: string,
+    @Body() input: SetAuthorizedAbstractDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.service.setAuthorizedAbstract(sourceId, input, user);
   }
   @Patch('sources/:sourceId/review') @Roles('reviewer', 'admin') sourceReview(
     @Param('sourceId', ParseUUIDPipe) sourceId: string,

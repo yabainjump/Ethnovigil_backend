@@ -163,6 +163,10 @@ Les erreurs externes sont bornées et ne renvoient ni secret ni contenu scientif
 
   La validation d’une proposition passe par la route existante `PATCH /api/v1/species/:id/assertions/:assertionId` : rien n’est accepté au nom d’un modèle.
 
+  Le résumé que l’extraction lit vient de deux sources, et d’aucune autre :
+  - `PUT /api/v1/species/sources/:sourceId/abstract` `{ abstract, rights? }` : saisie par un réviseur, au plus 20 000 caractères ; une chaîne vide efface le champ. Le réviseur atteste des droits sous lesquels il conserve le texte ;
+  - l’import Europe PMC (`resultType=core`), qui ne conserve le résumé que pour un article en accès ouvert sous licence libre nommée. Tout refus est écrit en clair dans `rights`, et un import n’écrase jamais une saisie manuelle.
+
 **Toxicologie prédictive (J8, ADR-0027)**, routes authentifiées. Le serveur n’exécute aucun modèle et n’appelle aucun service de prédiction :
   - `GET /api/v1/insilico/toxicity/species/:id` : avertissement, compteurs, lots et prédictions acceptées ; les prédictions à valider sont réservées aux réviseurs et à l’administrateur ;
   - `POST /api/v1/insilico/toxicity/submissions` `{ speciesId, tool, toolVersion, predictedOn?, note? }` : fige les molécules acceptées du dossier. Espèce non validée ou sans molécule acceptée `400`, lot déjà en attente pour cette espèce et cet outil `409` ;

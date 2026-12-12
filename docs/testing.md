@@ -821,6 +821,16 @@ Non vérifié, et c'est l'essentiel : **aucun appel réel n'a été passé**, au
 propositions sur un vrai résumé, leur coût et la durée d'une extraction restent inconnus.
 
 **Relevé en base après l'implémentation** : les 3 212 sources de la base de travail sont toutes `pending`, aucune ne
-porte de résumé, et aucune espèce n'est validée. L'écran n'a donc pas pu être examiné en situation, et il ne pourra
-pas l'être tant que `authorized_abstract` restera vide — les connecteurs de J4.2 ne l'importent pas, délibérément,
-et aucun écran ne permet de le saisir.
+porte de résumé, et aucune espèce n'est validée. L'écran n'a donc pas pu être examiné en situation.
+
+### Les deux voies d'approvisionnement des résumés — 12 décembre 2026
+
+L'amendement de l'ADR-0034 ouvre les deux voies, et sept tests gardent la seule règle qui engage le projet
+(`src/species/connectors/authorized-abstract.spec.ts`) : un résumé n'est conservé à l'import que si l'article est en
+accès ouvert **et** porte une licence libre nommée ; les variantes de casse et d'espaces sont acceptées ; un article
+non ouvert, une licence inconnue ou un article ouvert sans licence déclarée sont refusés, et le refus est consigné en
+nommant la licence ; la longueur est bornée ; l'absence de résumé reste muette.
+
+Ce que ces tests ne couvrent pas : la réponse réelle d'Europe PMC. Elle a été relevée une fois à la main, le
+12 décembre 2026, sur « Vernonia amygdalina » — trois articles, dont un seul en accès ouvert sous `cc by`, les deux
+autres renvoyant pourtant leur résumé. C'est précisément ce que la règle écarte.
