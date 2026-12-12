@@ -167,7 +167,32 @@ réellement écrit, sans appeler aucun fournisseur.
 - **Aucun appel réel n'a été fait** : aucune clé n'est configurée sur cette machine, et aucun test n'en exige. La
   qualité des propositions sur un vrai résumé reste donc inconnue, de même que le coût d'une extraction.
 - L'écran n'a pas été examiné en situation, faute de source portant un résumé autorisé dans la base de recette.
-- `design.md` ne décrit pas encore le bloc d'aide documentaire ni la mention portée par une affirmation proposée :
-  l'autorisation de le modifier pour J10 n'a pas été demandée.
+### Ce qui empêche aujourd'hui tout usage réel
+
+Relevé en base le 12 décembre 2026, après l'implémentation : les 3 212 sources scientifiques enregistrées sont
+toutes `pending`, **aucune ne porte de résumé**, et aucune espèce n'est encore validée. Les trois conditions de
+l'extraction manquent donc toutes les trois.
+
+La cause est dans les connecteurs de J4.2, et elle est délibérée : Europe PMC et PubMed n'importent que les
+métadonnées (« full text not downloaded »), Crossref ne copie pas le résumé (« abstract not copied »). Le champ
+`authorized_abstract` n'est rempli par aucun import ; seule une saisie manuelle peut le remplir, et aucun écran ne
+le propose.
+
+Tant que ce point n'est pas tranché, poser une clé d'API ne sert à rien. Deux voies, à décider avec l'encadrement :
+
+1. **Saisie manuelle du résumé** par le réviseur, au moment où il accepte la source. Aucun risque de licence — il
+   recopie ce qu'il a le droit de recopier — mais cela ajoute une étape à un travail déjà long.
+2. **Import du résumé depuis Europe PMC**, qui le fournit avec sa licence pour les articles en accès ouvert. Cela
+   demande de ne retenir que les licences qui autorisent la conservation, de l'enregistrer avec le texte, et donc un
+   amendement à cet ADR ou à l'ADR-0026.
+
+Le code n'anticipe aucune des deux : il refuse simplement, avec un message explicite, une source sans résumé d'au
+moins 200 caractères.
+
+### Points restés ouverts
+
+- `design.md` décrit le bloc d'aide documentaire depuis le 12 décembre 2026, avec l'autorisation reçue.
+- La qualité des propositions, leur coût et la durée d'une extraction restent à mesurer dès qu'un résumé sera
+  disponible et qu'une clé sera posée sur le serveur.
 - Le second livrable — la synthèse par plante dans les rapports (points 1 et 14) — n'est pas commencé : l'ADR
   demande que l'extraction soit vérifiée d'abord.

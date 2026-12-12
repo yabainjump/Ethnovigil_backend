@@ -818,5 +818,9 @@ réviseur vivent dans `ai-assistance-labels.ts`, hors du composant : les tester 
 chaîne Ionic, que le compilateur JIT refuse en test.
 
 Non vérifié, et c'est l'essentiel : **aucun appel réel n'a été passé**, aucune clé n'étant configurée. La qualité des
-propositions sur un vrai résumé, leur coût et la durée d'une extraction restent inconnus. L'écran n'a pas été examiné
-en situation, faute de source portant un résumé autorisé dans la base de recette.
+propositions sur un vrai résumé, leur coût et la durée d'une extraction restent inconnus.
+
+**Relevé en base après l'implémentation** : les 3 212 sources de la base de travail sont toutes `pending`, aucune ne
+porte de résumé, et aucune espèce n'est validée. L'écran n'a donc pas pu être examiné en situation, et il ne pourra
+pas l'être tant que `authorized_abstract` restera vide — les connecteurs de J4.2 ne l'importent pas, délibérément,
+et aucun écran ne permet de le saisir.
