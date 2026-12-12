@@ -1,5 +1,24 @@
 # Tests et vérifications
 
+## Vérification du premier livrable de J10 — 2026-12-12
+
+L'ADR-0034 subordonne la synthèse par plante à la vérification de l'extraction. Faute de clé d'API, la vérification a porté sur ce qui ne dépend pas d'un appel au modèle : ce que l'import ramène réellement, et ce que le serveur fait du résumé.
+
+**Mesure réelle de l'import Europe PMC.** Le connecteur a été exercé hors serveur contre l'API publique, sur dix espèces du catalogue tirées de la base de travail (script de recette jeté, aucune écriture) : **31 résumés conservés sur 80 références, soit 39 %**. Les motifs de refus se répartissent en 36 « article non en accès ouvert ; licence non indiquée », 11 « article non en accès ouvert » (licence libre mais article fermé) et 2 « aucun résumé fourni ». L'import seul alimente donc deux références sur cinq, ce qui rend J10 utilisable sans saisie manuelle systématique.
+
+**Quatre défauts trouvés par cette mesure, tous corrigés :**
+
+1. *Motif de refus trompeur.* Un article sous `cc by` mais fermé affichait « résumé non conservé (licence « cc by ») », laissant croire à une erreur. Le motif nomme désormais la cause réelle, et les deux causes quand les deux manquent. Onze références sur quatre-vingts étaient dans ce cas.
+2. *Balisage conservé dans les titres et les résumés.* Europe PMC renvoie « &lt;i&gt;Acacia senegal&lt;/i&gt; » et « <i>In Vitro</i> », parfois dans la même réponse. Le réviseur lisait ce balisage, et surtout le modèle le recevait : un passage cité sans balisage ne se retrouve pas dans le texte envoyé, et le garde-fou du point 8 de l'ADR-0034 aurait écarté des propositions correctes. `cleanScientificText` retire la mise en forme et décode les entités, sans changer un mot ; appliqué aux titres des trois connecteurs bibliographiques et au résumé conservé.
+3. *Un délai dépassé faisait perdre l'espèce entière.* L'exception traversait la boucle de reprise de `ProviderHttpService`, qui ne réessayait que sur certains codes HTTP. Depuis que l'import demande les résumés, les réponses sont plus lourdes : le cas s'est produit sur une espèce parmi huit. Un délai dépassé ou une coupure réseau se réessaient désormais comme un 503.
+4. *Faux succès à l'enregistrement d'un résumé.* `PUT /api/v1/species/sources/:id/abstract` répondait `200` pour une source inexistante, et renvoyait `length: 1` au lieu de la longueur du texte. Cause : `DataSource.query` rend les lignes pour un `SELECT` ou un `INSERT … RETURNING`, mais la paire `[lignes, nombre]` pour un `UPDATE … RETURNING` — les quatre formes ont été relevées côte à côte contre PostgreSQL 18. `result[0]` était donc un tableau, toujours vrai même vide, de sorte que le `404` ne se déclenchait jamais. Le réviseur voyait « Résumé enregistré » sans que rien ne le soit. Le même motif existait sur trois autres routes de revue (image, affirmation, source) et sur cinq routes de pause ou reprise de travaux, où une opération sans effet passait pour un succès : neuf emplacements en tout, désormais lus par `src/database/returning.ts`.
+
+**Nouveaux tests** : `src/database/returning.spec.ts` (7 cas, les quatre formes de résultat figées), `src/species/connectors/scientific-text.spec.ts` (11 cas, dont « p &lt; 0.05 » qui ne doit pas être pris pour une balise), `authorized-abstract.spec.ts` (+4 cas sur les motifs et le nettoyage), `provider-http.service.spec.ts` (+3 cas sur la reprise), et dans `test/app.e2e-spec.ts` la saisie du résumé de bout en bout : refus au collecteur, borne de 20 000 caractères, `404` sur source inconnue, longueur réellement enregistrée, droits conservés d'un enregistrement à l'autre, deux entrées d'audit.
+
+**Résultats réels** : backend `npm run lint` sans avertissement, `npm test` **126 tests (24 fichiers)**, `npm run test:e2e` **28 tests** contre PostgreSQL, `npm run build` réussi. Frontend inchangé.
+
+**Non vérifié** : aucun appel au modèle n'a encore été passé, faute de clé — la qualité des propositions, le coût et la durée d'une extraction restent inconnus. L'écran d'aide documentaire n'a pas été vu en situation : la base de travail ne contient aucune espèce validée ni source acceptée, et valider une espèce est une décision de réviseur qui n'est pas celle de l'assistant.
+
 ## Photo de profil et comptes créés en ligne de commande — 2026-12-12
 
 - Régression prouvée avant correction : avec `src/users/profiles.service.ts` remis à son état d'origine, le nouveau cas de bout en bout échoue sur `expected 400, got 500`, et le journal montre `GET /api/v1/users/me/profile/photo failed with 500`. Avec le correctif, il passe.

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { appEnvironment } from '../../config/environment.js';
 import { ProviderHttpService } from './provider-http.service.js';
 import { decideAbstract } from './authorized-abstract.js';
+import { cleanScientificText } from './scientific-text.js';
 import type { BibliographyConnector, ConnectorStatus, JsonRecord } from './scientific-connector.js';
 
 @Injectable()
@@ -19,7 +20,7 @@ export class EuropePmcConnector implements BibliographyConnector {
     return rows.map((x) => {
       const decision = decideAbstract(x);
       return { provider: this.id, externalId: String(x['pmid'] ?? x['pmcid'] ?? x['doi'] ?? ''), authors: String(x['authorString'] ?? ''),
-        year: Number(x['pubYear'] ?? 0) || null, title: String(x['title'] ?? ''), containerTitle: String(x['journalTitle'] ?? ''), doi: String(x['doi'] ?? ''),
+        year: Number(x['pubYear'] ?? 0) || null, title: cleanScientificText(x['title']), containerTitle: cleanScientificText(x['journalTitle']), doi: String(x['doi'] ?? ''),
         pmid: String(x['pmid'] ?? ''), publicationType: String(x['pubType'] ?? ''), officialUrl: x['pmid'] ? `https://europepmc.org/article/MED/${x['pmid']}` : `https://europepmc.org/search?query=${encodeURIComponent(name)}`,
         authorizedAbstract: decision.abstract, rights: decision.rights, license: decision.license };
     }).filter((x) => x.externalId && x.title);
@@ -42,7 +43,7 @@ export class PubmedConnector implements BibliographyConnector {
     const result = (summary['result'] as JsonRecord | undefined) ?? {};
     return ids.map((id) => result[id] as JsonRecord).filter(Boolean).map((x) => ({ provider: this.id, externalId: String(x['uid'] ?? ''),
       authors: Array.isArray(x['authors']) ? (x['authors'] as JsonRecord[]).map((a) => String(a['name'] ?? '')).join(', ') : '',
-      year: Number(String(x['pubdate'] ?? '').slice(0, 4)) || null, title: String(x['title'] ?? ''), containerTitle: String(x['fulljournalname'] ?? x['source'] ?? ''),
+      year: Number(String(x['pubdate'] ?? '').slice(0, 4)) || null, title: cleanScientificText(x['title']), containerTitle: cleanScientificText(x['fulljournalname'] ?? x['source']),
       doi: '', pmid: String(x['uid'] ?? ''), publicationType: Array.isArray(x['pubtype']) ? (x['pubtype'] as string[]).join(', ') : '',
       officialUrl: `https://pubmed.ncbi.nlm.nih.gov/${String(x['uid'])}/`, rights: 'NCBI bibliographic metadata; full text not downloaded', license: '' }));
   }
@@ -84,8 +85,8 @@ export class CrossrefConnector implements BibliographyConnector {
         externalId: doi,
         authors,
         year: crossrefYear(row),
-        title: firstString(row['title']),
-        containerTitle: firstString(row['container-title']) || String(row['publisher'] ?? ''),
+        title: cleanScientificText(firstString(row['title'])),
+        containerTitle: cleanScientificText(firstString(row['container-title']) || row['publisher']),
         doi,
         pmid: '',
         publicationType: String(row['type'] ?? ''),

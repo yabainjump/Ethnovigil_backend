@@ -8,6 +8,8 @@
  * reste, le champ reste vide, et un réviseur peut toujours recopier le résumé à la main, sous sa responsabilité.
  */
 
+import { cleanScientificText } from './scientific-text.js';
+
 /** Licences qui autorisent la conservation et la réutilisation du texte, telles qu'Europe PMC les nomme. */
 const OPEN_LICENCES = ['cc0', 'cc by', 'cc by-sa', 'cc by-nc', 'cc by-nc-sa', 'cc by-nd', 'cc by-nc-nd', 'public domain'];
 
@@ -31,16 +33,18 @@ export function decideAbstract(row: {
 }): AbstractDecision {
   const license = String(row.license ?? '').trim().toLowerCase();
   const openAccess = String(row.isOpenAccess ?? '').trim().toUpperCase() === 'Y';
-  const abstract = String(row.abstractText ?? '').trim();
+  const abstract = cleanScientificText(row.abstractText);
   if (!abstract) return { abstract: '', rights: 'Métadonnées Europe PMC ; aucun résumé fourni.', license };
-  if (!openAccess || !OPEN_LICENCES.includes(license))
-    return {
-      abstract: '',
-      rights: license
-        ? `Métadonnées Europe PMC ; résumé non conservé (licence « ${license} »).`
-        : 'Métadonnées Europe PMC ; résumé non conservé (article non ouvert).',
-      license,
-    };
+  // Le motif nomme la cause réelle du refus, et non la première qui vient. Un article sous « cc by » mais fermé
+  // existe : écrire « licence « cc by » » comme motif laisserait croire à une erreur. Relevé le 12 décembre 2026,
+  // sur cinq articles parmi cinquante-six.
+  if (!openAccess || !OPEN_LICENCES.includes(license)) {
+    const causes: string[] = [];
+    if (!openAccess) causes.push('article non en accès ouvert');
+    if (!license) causes.push('licence non indiquée');
+    else if (!OPEN_LICENCES.includes(license)) causes.push(`licence « ${license} » hors liste libre`);
+    return { abstract: '', rights: `Métadonnées Europe PMC ; résumé non conservé (${causes.join(' ; ')}).`, license };
+  }
   return {
     abstract: abstract.slice(0, MAX_IMPORTED_ABSTRACT),
     rights: `Résumé conservé sous licence ${license}, fourni par Europe PMC.`,

@@ -3,6 +3,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { createHash } from 'node:crypto';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import type { ListScientificImportItemsDto } from './scientific-import.dto.js';
+import { returnedRow } from '../database/returning.js';
 @Injectable()
 export class ScientificCatalogRepository {
   constructor(private readonly db: DataSource) {}
@@ -53,12 +54,10 @@ export class ScientificCatalogRepository {
     await this.db.query(`INSERT INTO scientific_import_errors(import_id,source,error_code,safe_message,retryable) VALUES($1,$2,$3,$4,$5)`, [importId, source, code.slice(0, 80), message.slice(0, 500), retryable]);
   }
   async pause(importId: string) {
-    const rows = await this.db.query(`UPDATE scientific_imports SET status='paused',paused_at=now() WHERE id=$1 AND status IN ('queued','running') RETURNING id,status`, [importId]);
-    return rows[0] ?? null;
+    return returnedRow<{ id: string; status: string }>(await this.db.query(`UPDATE scientific_imports SET status='paused',paused_at=now() WHERE id=$1 AND status IN ('queued','running') RETURNING id,status`, [importId]));
   }
   async queue(importId: string) {
-    const rows = await this.db.query(`UPDATE scientific_imports SET status='queued',paused_at=NULL WHERE id=$1 AND status IN ('paused','failed','partial') RETURNING id,status`, [importId]);
-    return rows[0] ?? null;
+    return returnedRow<{ id: string; status: string }>(await this.db.query(`UPDATE scientific_imports SET status='queued',paused_at=NULL WHERE id=$1 AND status IN ('paused','failed','partial') RETURNING id,status`, [importId]));
   }
   async recoverableImports() {
     return this.db.query<Array<{ id: string }>>(`SELECT id FROM scientific_imports WHERE status IN ('queued','running') ORDER BY created_at`);

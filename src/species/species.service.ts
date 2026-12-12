@@ -18,6 +18,7 @@ import type {
   SpeciesDto,
   SpeciesValidationDto,
 } from './species.dto.js';
+import { returnedRow } from '../database/returning.js';
 @Injectable()
 export class SpeciesService {
   constructor(private readonly db: DataSource) {}
@@ -79,13 +80,13 @@ export class SpeciesService {
     input: ReviewCatalogItemDto,
     user: AuthenticatedUser,
   ) {
-    const result = await this.db.query(
+    const row = returnedRow<{ id: string; status: string }>(await this.db.query(
       `UPDATE reference_images SET validation_status=$3,review_note=$4,reviewed_by=$5,reviewed_at=now() WHERE id=$1 AND species_id=$2 RETURNING id,validation_status AS status`,
       [imageId, speciesId, input.status, input.note ?? '', user.id],
-    );
-    if (!result[0]) throw new NotFoundException();
+    ));
+    if (!row) throw new NotFoundException();
     await this.auditReview(user.id, imageId, `image_${input.status}`);
-    return result[0];
+    return row;
   }
   async reviewAssertion(
     speciesId: string,
@@ -93,13 +94,13 @@ export class SpeciesService {
     input: ReviewCatalogItemDto,
     user: AuthenticatedUser,
   ) {
-    const result = await this.db.query(
+    const row = returnedRow<{ id: string; status: string }>(await this.db.query(
       `UPDATE documentary_assertions SET verification_status=$3,review_note=$4,reviewed_by=$5,reviewed_at=now(),updated_at=now() WHERE id=$1 AND species_id=$2 RETURNING id,verification_status AS status`,
       [assertionId, speciesId, input.status, input.note ?? '', user.id],
-    );
-    if (!result[0]) throw new NotFoundException();
+    ));
+    if (!row) throw new NotFoundException();
     await this.auditReview(user.id, assertionId, `assertion_${input.status}`);
-    return result[0];
+    return row;
   }
   /**
    * J10 (ADR-0034) : saisie du résumé autorisé d'une source. Les connecteurs de J4.2 n'importent délibérément que
@@ -112,27 +113,27 @@ export class SpeciesService {
     user: AuthenticatedUser,
   ) {
     const abstract = input.abstract.trim();
-    const result = await this.db.query<Array<{ id: string; length: number }>>(
+    const row = returnedRow<{ id: string; length: number }>(await this.db.query(
       `UPDATE scientific_sources SET authorized_abstract=$2, rights=COALESCE(NULLIF($3,''), rights)
          WHERE id=$1 RETURNING id, length(authorized_abstract) AS length`,
       [sourceId, abstract, input.rights?.trim() ?? ''],
-    );
-    if (!result[0]) throw new NotFoundException();
+    ));
+    if (!row) throw new NotFoundException();
     await this.auditReview(user.id, sourceId, abstract ? 'source_abstract_set' : 'source_abstract_cleared');
-    return { id: result[0].id, length: Number(result[0].length) };
+    return { id: row.id, length: Number(row.length) };
   }
   async reviewSource(
     sourceId: string,
     input: ReviewCatalogItemDto,
     user: AuthenticatedUser,
   ) {
-    const result = await this.db.query(
+    const row = returnedRow<{ id: string; status: string }>(await this.db.query(
       `UPDATE scientific_sources SET review_status=$2,review_note=$3,reviewed_by=$4,reviewed_at=now() WHERE id=$1 RETURNING id,review_status AS status`,
       [sourceId, input.status, input.note ?? '', user.id],
-    );
-    if (!result[0]) throw new NotFoundException();
+    ));
+    if (!row) throw new NotFoundException();
     await this.auditReview(user.id, sourceId, `source_${input.status}`);
-    return result[0];
+    return row;
   }
   private async auditReview(actorId: string, entityId: string, action: string) {
     await this.db.getRepository(AuditEventEntity).insert({

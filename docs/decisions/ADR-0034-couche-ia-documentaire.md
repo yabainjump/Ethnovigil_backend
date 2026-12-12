@@ -200,6 +200,36 @@ ensemble. Elles ne se recouvrent pas : l'import couvre les articles ouverts, la 
 La règle de licence vit dans une seule fonction, `decideAbstract`, testée à part : c'est elle qui décide, et elle
 seule.
 
+## Vérification du premier livrable — 12 décembre 2026
+
+Le point 1 de la décision subordonne la synthèse par plante à la vérification de l'extraction. Faute de clé d'API, la
+vérification a porté sur tout ce qui n'exige pas d'appel au modèle. Elle a servi à quelque chose : **quatre défauts**
+ont été trouvés, dont trois dans le code livré le matin même.
+
+**Ce que l'import ramène réellement.** Le connecteur Europe PMC a été exercé contre l'API publique sur dix espèces du
+catalogue : **31 résumés conservés sur 80 références, soit 39 %**. Le préalable posé par l'amendement est donc levé
+pour de bon : l'import seul alimente deux références sur cinq, sans saisie manuelle.
+
+**Les quatre défauts, corrigés :**
+
+1. Le motif de refus nommait la licence même quand la licence était libre et que seul l'accès ouvert manquait — onze
+   références sur quatre-vingts. Un refus légitime passait pour une erreur. Le motif nomme désormais la cause réelle.
+2. Les titres et les résumés gardaient leur balisage (« &lt;i&gt; », « <i> »). Outre l'affichage, cela menaçait
+   directement le point 8 : un passage cité sans balisage ne se retrouve pas dans le texte envoyé, et le garde-fou
+   aurait écarté des propositions correctes. Le nettoyage vit dans `cleanScientificText` ; il retire une mise en forme
+   et décode des entités, sans changer un mot.
+3. Un délai dépassé faisait perdre l'espèce entière, l'exception traversant la boucle de reprise. Les réponses étant
+   plus lourdes depuis que l'import demande les résumés, le cas s'est produit sur une espèce parmi huit.
+4. L'enregistrement d'un résumé sur une source inexistante répondait `200`, et renvoyait `length: 1`. Le réviseur
+   voyait « Résumé enregistré » sans que rien ne le soit. La cause est générale et dépasse J10 : `DataSource.query`
+   rend les lignes pour un `SELECT` ou un `INSERT … RETURNING`, mais la paire `[lignes, nombre]` pour un
+   `UPDATE … RETURNING`. Huit autres emplacements du projet lisaient ce résultat de la même façon fautive. La lecture
+   passe désormais par `src/database/returning.ts`.
+
+**Ce qui reste à vérifier avant d'ouvrir le second livrable** : un appel réel au modèle sur un résumé réel, qui seul
+dira la qualité des propositions, le coût et la durée ; et l'écran en situation, qui demande une espèce validée et une
+source acceptée — deux décisions de réviseur.
+
 ### Points restés ouverts
 
 - `design.md` décrit le bloc d'aide documentaire depuis le 12 décembre 2026, avec l'autorisation reçue.

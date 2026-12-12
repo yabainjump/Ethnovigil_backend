@@ -11,12 +11,26 @@ export class ProviderHttpService {
 
   async json(url: string, headers: Record<string, string> = {}): Promise<JsonRecord> {
     let lastStatus = 0;
+    let lastFailure = '';
     for (let attempt = 0; attempt < 3; attempt++) {
-      const response = await fetch(url, {
-        headers: { ...this.headers, ...headers },
-        signal: AbortSignal.timeout(15_000),
-      });
+      // Un délai dépassé ou une coupure réseau étaient jusqu'ici fatals : l'exception traversait la boucle et
+      // l'espèce entière était perdue. Depuis que l'import Europe PMC demande les résumés (ADR-0034), les réponses
+      // sont plus lourdes et le cas s'est produit sur une espèce parmi huit, le 12 décembre 2026. Une tentative
+      // abandonnée se réessaie donc comme un 503.
+      let response: Response;
+      try {
+        response = await fetch(url, {
+          headers: { ...this.headers, ...headers },
+          signal: AbortSignal.timeout(15_000),
+        });
+      } catch (error) {
+        lastFailure = error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'network';
+        lastStatus = 0;
+        if (attempt < 2) await delay(400 * 2 ** attempt);
+        continue;
+      }
       lastStatus = response.status;
+      lastFailure = '';
       if (response.ok) return (await response.json()) as JsonRecord;
       if (![429, 502, 503, 504].includes(response.status))
         throw new Error(`provider_${response.status}`);
@@ -29,7 +43,7 @@ export class ProviderHttpService {
         );
       }
     }
-    throw new Error(`provider_${lastStatus || 'unavailable'}`);
+    throw new Error(`provider_${lastStatus || lastFailure || 'unavailable'}`);
   }
 }
 

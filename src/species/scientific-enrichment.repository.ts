@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { DataSource, type EntityManager } from 'typeorm';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import type { ListScientificEnrichmentResultsDto } from './scientific-enrichment.dto.js';
+import { returnedRow } from '../database/returning.js';
 
 @Injectable()
 export class ScientificEnrichmentRepository {
@@ -86,9 +87,9 @@ export class ScientificEnrichmentRepository {
   markRunning(id: string) { return this.db.query(`UPDATE scientific_enrichment_jobs SET status='running',started_at=COALESCE(started_at,now()),paused_at=NULL,last_error=NULL WHERE id=$1 AND status IN ('queued','running')`, [id]); }
   checkpoint(id: string, nextIndex: number, processed: number, errors: number) { return this.db.query(`UPDATE scientific_enrichment_jobs SET checkpoint=jsonb_build_object('nextIndex',$2::int),processed_count=$3,error_count=$4 WHERE id=$1`, [id, nextIndex, processed, errors]); }
   finish(id: string, processed: number, errors: number) { return this.db.query(`UPDATE scientific_enrichment_jobs SET status=$2,processed_count=$3,error_count=$4,completed_at=now() WHERE id=$1`, [id, errors ? (processed ? 'partial' : 'failed') : 'review_pending', processed, errors]); }
-  pause(id: string) { return this.db.query(`UPDATE scientific_enrichment_jobs SET status='paused',paused_at=now() WHERE id=$1 AND status IN ('queued','running') RETURNING id,status`, [id]).then((rows) => rows[0] ?? null); }
-  queue(id: string) { return this.db.query(`UPDATE scientific_enrichment_jobs SET status='queued',paused_at=NULL WHERE id=$1 AND status IN ('paused','failed','partial') RETURNING id,status`, [id]).then((rows) => rows[0] ?? null); }
-  cancel(id: string) { return this.db.query(`UPDATE scientific_enrichment_jobs SET status='cancelled',completed_at=now() WHERE id=$1 AND status IN ('queued','running','paused') RETURNING id,status`, [id]).then((rows) => rows[0] ?? null); }
+  pause(id: string) { return this.db.query(`UPDATE scientific_enrichment_jobs SET status='paused',paused_at=now() WHERE id=$1 AND status IN ('queued','running') RETURNING id,status`, [id]).then((result) => returnedRow<{ id: string; status: string }>(result)); }
+  queue(id: string) { return this.db.query(`UPDATE scientific_enrichment_jobs SET status='queued',paused_at=NULL WHERE id=$1 AND status IN ('paused','failed','partial') RETURNING id,status`, [id]).then((result) => returnedRow<{ id: string; status: string }>(result)); }
+  cancel(id: string) { return this.db.query(`UPDATE scientific_enrichment_jobs SET status='cancelled',completed_at=now() WHERE id=$1 AND status IN ('queued','running','paused') RETURNING id,status`, [id]).then((result) => returnedRow<{ id: string; status: string }>(result)); }
 
   async saveResult(jobId: string, speciesId: string, result: { status: string; current: Record<string, unknown>; proposed: Record<string, unknown>; sources: unknown[]; unavailable: string[]; errorCode?: string; safeMessage?: string }) {
     await this.db.query(

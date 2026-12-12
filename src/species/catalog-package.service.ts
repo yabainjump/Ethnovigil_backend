@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import type { CreateCatalogPackageDto } from './catalog-package.dto.js';
 import { LOTUS_ATTRIBUTION, readPhytochemistry } from '../insilico/phytochemistry-read.js';
+import { returnedRow } from '../database/returning.js';
 
 const PHYTOCHEMISTRY_PAGE_SIZE = 20;
 
@@ -31,9 +32,9 @@ export class CatalogPackageService {
       if (filters['region']) where.push(`EXISTS(SELECT 1 FROM species_distributions d WHERE d.species_id=s.id AND lower(d.region) LIKE ${add(`%${filters['region']}%`)})`);
       await manager.query('DELETE FROM catalog_package_species WHERE package_id=$1', [id]);
       await manager.query(`INSERT INTO catalog_package_species(package_id,species_id) SELECT $1,s.id FROM botanical_species s WHERE ${where.join(' AND ')}`, [id, ...values]);
-      const result = await manager.query(`UPDATE catalog_packages SET status='published',version=version+1,published_at=now(),item_count=(SELECT count(*) FROM catalog_package_species WHERE package_id=$1),estimated_bytes=(SELECT count(*)*16000 FROM catalog_package_species WHERE package_id=$1) WHERE id=$1 RETURNING id,status,version,item_count,estimated_bytes`, [id]) as Array<unknown>;
-      const first = result[0];
-      const row = (Array.isArray(first) ? first[0] : first) as { id: string; status: string; version: number; item_count: number; estimated_bytes: string };
+      const row = returnedRow<{ id: string; status: string; version: number; item_count: number; estimated_bytes: string }>(
+        await manager.query(`UPDATE catalog_packages SET status='published',version=version+1,published_at=now(),item_count=(SELECT count(*) FROM catalog_package_species WHERE package_id=$1),estimated_bytes=(SELECT count(*)*16000 FROM catalog_package_species WHERE package_id=$1) WHERE id=$1 RETURNING id,status,version,item_count,estimated_bytes`, [id]));
+      if (!row) throw new NotFoundException();
       return { id: row.id, status: row.status, version: Number(row.version), itemCount: Number(row.item_count), estimatedBytes: Number(row.estimated_bytes) };
     });
   }

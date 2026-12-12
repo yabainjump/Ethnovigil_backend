@@ -1740,6 +1740,33 @@ describe('EthnoVigil API (e2e)', () => {
     const assertion = (normalizedTermId: string, statement: string) => ({ category: 'adverse_effect', evidenceNature: 'clinical', statement, sourceIds: [sourceId], normalizedTermId, relevantPage: 'p. 12' });
     await request(server).post(`/api/v1/species/${speciesId}/assertions`).set(auth(reviewerToken)).send(assertion(termId('Diarrhée'), 'Diarrhées décrites.')).expect(400);
     await request(server).patch(`/api/v1/species/sources/${sourceId}/review`).set(auth(reviewerToken)).send({ status: 'accepted', note: 'Référence vérifiée' }).expect(200);
+
+    // J10 (ADR-0034, amendement du 12 décembre 2026) : le résumé autorisé est la seule chose que le modèle lira.
+    // Il est saisi par un réviseur, qui déclare sous quels droits il le conserve ; un import ne l'écrase pas.
+    const abstract = `Une décoction de feuilles de ${name} est rapportée dans trois villages de l'Ouest du Cameroun. `
+      + 'Les auteurs décrivent des diarrhées et une atteinte hépatique chez quatre patients adultes, sans causalité établie.';
+    await request(server).put(`/api/v1/species/sources/${sourceId}/abstract`).set(auth(token))
+      .send({ abstract, rights: 'Résumé recopié par le collecteur' }).expect(403);
+    await request(server).put(`/api/v1/species/sources/${sourceId}/abstract`).set(auth(reviewerToken))
+      .send({ abstract: 'x'.repeat(20_001) }).expect(400);
+    await request(server).put(`/api/v1/species/sources/${randomUUID()}/abstract`).set(auth(reviewerToken))
+      .send({ abstract }).expect(404);
+    const saved = await request(server).put(`/api/v1/species/sources/${sourceId}/abstract`).set(auth(reviewerToken))
+      .send({ abstract, rights: 'Résumé recopié de la page de l’éditeur, usage de citation' }).expect(200);
+    expect(saved.body).toMatchObject({ length: abstract.length });
+    const [stored] = await dataSource.query<Array<{ authorized_abstract: string; rights: string }>>(
+      'SELECT authorized_abstract, rights FROM scientific_sources WHERE id = $1', [sourceId]);
+    expect(stored.authorized_abstract).toBe(abstract);
+    expect(stored.rights).toContain('citation');
+    expect(abstract.length).toBeGreaterThanOrEqual(200); // sans quoi l'extraction refuserait la source
+    // Les droits déjà déclarés survivent à un enregistrement qui n'en nomme pas de nouveaux.
+    await request(server).put(`/api/v1/species/sources/${sourceId}/abstract`).set(auth(reviewerToken))
+      .send({ abstract }).expect(200);
+    const [kept] = await dataSource.query<Array<{ rights: string }>>('SELECT rights FROM scientific_sources WHERE id = $1', [sourceId]);
+    expect(kept.rights).toContain('citation');
+    const [{ count: abstractAudit }] = await dataSource.query<Array<{ count: number }>>(
+      `SELECT count(*)::int AS count FROM audit_events WHERE entity_type = 'catalog_review' AND entity_id = $1 AND action = 'source_abstract_set'`, [sourceId]);
+    expect(abstractAudit).toBe(2);
     await request(server).post(`/api/v1/species/${speciesId}/assertions`).set(auth(reviewerToken)).send(assertion(randomUUID(), 'Terme inconnu.')).expect(400);
     await request(server).post(`/api/v1/species/${speciesId}/assertions`).set(auth(token)).send(assertion(termId('Diarrhée'), 'Collecteur.')).expect(403);
     const diarrhea = await request(server).post(`/api/v1/species/${speciesId}/assertions`).set(auth(reviewerToken)).send(assertion(termId('Diarrhée'), 'Diarrhées décrites après décoction.')).expect(201);
