@@ -597,8 +597,9 @@ Non vérifié sur l’appareil : export avec âges réels et données sensibles 
     - 35 molécules à valider, dessinées ;
     - même empreinte que l’essai précédent ;
   - aucun débordement.
-- Constat, toujours ouvert et antérieur à J7 : pendant la recette, la fiche plante a mis 5 à 10 s à revenir. Mesurée seule, elle répond en 0,1 s (1,7 s au premier appel après redémarrage), et ses requêtes SQL prennent environ 200 ms au total. Le délai de 10 s du frontend peut alors afficher « Fiche indisponible ».
-  - **Mesuré de nouveau le 13 décembre 2026**, pendant le tournage du guide vidéo, sur la base de démonstration : entre le clic sur une carte d'espèce et l'affichage du panneau de phytochimie, **9,4 s** ; les molécules suivent 0,4 s plus tard. La même fiche demandée directement à l'API revient en **24 à 35 ms** (475 ms au premier appel). Le temps n'est donc pas passé dans le serveur ni dans PostgreSQL : la requête `GET /v1/species/:id` ne part qu'après plusieurs secondes, ce qui désigne le chargement du composant côté navigateur, non l'API. L'écran « Fiche indisponible » est apparu **par intermittence** dans les mêmes conditions — une fois sur trois environ, un rechargement suffisant à le faire disparaître.
+- Constat antérieur à J7, **corrigé le 13 décembre 2026** : pendant la recette, la fiche plante a mis 5 à 10 s à revenir. Mesurée seule, elle répond en 0,1 s (1,7 s au premier appel après redémarrage), et ses requêtes SQL prennent environ 200 ms au total. Le délai de 10 s du frontend affichait alors « Fiche indisponible ».
+  - **Mesuré de nouveau le 13 décembre 2026**, pendant le tournage du guide vidéo, sur la base de démonstration : entre le clic sur une carte d'espèce et l'affichage du panneau de phytochimie, **9,4 s** ; les molécules suivent 0,4 s plus tard. La même fiche demandée directement à l'API revient en **24 à 35 ms** (475 ms au premier appel). Le temps n'est donc pas passé dans le serveur ni dans PostgreSQL, mais dans le navigateur. L'écran « Fiche indisponible » est apparu **par intermittence** dans les mêmes conditions — une fois sur trois environ, un rechargement suffisant à le faire disparaître.
+  - **Cause établie puis corrigée**, le même jour : voir « Fiche d'espèce — l'écran d'échec disait le faux » plus bas. La lenteur du navigateur, elle, reste ouverte.
 - Téléphone SM-S9180 (25 novembre 2026). APK J7 installé par `adb install -r`, sans perte de données. API par le proxy HTTPS local et `adb reverse`, compte administrateur déconnecté ensuite, adresse du serveur d’origine remise. Espèce et paquet fictifs créés puis supprimés, sur le serveur comme sur le téléphone :
   - fiche plante : rubrique affichée en 3,3 s, quotas lisibles ;
   - saisie manuelle de la quercétine depuis le téléphone, traitée par le worker en 5,6 s, structure dessinée par RDKit.js sur l’appareil ;
@@ -868,10 +869,11 @@ and Its Anticancer Effect*, en accès ouvert sous licence `cc by`, dont le résu
 
 **Quatre constats sur l'application, trouvés en filmant** :
 
-- **Une fiche d'espèce ne se lit que dans le cache local.** Sur un profil neuf, ouvrir n'importe quelle
-  fiche affiche « Fiche indisponible — Reconnectez-vous ou ouvrez une fiche déjà mise en cache »,
-  **sans qu'aucune requête ne parte vers le serveur**, alors que `GET /api/v1/species/:id` répond 200
-  en 0,65 s. Il faut d'abord synchroniser. Le message accuse la connexion, qui n'est pas en cause.
+- **L'écran d'échec de la fiche accusait la connexion à tort.** Le constat initial — « aucune requête
+  ne part vers le serveur » — était **faux** : la mesure du 13 décembre, reprise au banc, montre que la
+  requête part bien (1,0 à 1,3 s après l'ouverture) et aboutit. Ce qui manquait, c'est le temps : au-delà
+  du délai de 10 s, le frontend abandonnait et affichait « Reconnectez-vous ou ouvrez une fiche déjà mise
+  en cache », sans aucun bouton pour réessayer. Corrigé le jour même (section dédiée plus bas).
 - **Le cache peut afficher un état périmé** : une fiche remise en brouillon côté serveur continuait de
   s'afficher « Validée » tant que le profil n'était pas rafraîchi.
 - **Une décision de revue sans motif échoue en silence** : le composant exige un motif d'au moins trois
@@ -880,6 +882,33 @@ and Its Anticancer Effect*, en accès ouvert sous licence `cc by`, dont le résu
 - **L'extraction et la synthèse sont asynchrones et ne rafraîchissent pas l'écran** : l'application
   écrit elle-même « rechargez la fiche dans un instant ». C'est assumé, mais la vidéo doit recharger
   pour montrer le résultat.
+
+**Fiche d'espèce — l'écran d'échec disait le faux (13 décembre 2026).** Le défaut signalé pendant le tournage a été
+instruit au banc, sur la base de démonstration, profil navigateur neuf et session complète, avant toute modification.
+
+- **Conditions normales : aucun défaut.** Connexion à l'écran puis ouverture d'une fiche jamais consultée : requête
+  partie à 3,2 s, réponse 200 à 4,1 s, fiche affichée à 5,9 s. Session déposée d'avance et ouverture directe : fiche
+  affichée en **2,4 s**. Le constat « aucune requête ne part » ne s'est pas reproduit, et ne tient pas.
+- **Mécanisme isolé** en retenant la seule réponse de `GET /v1/species/:id`, le serveur répondant par ailleurs
+  normalement : à **6 s** de retard la fiche s'affiche (9,6 s) ; à **11 s** de retard l'écran bascule sur
+  « Fiche indisponible » à 13,7 s, alors que la réponse du serveur était en chemin. Le coupable est donc le
+  `timeout(10000)` de `speciesDetail`, pas le réseau ni la session.
+- **Ce que l'écran faisait de mal** : un dépassement de délai, une panne de réseau, un 404 et un refus d'autorisation
+  aboutissaient tous au même message, « Reconnectez-vous ou ouvrez une fiche déjà mise en cache », et à une impasse —
+  aucun moyen de réessayer sans recharger la page à la main.
+- **Correction** : les causes sont distinguées (`classifySpeciesDetailFailure`), le message dit laquelle, le délai de
+  la fiche passe à **20 s** — c'est l'écran le plus lourd de l'application, et la cible est un réseau mobile — et
+  l'écran d'échec porte un bouton **« Réessayer »** lorsque la fiche peut encore arriver. Une absence de réseau échoue
+  immédiatement (`status 0`) et ne subit pas le nouveau délai : le repli hors ligne reste instantané.
+- **Vérifié après correction, au même banc** : réponse retardée de 11 s → la fiche s'affiche (l'ancien symptôme a
+  disparu) ; réponse retenue au-delà du délai → « Fiche trop longue à venir », explication juste, bouton présent, et
+  **le clic ramène la fiche** ; réseau coupé → « Aucun réseau joignable », sans accuser la session.
+- **Tests ajoutés** : `science-api.service.spec.ts` (5 cas, classement des causes et seuil du délai) et
+  `plant-detail.page.spec.ts` (5 cas, message par cause, présence ou absence du bouton, reprise après un nouvel essai).
+- **Suites après la correction** (frontend seul) : lint « All files pass linting », les deux `tsc` à zéro erreur,
+  **204 tests (38 fichiers)**, build de production à 1,26 Mo / 248,07 kB.
+- **Non vérifié** : l'écran n'a pas été rouvert sur un téléphone ni sur Android depuis la correction, et la lenteur de
+  9,4 s côté navigateur, qui est la cause première, n'est pas traitée.
 
 **Suites après la correction du titre** (frontend seul, le backend n'a reçu aucune modification) : lint « All files
 pass linting », les deux `tsc` à zéro erreur, **194 tests (36 fichiers)**, build de production à 1,26 Mo / 248,18 kB.
