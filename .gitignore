@@ -23,5 +23,7 @@ __pycache__/
 # Guide vidéo : l'atelier et ses scénarios sont versionnés, les captures ne le sont pas.
 # Elles se retournent en une commande et pèsent plusieurs mégaoctets chacune.
 docs/guide/videos/**/*.webm
+docs/guide/videos/**/*.mp4
 tools/video-guide/.profile/
+tools/video-guide/.voice/
 tools/video-guide/.record/

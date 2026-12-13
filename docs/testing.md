@@ -804,10 +804,18 @@ volontairement sur la liste complète — comportement voulu, mais trompeur si l
 
 ## Guide vidéo des trois rôles — 13 décembre 2026
 
-Trente-six mini-vidéos montrent, écran après écran, ce que fait chacun des trois rôles : **8 pour l'enquêteur, 5 pour
-le réviseur, 5 pour l'administrateur**, en français puis en anglais. **1 201 secondes en tout, soit vingt minutes, et
-10,8 Mo** — la plus courte dure 16 s, la plus longue 57 s. Elles vivent dans `docs/guide/videos/<rôle>/<langue>/`,
-chaque dossier portant un `README.md` qui liste ses fichiers avec leur durée et leur poids.
+Quarante-huit mini-vidéos montrent, écran après écran, ce que fait chacun des quatre volets : **8 pour l'enquêteur,
+5 pour le réviseur, 5 pour l'administrateur, 6 pour la science et l'IA**, en français puis en anglais. **2 378 secondes
+en tout, soit quarante minutes** ; 32 Mo en `.webm` et 37 Mo en `.mp4`. Elles vivent dans
+`docs/guide/videos/<volet>/<langue>/`, chaque dossier portant un `README.md` qui liste ses fichiers avec leur durée et
+leur poids dans les deux formats.
+
+**Elles parlent.** Chaque légende est dite par une voix de synthèse de Windows — Julie en français, Zira en anglais,
+choisies après écoute par la responsable —, produite sur la machine de tournage : aucun texte ne part sur un service
+distant et rien n'est facturé. La narration est synthétisée **avant** de filmer, et c'est elle qui donne le rythme :
+une légende reste affichée le temps que sa phrase soit dite, plus un souffle, au lieu d'une durée devinée d'après la
+longueur du texte. Chaque phrase note l'instant où elle apparaît, et le montage la repose exactement là dans la
+bande-son. Les vidéos durent de ce fait environ moitié plus qu'en version muette.
 
 **Méthode.** L'atelier de tournage est dans `tools/video-guide/` : un script par rôle décrit les étapes, et chaque
 étape est enregistrée séparément par un navigateur piloté (Playwright, Chromium du cache local). Le profil du
@@ -845,13 +853,42 @@ regroupements et les propositions du dictionnaire ; le panneau de phytochimie an
   attrape **« Nord-Ouest »**, et le Haut-Nkam a d'abord été rattaché à la mauvaise région. La ligne fautive a été
   supprimée en base et la vidéo retournée. C'est le même piège que la section précédente signale pour la saisie.
 
+**Volet scientifique filmé en situation réelle — 13 décembre 2026.** Un quatrième dossier, `science/`,
+montre ce que les trois premiers laissaient dehors : valider une fiche d'espèce, chercher les molécules,
+trancher, puis l'aide documentaire et la synthèse. **Rien n'y est simulé**, et les traces en base le
+prouvent : la fiche du goyavier est passée en `validated` avec le motif tapé à l'écran, signée et
+horodatée ; l'analyse in silico a tourné dans le moteur Python et rendu **503 relations
+molécule-espèce** sous le nom de l'espèce et ses synonymes GBIF ; six relations ont été acceptées par
+les clics de la vidéo ; **deux appels réels** à `claude-opus-5-5` ont produit sept propositions
+d'affirmations, **aucune écartée par le garde-fou du passage cité** ; quatre ont été validées à
+l'écran, et la synthèse par plante en a tiré **deux sections à partir de sept affirmations validées**.
+La source est un article réel, *Evaluation of the Pharmacological Potential of Psidium guajava (Guava)
+and Its Anticancer Effect*, en accès ouvert sous licence `cc by`, dont le résumé de 1 768 caractères a
+été conservé selon la règle de J10.
+
+**Quatre constats sur l'application, trouvés en filmant** :
+
+- **Une fiche d'espèce ne se lit que dans le cache local.** Sur un profil neuf, ouvrir n'importe quelle
+  fiche affiche « Fiche indisponible — Reconnectez-vous ou ouvrez une fiche déjà mise en cache »,
+  **sans qu'aucune requête ne parte vers le serveur**, alors que `GET /api/v1/species/:id` répond 200
+  en 0,65 s. Il faut d'abord synchroniser. Le message accuse la connexion, qui n'est pas en cause.
+- **Le cache peut afficher un état périmé** : une fiche remise en brouillon côté serveur continuait de
+  s'afficher « Validée » tant que le profil n'était pas rafraîchi.
+- **Une décision de revue sans motif échoue en silence** : le composant exige un motif d'au moins trois
+  caractères et, sans lui, **aucune requête ne part** — le bouton paraît sans effet. Le refus vient du
+  code de l'écran, avant tout appel.
+- **L'extraction et la synthèse sont asynchrones et ne rafraîchissent pas l'écran** : l'application
+  écrit elle-même « rechargez la fiche dans un instant ». C'est assumé, mais la vidéo doit recharger
+  pour montrer le résultat.
+
 **Suites après la correction du titre** (frontend seul, le backend n'a reçu aucune modification) : lint « All files
 pass linting », les deux `tsc` à zéro erreur, **194 tests (36 fichiers)**, build de production à 1,26 Mo / 248,18 kB.
 
-**Limites, et elles comptent.** L'interface est en **français dans les deux séries** : seules les légendes sont
-traduites, l'application n'ayant pas de version anglaise. Il n'y a **pas de voix**, donc pas de commentaire parlé. Le
-format **`.webm` (VP9)** ne s'ouvre ni dans PowerPoint ni dans WhatsApp sans conversion — l'outil ffmpeg livré avec
-Playwright n'encode pas le H.264, et aucun ffmpeg complet n'a été installé pour ce travail. Rien n'a été filmé **sur
+**Limites, et elles comptent.** L'interface est en **français dans les deux séries** : seules les légendes et la voix
+sont traduites, l'application n'ayant pas de version anglaise. Le
+format **`.webm` (VP9 + Opus)** ne s'ouvre ni dans PowerPoint ni dans WhatsApp : un **`.mp4` (H.264 + AAC)** est donc
+produit à côté de chaque vidéo par `npm run convert`. Le ffmpeg livré avec Playwright n'encode ni H.264 ni son ;
+`ffmpeg-static` a été installé dans l'atelier pour cela, sans rien poser sur la machine. Rien n'a été filmé **sur
 un téléphone ni sur Android** : tout est tourné dans un navigateur de bureau en 1280×720. Enfin, **les fichiers vidéo
 ne sont pas versionnés** (`.gitignore`) : seuls l'atelier, les scénarios et les index le sont, et une campagne se
 retourne en une commande par langue.

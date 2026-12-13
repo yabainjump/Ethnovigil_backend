@@ -4,33 +4,54 @@ const BASE = process.env['EVG_APP'] ?? 'http://localhost:4200';
 
 export class Stage {
   /** @param {import('playwright-core').Page} page */
-  constructor(page, { lang, captions, badge }) {
+  constructor(page, { lang, captions, shared, badge, voice = null, startedAt = null }) {
     this.page = page;
     this.lang = lang;
     this.captions = captions ?? {};
+    this.sharedCaptions = shared ?? {};
     this.badgeText = badge ?? '';
+    /** Map `clé → { file, seconds }` rendue par `synthesize()`; `null` = vidéo muette. */
+    this.voice = voice;
+    /** Origine des temps de la vidéo, posée par le tourneur à l'ouverture du contexte. */
+    this.startedAt = startedAt;
+    /** Ce qui est dit et quand : `{ at, file, seconds }`, en millisecondes. */
+    this.cues = [];
   }
 
-  /** Texte d'une légende déclarée par l'étape, dans la langue courante. */
+  /** Texte d'une légende, cherché dans l'étape puis dans les légendes partagées. */
   text(key) {
-    const entry = this.captions[key];
+    const entry = this.captions[key] ?? this.sharedCaptions[key];
     if (!entry) throw new Error(`Légende inconnue : ${key}`);
     const value = entry[this.lang];
     if (!value) throw new Error(`Légende ${key} absente en ${this.lang}`);
     return value;
   }
 
-  /** Affiche une légende et laisse le temps de la lire (≈ la longueur du texte). */
-  async say(key, { hold = null } = {}) {
-    const value = this.text(key);
-    await this.page.evaluate((text) => window.__evgSay(text), value);
-    await this.beat(hold ?? Math.min(3900, 780 + value.length * 31));
+  /** Clé sous laquelle la voix de cette légende a été synthétisée. */
+  voiceKey(key) {
+    if (!this.voice) return null;
+    if (this.voice.has(key)) return key;
+    if (this.voice.has(`shared.${key}`)) return `shared.${key}`;
+    return null;
   }
 
-  /** Légende ponctuelle, écrite sur place plutôt que déclarée par l'étape. */
-  async note(fr, en, { hold = null } = {}) {
-    const value = this.lang === 'fr' ? fr : en;
-    await this.page.evaluate((text) => window.__evgSay(text), value);
+  /**
+   * Affiche une légende et laisse le temps de l'entendre. Sans voix, le temps de la lire :
+   * c'est l'ancien comportement, et une vidéo muette reste utilisable.
+   */
+  async say(key, { hold = null } = {}) {
+    const value = this.text(key);
+    // Sur une page vierge, l'incrustation n'a pas encore été injectée : on parle quand même
+    // plutôt que de casser la prise, mais la légende ne s'affichera qu'au prochain écran.
+    await this.page.evaluate((text) => window.__evgSay?.(text), value);
+    const voiceKey = this.voiceKey(key);
+    if (voiceKey && this.startedAt !== null) {
+      const spoken = this.voice.get(voiceKey);
+      this.cues.push({ at: Date.now() - this.startedAt, file: spoken.file, seconds: spoken.seconds });
+      // Un souffle après la phrase : deux légendes qui s'enchaînent ne se marchent pas dessus.
+      await this.beat(hold ?? Math.round(spoken.seconds * 1000) + 420);
+      return;
+    }
     await this.beat(hold ?? Math.min(3900, 780 + value.length * 31));
   }
 

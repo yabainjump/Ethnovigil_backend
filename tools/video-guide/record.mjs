@@ -11,8 +11,9 @@ import { openStageContext } from './lib/browser.mjs';
 import { mintSession } from './lib/session.mjs';
 import { Stage } from './lib/stage.mjs';
 import { scenarios } from './scenarios/index.mjs';
-import { shrink } from './lib/shrink.mjs';
 import { writeIndex } from './lib/index-videos.mjs';
+import { mixVoice } from './lib/mix.mjs';
+import { phrasesOf, synthesize, voiceFor } from './lib/voice.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = new Map();
@@ -41,10 +42,18 @@ await rm(scratch, { recursive: true, force: true });
 // le profil existant, puisque l'étape visée s'appuie sur ce que la précédente a laissé.
 if (!only) await rm(profile, { recursive: true, force: true });
 
+// La narration est synthétisée avant de filmer : le rythme des étapes se règle sur elle, et non
+// l'inverse. `--muet` rend l'ancien comportement, légendes seules.
+const silent = process.argv.includes('--muet') || process.argv.includes('--silent');
+if (!silent) process.stdout.write(`voix : ${voiceFor(lang)}\n`);
+
 const made = [];
 for (const step of scenario.steps) {
   if (only && !step.id.startsWith(only)) continue;
   const videoDir = path.join(scratch, step.id);
+  const voice = silent
+    ? null
+    : await synthesize({ dir: path.join(here, '.voice', `${role}-${lang}`, step.id), lang, entries: phrasesOf(scenario, step, lang) });
   const context = await openStageContext({
     videoDir,
     userDataDir: profile,
@@ -55,12 +64,15 @@ for (const step of scenario.steps) {
   // sélecteur qui ne correspond plus, et mieux vaut le savoir vite que filmer trente secondes de vide.
   context.setDefaultTimeout(10000);
   const page = context.pages()[0] ?? await context.newPage();
+  const started = Date.now();
   const stage = new Stage(page, {
     lang,
     captions: step.captions,
+    shared: scenario.shared,
     badge: `${scenario.badge[lang]} · ${step.title[lang]}`,
+    voice,
+    startedAt: started,
   });
-  const started = Date.now();
   let failure = null;
   try {
     await step.run(stage, { password, account: scenario.account });
@@ -81,11 +93,13 @@ for (const step of scenario.steps) {
   }
   const file = path.join(destination, `${step.id}.webm`);
   await rm(file, { force: true });
-  await shrink(videoPath, file);
+  const { spoken } = await mixVoice(videoPath, file, stage.cues);
   await rm(videoPath, { force: true });
+  // Un MP4 muet d'une prise précédente mentirait sur le contenu : il est retiré, `convert.mjs` le refait.
+  await rm(file.replace(/\.webm$/, '.mp4'), { force: true });
   const { size } = await stat(file);
   made.push({ id: step.id, title: step.title[lang], seconds, kilobytes: Math.round(size / 1024) });
-  process.stdout.write(`✓ ${step.id}  ${seconds}s  ${Math.round(size / 1024)} Ko\n`);
+  process.stdout.write(`✓ ${step.id}  ${seconds}s  ${Math.round(size / 1024)} Ko  ${spoken} phrases\n`);
 }
 
 await writeIndex(destination, scenario, lang);

@@ -61,6 +61,30 @@ if (process.argv.includes('--reset-field')) {
   process.exit(0);
 }
 
+// Remet le volet scientifique dans l'état d'avant le tournage : fiche en brouillon, molécules
+// à valider, propositions et synthèses effacées. Les sources documentaires et les données LOTUS
+// restent, puisque ce sont les matériaux que la démonstration consomme.
+if (process.argv.includes('--reset-science')) {
+  if (!/demo/.test(TARGET)) throw new Error(`Refus : ${TARGET} ne ressemble pas à un schéma de démonstration.`);
+  await client.query(`DELETE FROM ${TARGET}.ai_extraction_assertions`);
+  await client.query(`DELETE FROM ${TARGET}.ai_extractions`);
+  await client.query(`DELETE FROM ${TARGET}.ai_syntheses`);
+  await client.query(`DELETE FROM ${TARGET}.assertion_sources`);
+  await client.query(`DELETE FROM ${TARGET}.documentary_assertions`);
+  await client.query(`DELETE FROM ${TARGET}.species_reports`);
+  await client.query(`UPDATE ${TARGET}.species_metabolite_evidence SET review_status = 'pending', reviewed_by = NULL, reviewed_at = NULL`);
+  await client.query(
+    `UPDATE ${TARGET}.botanical_species
+        SET validation_status = 'draft', validation_note = 'Fiche en attente de relecture scientifique.',
+            validated_by = NULL, validated_at = NULL
+      WHERE scientific_name = $1`,
+    [process.env['EVG_DEMO_SPECIES'] ?? 'Psidium guajava'],
+  );
+  process.stdout.write(`Volet scientifique remis à zéro dans ${TARGET} ; sources et LOTUS conservés.\n`);
+  await client.end();
+  process.exit(0);
+}
+
 if (checkOnly) {
   for (const { name } of TABLES) {
     process.stdout.write(`${name.padEnd(30)} ${SOURCE}: ${await count(SOURCE, name)}   ${TARGET}: ${await count(TARGET, name)}\n`);
@@ -90,6 +114,28 @@ for (const { name, blank } of TABLES) {
     `INSERT INTO ${TARGET}.${name} (${columns}) SELECT ${projection} FROM ${SOURCE}.${name} ON CONFLICT DO NOTHING`,
   );
   process.stdout.write(`${name.padEnd(30)} +${rowCount}\n`);
+}
+
+// 1 bis. LOTUS, mais seulement pour l'espèce que la démonstration analyse. Les 227 298 structures
+// du schéma de travail n'ont rien à faire ici : l'analyse ne lit que les occurrences du taxon
+// qu'on lui donne, et une copie ciblée tient en quelques centaines de lignes.
+const LOTUS_FOR = (process.env['EVG_LOTUS_TAXON'] ?? 'Psidium guajava').split('|');
+{
+  const names = LOTUS_FOR.map((name) => name.trim()).filter(Boolean);
+  const occurrences = await client.query(
+    `INSERT INTO ${TARGET}.lotus_occurrences
+       SELECT * FROM ${SOURCE}.lotus_occurrences WHERE organism_name = ANY($1::text[])
+     ON CONFLICT DO NOTHING`,
+    [names],
+  );
+  const structures = await client.query(
+    `INSERT INTO ${TARGET}.lotus_structures
+       SELECT * FROM ${SOURCE}.lotus_structures
+        WHERE inchikey IN (SELECT inchikey FROM ${SOURCE}.lotus_occurrences WHERE organism_name = ANY($1::text[]))
+     ON CONFLICT DO NOTHING`,
+    [names],
+  );
+  process.stdout.write(`lotus (${names.join(', ')})`.padEnd(30) + ` +${occurrences.rowCount} occurrences, +${structures.rowCount} structures\n`);
 }
 
 // 2. Manifestations fictives, rattachées à la première observation du schéma de démonstration.

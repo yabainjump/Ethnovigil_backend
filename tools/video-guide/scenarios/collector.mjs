@@ -44,16 +44,29 @@ async function pickIn(stage, selector, label) {
 /** Va à une section du formulaire d'observation par son onglet numéroté. */
 const goToSection = (stage, label) => stage.click(`nav.steps button:has-text("${label}")`, { after: 800 });
 
-/** Ouvre l'enquête du jour, puis la fiche de plante déjà commencée. */
+/**
+ * Ouvre l'enquête du jour, puis la fiche de plante déjà commencée.
+ * La liste vient d'IndexedDB et met parfois plusieurs secondes à se peindre : on attend
+ * franchement, puis on recharge une fois avant d'abandonner.
+ */
 async function openRecord(stage) {
   await stage.go('/surveys');
-  await stage.click('a.survey-card', { after: 1300 });
-  await stage.click('a[href*="/observations/"][href$="/edit"]', { after: 1600 });
+  const card = stage.page.locator('a.survey-card').first();
+  try {
+    await card.waitFor({ state: 'visible', timeout: 20000 });
+  } catch {
+    await stage.page.reload({ waitUntil: 'domcontentloaded' });
+    await card.waitFor({ state: 'visible', timeout: 30000 });
+  }
+  await stage.click(card, { after: 1300 });
+  const record = stage.page.locator('a[href*="/observations/"][href$="/edit"]').first();
+  await record.waitFor({ state: 'visible', timeout: 20000 });
+  await stage.click(record, { after: 1600 });
 }
 
 /** Le bouton « Enregistrer » ne vit qu'à la dernière section : on y passe pour clore la fiche. */
 async function saveRecord(stage) {
-  await stage.note('On termine par « Enregistrer », au bas de la dernière section.', 'Finish with “Enregistrer”, at the foot of the last section.');
+  await stage.say('save-hint');
   await goToSection(stage, 'Sources');
   await stage.click('ion-button[type="submit"]', { after: 2200 });
   await stage.page.waitForURL(/\/surveys\/[0-9a-f-]+$/, { timeout: 12000 }).catch(() => undefined);
@@ -65,6 +78,13 @@ export const collector = {
   folder: 'enqueteur',
   badge: { fr: 'Enquêteur · Manuela Ndongo', en: 'Field collector · Manuela Ndongo' },
   account: { identifier: '+237650000011', displayName: 'Manuela Ndongo' },
+  // Légendes communes à plusieurs étapes : elles sont dites partout où l'étape les appelle.
+  shared: {
+    'save-hint': {
+      fr: 'On termine par « Enregistrer », au bas de la dernière section.',
+      en: 'Finish with “Enregistrer”, at the foot of the last section.',
+    },
+  },
   steps: [
     {
       id: '01-connexion',
