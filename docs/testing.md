@@ -598,6 +598,7 @@ Non vérifié sur l’appareil : export avec âges réels et données sensibles 
     - même empreinte que l’essai précédent ;
   - aucun débordement.
 - Constat, toujours ouvert et antérieur à J7 : pendant la recette, la fiche plante a mis 5 à 10 s à revenir. Mesurée seule, elle répond en 0,1 s (1,7 s au premier appel après redémarrage), et ses requêtes SQL prennent environ 200 ms au total. Le délai de 10 s du frontend peut alors afficher « Fiche indisponible ».
+  - **Mesuré de nouveau le 13 décembre 2026**, pendant le tournage du guide vidéo, sur la base de démonstration : entre le clic sur une carte d'espèce et l'affichage du panneau de phytochimie, **9,4 s** ; les molécules suivent 0,4 s plus tard. La même fiche demandée directement à l'API revient en **24 à 35 ms** (475 ms au premier appel). Le temps n'est donc pas passé dans le serveur ni dans PostgreSQL : la requête `GET /v1/species/:id` ne part qu'après plusieurs secondes, ce qui désigne le chargement du composant côté navigateur, non l'API. L'écran « Fiche indisponible » est apparu **par intermittence** dans les mêmes conditions — une fois sur trois environ, un rechargement suffisant à le faire disparaître.
 - Téléphone SM-S9180 (25 novembre 2026). APK J7 installé par `adb install -r`, sans perte de données. API par le proxy HTTPS local et `adb reverse`, compte administrateur déconnecté ensuite, adresse du serveur d’origine remise. Espèce et paquet fictifs créés puis supprimés, sur le serveur comme sur le téléphone :
   - fiche plante : rubrique affichée en 3,3 s, quotas lisibles ;
   - saisie manuelle de la quercétine depuis le téléphone, traitée par le worker en 5,6 s, structure dessinée par RDKit.js sur l’appareil ;
@@ -760,6 +761,11 @@ Suites exécutées : backend lint, `typecheck`, **225 tests (31 fichiers)**, **3
 PostgreSQL, build ; frontend lint, les deux `tsc` sans erreur, **188 tests (36 fichiers)**, build de production.
 La migration `DoseUnits1764900000000` est appliquée à la base de travail.
 
+**Vérifié dans un navigateur le 13 décembre 2026**, pendant le tournage du guide vidéo : la dose saisie à
+l'écran — quantité `1`, unité « Verre en bambou », et la formule « un verre en bambou, le matin » — est arrivée
+au serveur sous `administered_amount = 1`, `administered_unit = 'bamboo-glass'` et `administered_quantity`
+inchangé, après un vrai passage par la synchronisation.
+
 **Non vérifié** : l'écran n'a pas été ouvert sur un téléphone depuis ce changement, et la charge utile de
 synchronisation n'est pas validée champ par champ (`@IsObject()`) — une unité hors liste n'est arrêtée que par la
 contrainte `CHECK` de PostgreSQL, comme les autres listes fermées depuis J5.
@@ -786,8 +792,69 @@ lint, les deux `tsc` sans erreur, **194 tests (36 fichiers)**, build de producti
 migrations `DoseUnits1764900000000` et `AdministrativeAreas1765000000000` sont appliquées à la base de travail, et
 le découpage y a été relu en SQL : 10 régions, 1 département, 4 arrondissements, 5 localités sans parent.
 
-**Non vérifié** : aucun des deux écrans n'a été ouvert depuis ce changement, ni dans un navigateur ni sur un
-téléphone — ni la cascade de pastilles de l'écran d'enquête, ni la console des lieux.
+**Vérifié dans un navigateur le 13 décembre 2026**, pendant le tournage du guide vidéo. La cascade a été jouée
+d'un bout à l'autre sans aucune frappe : « Ouest » puis « Ndé » puis « Bangangté » puis « Banekane », et
+l'enquête est arrivée au serveur avec `region = 'Ouest'`, `department = 'Ndé'`, `subdivision = 'Bangangté'`,
+`locality = 'Banekane'`. La console des lieux a servi à ajouter le **Haut-Nkam** comme département de l'Ouest,
+relu en SQL avec le bon parent. Deux pièges rencontrés et corrigés, côté tournage et non côté application :
+viser « Ouest » par un texte contenu attrape « Nord-Ouest », et une région sans département proposé retombe
+volontairement sur la liste complète — comportement voulu, mais trompeur si l'on choisit mal la région.
+
+**Non vérifié** : aucun des deux écrans n'a été ouvert sur un téléphone depuis ce changement.
+
+## Guide vidéo des trois rôles — 13 décembre 2026
+
+Trente-six mini-vidéos montrent, écran après écran, ce que fait chacun des trois rôles : **8 pour l'enquêteur, 5 pour
+le réviseur, 5 pour l'administrateur**, en français puis en anglais. **1 201 secondes en tout, soit vingt minutes, et
+10,8 Mo** — la plus courte dure 16 s, la plus longue 57 s. Elles vivent dans `docs/guide/videos/<rôle>/<langue>/`,
+chaque dossier portant un `README.md` qui liste ses fichiers avec leur durée et leur poids.
+
+**Méthode.** L'atelier de tournage est dans `tools/video-guide/` : un script par rôle décrit les étapes, et chaque
+étape est enregistrée séparément par un navigateur piloté (Playwright, Chromium du cache local). Le profil du
+navigateur est conservé d'une étape à l'autre, sans quoi le brouillon d'enquête — qui vit dans IndexedDB —
+disparaîtrait entre deux vidéos. Les légendes, le badge du rôle, le curseur et le halo de clic sont dessinés dans la
+page par un script injecté : rien n'est monté après coup, et aucune voix n'est enregistrée. Les vidéos sont
+ré-encodées en VP9 à la fin de chaque prise, ce qui divise leur poids par dix sans perte visible (2 063 Ko → 192 Ko
+sur la première).
+
+**Données.** Le tournage se fait sur le schéma **`ethnovigil_demo`** d'une base locale, jamais sur la base de travail
+ni sur celle de recette : les vingt-quatre migrations y ont été appliquées, puis le référentiel scientifique public y
+a été recopié (298 espèces, 35 métabolites, 48 relations à valider, 5 manifestations), les colonnes nommant une
+personne étant vidées. Trois comptes fictifs y ont été créés — Manuela Ndongo (collecteur), Michaella Kouamouo
+(réviseur), Husein Menakam (administrateur) —, leur mot de passe passant par la variable `EVG_PASSWORD` : il n'entre
+ni dans le dépôt ni dans une vidéo, et le bouton qui révèle le mot de passe n'est jamais actionné à l'écran. Les
+fiches saisies à l'image sont inventées de bout en bout.
+
+**Ce que le tournage a vérifié, en plus de produire les vidéos.** Les deux amendements du jour sont exercés à l'écran
+et jusqu'en base : la **dose en contenants** (quantité 1, unité « Verre en bambou », champ libre « un verre en bambou,
+le matin », arrivée serveur en `administered_unit = 'bamboo-glass'`) et la **cascade de lieux** (Ouest → Ndé →
+Bangangté → Banekane sans aucune frappe, puis l'ajout du département du Haut-Nkam par la console). La synchronisation
+de l'enquêteur dépose bien l'enquête et son observation sur le serveur ; l'écran d'harmonisation des termes montre les
+regroupements et les propositions du dictionnaire ; le panneau de phytochimie annonce « À valider (35 molécules) ».
+
+**Trois défauts trouvés pendant le tournage.**
+
+- La fiche plante met **9,4 secondes** à afficher son panneau pendant une navigation chargée, pour une API mesurée à
+  24-35 ms (475 ms au premier appel) : la requête ne part qu'après plusieurs secondes, le retard est donc côté
+  navigateur. L'écran « Fiche indisponible » apparaît par intermittence dans les mêmes conditions, ce qui a fait
+  échouer une campagne entière. Le constat est consigné au point 7 de `docs/project-status.md` ; le script de tournage
+  recharge la page au bout de vingt secondes plutôt que d'abandonner.
+- L'écran d'administration des lieux s'intitulait « Localités », mot qui ne correspond à rien de ce que la console
+  permet ; il est devenu **« Lieux proposés »**.
+- Un défaut de l'outil, pas de l'application, mais qui en dit long : viser « Ouest » par un texte simplement contenu
+  attrape **« Nord-Ouest »**, et le Haut-Nkam a d'abord été rattaché à la mauvaise région. La ligne fautive a été
+  supprimée en base et la vidéo retournée. C'est le même piège que la section précédente signale pour la saisie.
+
+**Suites après la correction du titre** (frontend seul, le backend n'a reçu aucune modification) : lint « All files
+pass linting », les deux `tsc` à zéro erreur, **194 tests (36 fichiers)**, build de production à 1,26 Mo / 248,18 kB.
+
+**Limites, et elles comptent.** L'interface est en **français dans les deux séries** : seules les légendes sont
+traduites, l'application n'ayant pas de version anglaise. Il n'y a **pas de voix**, donc pas de commentaire parlé. Le
+format **`.webm` (VP9)** ne s'ouvre ni dans PowerPoint ni dans WhatsApp sans conversion — l'outil ffmpeg livré avec
+Playwright n'encode pas le H.264, et aucun ffmpeg complet n'a été installé pour ce travail. Rien n'a été filmé **sur
+un téléphone ni sur Android** : tout est tourné dans un navigateur de bureau en 1280×720. Enfin, **les fichiers vidéo
+ne sont pas versionnés** (`.gitignore`) : seuls l'atelier, les scénarios et les index le sont, et une campagne se
+retourne en une commande par langue.
 
 ## Sauvegarde de la base et entretien de PostgreSQL — 10 décembre 2026
 

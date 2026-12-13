@@ -19,3 +19,9 @@ coverage/
 Thumbs.db
 __pycache__/
 .pytest_cache/
+
+# Guide vidéo : l'atelier et ses scénarios sont versionnés, les captures ne le sont pas.
+# Elles se retournent en une commande et pèsent plusieurs mégaoctets chacune.
+docs/guide/videos/**/*.webm
+tools/video-guide/.profile/
+tools/video-guide/.record/

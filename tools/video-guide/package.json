@@ -1,0 +1,16 @@
+{
+  "name": "ethnovigil-video-guide",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Atelier de tournage des mini-vidéos du guide EthnoVigil : un navigateur joue les scénarios, un fichier par étape en sort.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "campagne:fr": "bash campagne.sh fr",
+    "campagne:en": "bash campagne.sh en"
+  },
+  "dependencies": {
+    "pg": "^8.23.1",
+    "playwright-core": "^1.66.0"
+  }
+}
