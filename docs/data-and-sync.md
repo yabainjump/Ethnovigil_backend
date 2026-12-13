@@ -185,6 +185,30 @@ Après acceptation de l’observation, le moteur enregistre les métadonnées pa
 
 Les états locaux `pending`, `uploading`, `uploaded` et `error`, le nombre de tentatives et la prochaine date sont persistants. Un échec utilise un backoff exponentiel; l’action manuelle le rend immédiatement éligible. Les transferts sont séquentiels afin de borner la mémoire. `GET .../content` et `DELETE .../:photoId` exigent authentification et autorisation. Lors d’une suppression d’un média déjà envoyé, l’accusé serveur précède la suppression de l’original local; un échec conserve donc le fichier et la marque de reprise.
 
+## Accord d'envoi d'une photographie — J11 (ADR-0035)
+
+Chaque observation porte un booléen `aiPhotoConsent` : l'accord du répondant pour qu'une photographie de cette
+plante soit envoyée à un service d'identification (point 14 de l'ADR-0035). Il vaut **faux** partout où il n'a pas
+été coché, y compris pour toutes les observations collectées avant J11 — une observation pour laquelle personne n'a
+rien demandé à personne n'ouvre aucune photographie à l'envoi.
+
+- **Stockage** :
+  - SQLite : clé supplémentaire dans la colonne JSON `fiche_details` (schéma v6 **inchangé**). Une colonne dédiée
+    aurait demandé une migration native sur des téléphones déjà en service, pour un booléen ; la colonne JSON
+    existe, et une clé absente se lit comme un refus, ce qui est la bonne réponse ;
+  - IndexedDB : champ de l'objet observation, version inchangée ;
+  - PostgreSQL : migration `PhotoIdentification1764800000000`, colonne `observations.ai_photo_consent boolean NOT
+    NULL DEFAULT false`.
+- **Synchronisation** : la charge utile d'une observation transporte `aiPhotoConsent`, facultatif. Un client qui
+  ignore le champ ne retire pas un accord déjà donné et n'en invente aucun ; **retirer** l'accord demande donc
+  d'envoyer `false` explicitement. L'instantané rendu par le serveur le contient toujours.
+- **Ce que l'accord n'est pas** : il ne vaut ni pour l'enquête entière, ni pour une autre observation, ni pour une
+  autre photographie que celles de son observation. Il ne remplace pas non plus le consentement général de
+  l'enquête, qui mentionne l'envoi possible de photographies.
+
+Les analyses elles-mêmes (`photo_identifications`) restent sur le serveur : rien n'en est synchronisé vers le
+téléphone, et la fonction est absente de l'écran hors ligne.
+
 ## Risques restant ouverts
 
 - perte ou réinitialisation du secret local : atténuée par la sauvegarde chiffrée J5.2, qui exclut les photographies et dépend d’une sauvegarde effectivement réalisée par l’utilisateur;

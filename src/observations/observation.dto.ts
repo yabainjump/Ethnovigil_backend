@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayUnique, IsArray, IsIn, IsInt, IsISO8601, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { AGE_GROUPS, AGE_LIMITS, AGE_UNITS } from './age-groups.js';
 import {
   ADMINISTRATION_ROUTES, BODY_SYSTEMS, CONCOMITANT_STATUSES, CONCOMITANT_TYPES, DOSE_STATUSES, EVENT_CONSEQUENCES, EVENT_EVOLUTIONS,
@@ -143,4 +143,7 @@ export class CreateObservationDto {
   @IsOptional() @IsString() @MaxLength(200) harvestVillage?: string;
   @IsOptional() @IsIn(HARVEST_SEASONS) harvestSeason?: string;
   @IsOptional() @IsInt() @Min(1) @Max(12) harvestMonth?: number | null;
+  // J11 (ADR-0035), point 14 : l'accord du répondant pour l'envoi d'une photographie à un service d'identification.
+  // Facultatif, et faux par défaut : un client qui ignore ce champ ne peut pas ouvrir la fonction sans le dire.
+  @IsOptional() @IsBoolean() aiPhotoConsent?: boolean;
 }

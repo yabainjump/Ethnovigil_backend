@@ -6,6 +6,7 @@ import { InsilicoService } from '../insilico/insilico.service.js';
 import { CreateCatalogPackageDto } from '../species/catalog-package.dto.js';
 import { AiQuotaService } from '../ai/ai-quota.service.js';
 import { AiQuotaSettingsDto } from '../ai/ai-synthesis.dto.js';
+import { AiPhotoQuotaSettingsDto } from '../ai/ai-photo.dto.js';
 import { CatalogPackageService } from '../species/catalog-package.service.js';
 import { AuditQueryDto, UpdateUserActivationDto, UpdateUserRoleDto, UserSearchQueryDto } from './tranquil.dto.js';
 import { TranquilGuard } from './tranquil.guard.js';
@@ -68,6 +69,20 @@ export class TranquilController {
 
   @Patch('ai/settings') updateAiSettings(@Body() input: AiQuotaSettingsDto, @CurrentUser() user: AuthenticatedUser) {
     return this.aiQuota.updateSettings(input, user.id);
+  }
+
+  /**
+   * Quota d'identification par photo (J11, point 13 de l'ADR-0035). Route distincte de celle ci-dessus pour la
+   * raison qui avait déjà séparé l'aide documentaire des analyses in silico : les deux ne bornent pas la même
+   * dépense et ne s'adressent pas aux mêmes personnes — ici les collecteurs sur le terrain. Étendre le contrat de
+   * la route voisine exposerait l'aide documentaire à une régression pour rien.
+   */
+  @Get('ai/photo-settings') aiPhotoSettings() { return this.aiQuota.photoSettings(); }
+
+  @Patch('ai/photo-settings') updateAiPhotoSettings(
+    @Body() input: AiPhotoQuotaSettingsDto, @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.aiQuota.updatePhotoSettings(input, user.id);
   }
 
   /** Paquets du catalogue téléchargés par les téléphones pour la consultation hors ligne. */

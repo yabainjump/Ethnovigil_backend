@@ -40,6 +40,17 @@ export class PrivateFileStorageService {
 
   open(objectKey: string) { return createReadStream(this.pathFor(objectKey)); }
 
+  /**
+   * Les octets du fichier, en mémoire et sous une borne. J11 (ADR-0035) en a besoin : une image ne se nettoie pas
+   * en flux, il faut la relire entière. La borne est obligatoire et vérifiée avant toute lecture — sans elle, un
+   * fichier inattendu sur le disque suffirait à faire tomber le serveur.
+   */
+  async read(objectKey: string, maxBytes: number): Promise<Buffer> {
+    const path = this.pathFor(objectKey);
+    if ((await stat(path)).size > maxBytes) throw new Error('media_object_too_large');
+    return readFile(path);
+  }
+
   async remove(objectKey: string): Promise<void> {
     await unlink(this.pathFor(objectKey)).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'ENOENT') throw error;

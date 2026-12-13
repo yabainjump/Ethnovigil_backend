@@ -88,6 +88,9 @@ export class SyncService {
       barkOrStemDescription: payload.barkOrStemDescription, rootsDescription: payload.rootsDescription,
       observedHabitat: payload.observedHabitat, plantCondition: payload.plantCondition, additionalNotes: payload.additionalNotes,
       plantOrigins: payload.plantOrigins ?? current?.plantOrigins ?? [], ...fieldSheet,
+      // J11 (ADR-0035), point 14 : un client qui ignore le champ ne retire pas un accord déjà donné, et ne peut pas
+      // non plus en inventer un. Retirer l'accord demande donc d'envoyer `false`, explicitement.
+      aiPhotoConsent: payload.aiPhotoConsent ?? current?.aiPhotoConsent ?? false,
       revision, legacyId: payload.legacyId ?? null, clientCreatedAt: new Date(payload.createdAt),
       clientUpdatedAt: new Date(payload.updatedAt), deletedAt: null,
     });
@@ -171,6 +174,7 @@ export function observationSnapshot(entity: ObservationEntity): Record<string, u
     revision: entity.revision, legacyId: entity.legacyId, plantOrigins: entity.plantOrigins ?? [],
     formNumber: entity.formNumber ?? '', harvestPlaces: entity.harvestPlaces ?? [], harvestVillage: entity.harvestVillage ?? '',
     harvestSeason: entity.harvestSeason ?? 'unknown', harvestMonth: entity.harvestMonth ?? null,
+    aiPhotoConsent: entity.aiPhotoConsent ?? false,
     uses: (entity.uses ?? []).map(useSnapshot),
     adverseEvents: sortedAdverseEvents(entity).map(adverseEventSnapshot),
     sources: (entity.sources ?? []).map(sourceSnapshot),

@@ -9,6 +9,12 @@ export interface AiCompletionRequest {
   system: string;
   user: string;
   maxOutputTokens: number;
+  /**
+   * J11 (ADR-0035), point 5 : une image, et seulement si elle est déjà passée par `cleanImageForModel`. Cette
+   * couche ne nettoie rien et ne vérifie rien : elle envoie ce qu'on lui donne. C'est pourquoi le seul appelant
+   * autorisé à remplir ce champ est `ai-photo.service.ts`, qui ne sait construire un `CleanImage` autrement.
+   */
+  image?: { mediaType: 'image/jpeg' | 'image/png'; base64: string };
 }
 
 export interface AiCompletionResult {
@@ -49,7 +55,7 @@ export class AnthropicProvider implements AiProvider {
           model: this.model,
           max_tokens: request.maxOutputTokens,
           system: request.system,
-          messages: [{ role: 'user', content: request.user }],
+          messages: [{ role: 'user', content: anthropicContent(request) }],
           output_config: { effort: 'medium' },
           betas: ['server-side-fallback-2026-07-01'],
           fallbacks: 'default',
@@ -93,7 +99,7 @@ export class OpenRouterProvider implements AiProvider {
           max_tokens: request.maxOutputTokens,
           messages: [
             { role: 'system', content: request.system },
-            { role: 'user', content: request.user },
+            { role: 'user', content: openRouterContent(request) },
           ],
         }),
       });
@@ -112,6 +118,30 @@ export class OpenRouterProvider implements AiProvider {
       clearTimeout(timer);
     }
   }
+}
+
+/**
+ * Le contenu du message envoyé à Anthropic. Sans image, c'est une simple chaîne, exactement comme avant J11 : le
+ * chemin de l'aide documentaire ne change pas de forme parce que la photographie est arrivée.
+ */
+function anthropicContent(request: AiCompletionRequest): string | Anthropic.Beta.BetaContentBlockParam[] {
+  if (!request.image) return request.user;
+  return [
+    {
+      type: 'image',
+      source: { type: 'base64', media_type: request.image.mediaType, data: request.image.base64 },
+    },
+    { type: 'text', text: request.user },
+  ];
+}
+
+/** Même chose pour OpenRouter, qui attend la forme d'OpenAI : une image s'y passe en URL de données. */
+function openRouterContent(request: AiCompletionRequest): unknown {
+  if (!request.image) return request.user;
+  return [
+    { type: 'image_url', image_url: { url: `data:${request.image.mediaType};base64,${request.image.base64}` } },
+    { type: 'text', text: request.user },
+  ];
 }
 
 /**

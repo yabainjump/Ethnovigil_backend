@@ -100,4 +100,68 @@ export class AiQuotaService {
     const [settings, usage] = [await this.settings(manager), await this.usage(userId, manager)];
     return quotaError(usage, settings, "demande(s) d'aide documentaire");
   }
+
+  // --- J11 (ADR-0035), point 13 : l'identification par photo a ses propres bornes.
+  //
+  // Compteurs distincts de ceux de l'aide documentaire, dans la même table de réglages : les deux ne bornent pas
+  // la même dépense et ne servent pas les mêmes personnes — l'une est ouverte aux collecteurs sur le terrain,
+  // l'autre aux réviseurs devant un article. Mêmes mécanismes, mêmes replis, même verrou par personne.
+
+  async photoQuota(userId: string, manager: DataSource | EntityManager = this.db): Promise<AiQuota> {
+    const [settings, usage] = await Promise.all([this.photoSettings(manager), this.photoUsage(userId, manager)]);
+    return { ...settings, ...usage };
+  }
+
+  async photoSettings(manager: DataSource | EntityManager = this.db): Promise<{ maxActivePerUser: number; maxDailyPerUser: number }> {
+    const rows = await manager.query<Array<{ maxActivePerUser: number; maxDailyPerUser: number }>>(
+      `SELECT max_active_photo_per_user AS "maxActivePerUser", max_daily_photo_per_user AS "maxDailyPerUser"
+         FROM insilico_settings WHERE id = 1`,
+    );
+    const row = rows[0];
+    // Replis identiques à ceux de la migration : dix par jour, une à la fois (point 13).
+    return {
+      maxActivePerUser: Number(row?.maxActivePerUser ?? 1),
+      maxDailyPerUser: Number(row?.maxDailyPerUser ?? 10),
+    };
+  }
+
+  async photoUsage(userId: string, manager: DataSource | EntityManager = this.db): Promise<{ active: number; daily: number }> {
+    const rows = await manager.query<Array<{ active: number; daily: number }>>(
+      `SELECT (SELECT count(*) FROM photo_identifications
+                WHERE requested_by = $1 AND status IN ('pending', 'running')) AS active,
+              (SELECT count(*) FROM photo_identifications
+                WHERE requested_by = $1 AND created_at > now() - interval '24 hours') AS daily`,
+      [userId],
+    );
+    return { active: Number(rows[0]?.active ?? 0), daily: Number(rows[0]?.daily ?? 0) };
+  }
+
+  /** Espace de nommage encore distinct : demander une analyse de photo ne doit pas bloquer une extraction. */
+  async lockUserForPhoto(manager: EntityManager, userId: string): Promise<void> {
+    await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`ai-photo:${userId}`]);
+  }
+
+  async photoRefusalFor(manager: EntityManager, userId: string): Promise<string | null> {
+    await this.lockUserForPhoto(manager, userId);
+    const [settings, usage] = [await this.photoSettings(manager), await this.photoUsage(userId, manager)];
+    return quotaError(usage, settings, 'analyse(s) de photo');
+  }
+
+  async updatePhotoSettings(input: { maxActivePerUser: number; maxDailyPerUser: number }, actorId: string) {
+    return this.db.transaction(async (manager) => {
+      await manager.query(
+        `INSERT INTO insilico_settings (id, max_active_photo_per_user, max_daily_photo_per_user, updated_by, updated_at)
+         VALUES (1, $1, $2, $3, now())
+         ON CONFLICT (id) DO UPDATE SET max_active_photo_per_user = EXCLUDED.max_active_photo_per_user,
+           max_daily_photo_per_user = EXCLUDED.max_daily_photo_per_user, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+        [input.maxActivePerUser, input.maxDailyPerUser, actorId],
+      );
+      await manager.query(
+        `INSERT INTO audit_events (actor_id, entity_type, entity_id, action)
+         VALUES ($1, 'insilico_settings', '00000000-0000-0000-0000-000000000002', 'ai_photo_quota_updated')`,
+        [actorId],
+      );
+      return this.photoSettings(manager);
+    });
+  }
 }

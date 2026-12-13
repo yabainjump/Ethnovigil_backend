@@ -105,6 +105,10 @@ export class IdentificationProposalEntity {
   @Column({ type: 'varchar', length: 24, default: 'pending' }) status: IdentificationDecision;
   @Column('text', { name: 'decision_reason', default: '' }) decisionReason: string;
   @Column('uuid', { name: 'proposed_by' }) proposedBy: string;
+  // J11 (ADR-0035), point 10 : d'où vient cette proposition. Nul quand un humain l'a écrite de lui-même ; renseigné
+  // quand elle reprend une piste rendue par un modèle. Sans cette colonne, on ne pourrait plus, plus tard, dire
+  // quelles identifications du jeu de données ont commencé par une suggestion de machine.
+  @Column('uuid', { name: 'photo_identification_id', nullable: true }) photoIdentificationId: string | null;
   @Column('uuid', { name: 'reviewed_by', nullable: true }) reviewedBy: string | null;
   @Column({ name: 'reviewed_at', type: 'timestamptz', nullable: true }) reviewedAt: Date | null;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;
@@ -181,6 +185,9 @@ export class ObservationEntity {
   @Column({ name: 'harvest_village', length: 200, default: '' }) harvestVillage: string;
   @Column({ name: 'harvest_season', length: 16, default: 'unknown' }) harvestSeason: string;
   @Column('smallint', { name: 'harvest_month', nullable: true }) harvestMonth: number | null;
+  // J11 (ADR-0035), point 14 : l'accord du répondant pour l'envoi d'une photographie. Faux par défaut, y compris
+  // pour toutes les observations déjà collectées : sans accord explicite, la fonction n'existe pas.
+  @Column('boolean', { name: 'ai_photo_consent', default: false }) aiPhotoConsent: boolean;
   @Column('integer', { default: 1 }) revision: number;
   @Column({ name: 'legacy_id', type: 'varchar', length: 64, nullable: true }) legacyId: string | null;
   @Column({ name: 'client_created_at', type: 'timestamptz' }) clientCreatedAt: Date;

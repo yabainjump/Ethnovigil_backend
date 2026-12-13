@@ -6,8 +6,13 @@ Proposé le 12 décembre 2026, à la demande de l'utilisatrice : « pendant la c
 plantes à ajouter, l'IA doit être en mesure d'analyser la plante et dire de quelle plante il s'agit ». La voie
 retenue est la **voie 2** — interroger un modèle multimodal existant — et non l'entraînement d'un modèle propre.
 
-En attente de validation, et à soumettre à l'encadrement scientifique : c'est leur thèse qui porterait le risque
-d'une identification fausse.
+**Accepté le 13 décembre 2026** par l'utilisatrice, qui a choisi de démarrer J11 et a tranché le même jour les
+trois points qui bloquaient l'écriture du code (points 13 à 15 ci-dessous).
+
+**Reste à soumettre à l'encadrement scientifique** : c'est leur thèse qui porterait le risque d'une identification
+fausse, et la rétention standard du fournisseur s'applique à des images de terrain. L'acceptation ci-dessus ouvre
+l'écriture du code ; elle ne vaut pas accord de l'encadrement, et la fonction ne doit pas être mise à la
+disposition des collecteurs en production avant cet accord.
 
 ## Contexte
 
@@ -93,6 +98,77 @@ Trois risques, qu'aucune précaution n'annule complètement :
     plante, ni dans les statistiques, ni dans les exports, tant qu'un réviseur ne l'a pas transformée en
     identification confirmée — auquel cas c'est son identification, pas celle du modèle.
 
+13. **Quota : dix photos par collecteur et par jour.** Le coût est à la photo et ce quota en est la seule borne.
+    Dix suffisent pour les plantes vraiment incertaines d'une journée de terrain, et ne permettent pas de
+    photographier systématiquement tout ce qu'on croise — ce qui est la forme concrète du risque de dépendance.
+    La borne est réglable depuis la console d'administration, par le mécanisme posé pour l'aide documentaire
+    (ADR-0034, point 9), avec des compteurs **distincts** : une analyse de photo et une demande documentaire ne
+    coûtent pas la même chose et ne servent pas les mêmes personnes.
+
+14. **L'accord du répondant est demandé observation par observation.** Le formulaire de consentement de l'enquête
+    mentionne l'envoi possible de photographies de plantes à un service extérieur, et chaque observation porte une
+    case disant si le répondant l'accepte. **Sans cette case, la fonction est absente de l'écran** pour les photos
+    de cette observation : ce n'est pas un avertissement que l'on passe, c'est une condition. Un consentement
+    général seul a été écarté parce qu'il retire au répondant la possibilité de refuser pour une plante en
+    particulier ; l'absence de tout accord spécifique a été écartée parce qu'une photo prise chez quelqu'un reste
+    prise chez lui, même nettoyée, et que cela devrait pouvoir se défendre devant un comité d'éthique.
+
+15. **Le modèle propose librement, mais ce qu'il nomme hors catalogue est marqué comme tel.** La liste n'est pas
+    fermée aux espèces du catalogue : une enquête de terrain rencontre précisément des plantes qui n'y sont pas, et
+    les fermer reviendrait à rendre la fonction muette là où elle serait la plus utile. En contrepartie, tout
+    candidat absent du catalogue est affiché comme absent, et une proposition hors catalogue **ne peut pas être
+    acceptée** tant qu'un réviseur n'a pas créé la fiche d'espèce correspondante. Le risque principal de cet ADR —
+    un nom plausible et faux — n'est donc pas masqué : il est rendu visible à l'endroit où quelqu'un décide.
+
+## Amendement du 13 décembre 2026 — « ré-encode » devient « reconstruit et vérifie »
+
+Le point 5 écrit que le serveur **ré-encode** l'image. Ce qu'il fait réellement est plus étroit, et le dire est
+nécessaire : il **reconstruit** le fichier en ne gardant que les segments nécessaires au décodage — pour un JPEG,
+les tables et les pixels ; pour un PNG, `IHDR`, `PLTE`, `IDAT`, `IEND`, `tRNS` — puis **relit son propre résultat**
+et refuse l'envoi s'il y subsiste le moindre segment non essentiel.
+
+Pourquoi ne pas ré-encoder : un ré-encodage demande un décodeur d'image, donc `sharp` ou l'équivalent, c'est-à-dire
+une dépendance native sur un VPS cPanel partagé où l'on ne contrôle ni la version de Node ni la chaîne de
+compilation. Le gain serait nul sur les risques nommés au point 2 du présent ADR : position, date, appareil,
+orientation et vignette vivent tous dans les segments supprimés, jamais dans les pixels. Le nettoyage, lui, est
+vérifiable par un test — `src/ai/ai-photo-image.spec.ts` fabrique des images portant une position GPS et un numéro
+de série d'appareil, puis vérifie que ces chaînes ne sont plus dans les octets — ce qu'un ré-encodage opaque ne
+serait pas.
+
+Ce que cet amendement ne change pas : aucune image non nettoyée ne peut partir, et une image dont le nettoyage
+laisse un résidu n'est pas envoyée du tout.
+
+Le point 6 énumère les vues botaniques « plante entière, feuille, fleur, fruit, écorce ». La colonne
+`botanical_photos.type` connaît aussi `root`. Le code s'en tient à la lettre de l'ADR et refuse `root`, bien qu'une
+racine photographiée soit aussi botanique qu'une écorce. **Question posée à l'utilisatrice**, et une ligne du code
+suffira à la trancher.
+
+La confirmation du point 6 — « aucune personne n'apparaît sur cette photographie » — est demandée une fois par
+session d'écran, et non à chaque envoi : répétée à chaque photo, elle serait cochée sans être lue. Ce qui est tracé
+est la demande elle-même, qui ne peut pas exister sans la confirmation, et non une case enregistrée séparément.
+
+## Mise en œuvre
+
+| Fichier | Rôle |
+| --- | --- |
+| `src/ai/ai-photo-image.ts` | Nettoyage et vérification du nettoyage (point 5). Aucune dépendance native. |
+| `src/ai/ai-photo.prompt.ts` | Consigne envoyée et lecture de la réponse : bornes des points 3 et 4, tenues par le code. |
+| `src/ai/ai-photo.service.ts` | Droits, accord, type de vue, quota, nettoyage, appel, traçabilité (points 5 à 10, 13, 14). |
+| `src/ai/ai-photo.controller.ts` | `POST /api/v1/ai/photo-identifications`, `GET …/observations/:id`. |
+| `src/ai/ai-quota.service.ts` | Compteurs de photos, distincts de ceux de l'aide documentaire (point 13). |
+| `src/database/migrations/1764800000000-photo-identification.ts` | `photo_identifications`, `observations.ai_photo_consent`, lien facultatif depuis `identification_proposals`, bornes. |
+| `src/validation/validation.service.ts` | Une proposition peut citer une analyse, à condition d'en reprendre un candidat mot pour mot (points 10 et 15). |
+| `src/app/core/models/ai-photo.model.ts` (frontend) | Ce que l'écran affiche, et pourquoi il n'affiche rien. |
+| `src/app/features/observations/photo-identification.component.ts` | Le panneau, absent sans accord (point 14). |
+
+Le point 15 ne demandait aucun code nouveau : `ValidationService.decide` refusait déjà de confirmer une proposition
+sans espèce **validée**. Un candidat hors catalogue reste donc une proposition en attente tant que la fiche
+d'espèce n'existe pas — ce qui est exactement l'arbitrage demandé.
+
+Reste à faire avant toute mise à disposition : l'accord de l'encadrement scientifique (voir Statut), l'application
+de la migration en production, et la pose d'une clé de fournisseur sur le serveur. Sans clé, la fonction se déclare
+indisponible et l'écran ne la propose pas.
+
 ## Conséquences
 
 - La frontière de l'ADR-0034 n'est plus absolue : elle devient « aucune donnée de terrain, sauf les pixels d'une
@@ -103,12 +179,10 @@ Trois risques, qu'aucune précaution n'annule complètement :
 - La rétention standard du fournisseur s'applique à des images de terrain. C'est le point le plus lourd de cet ADR,
   et il doit être présenté comme tel à l'encadrement.
 
-## Points à trancher avant d'écrire le code
+## Points tranchés le 13 décembre 2026
 
-1. **Le quota par collecteur et par jour** : combien de photos ? Une dizaine suffit-elle pour aider sans ouvrir la
-   porte à l'usage systématique ?
-2. **Faut-il demander l'accord du répondant** quand la photo est prise chez lui, avant d'envoyer l'image à un
-   service extérieur ? La base de consentement du pipeline de jeu de données existe déjà pour un usage voisin.
-3. **Faut-il restreindre aux espèces déjà au catalogue** — le modèle choisit alors dans une liste fermée, ce qui
-   réduit les noms fantaisistes mais interdit de signaler une plante absente du catalogue, qui est précisément ce
-   qu'une enquête de terrain peut rencontrer.
+Les trois points qui bloquaient l'écriture du code ont été tranchés par l'utilisatrice et sont inscrits dans la
+décision ci-dessus : le quota (point 13), l'accord du répondant (point 14) et le rapport au catalogue (point 15).
+
+Reste ouvert, et il ne dépend pas de nous : **l'accord de l'encadrement scientifique**, à qui les trois risques et
+la rétention des images doivent être présentés tels qu'ils sont écrits plus haut.

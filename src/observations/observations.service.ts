@@ -28,6 +28,7 @@ export class ObservationsService {
       ...input, surveyId, revision: 1, legacyId: input.legacyId ?? null,
       clientCreatedAt: new Date(input.createdAt), clientUpdatedAt: new Date(input.updatedAt), deletedAt: null,
       plantOrigins: input.plantOrigins ?? [], ...observationFieldSheet(input, undefined),
+      aiPhotoConsent: input.aiPhotoConsent ?? false,
       uses: useRows(input.uses, undefined, input.id).map((item) => Object.assign(new UseEntity(), item)),
       adverseEvents: adverseEventRows(input.adverseEvents ?? [], input.id).map((item) => Object.assign(new AdverseEventEntity(), item)),
       sources: sourceRows(input.sources, undefined, input.id).map((item) => Object.assign(new SourceEntity(), item)),

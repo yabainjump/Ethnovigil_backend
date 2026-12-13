@@ -1917,7 +1917,7 @@ describe('EthnoVigil API (e2e)', () => {
 
     // Résultat tel que l'écrit le worker : deux preuves rapportées pour une molécule, en attente de validation.
     await dataSource.query(`UPDATE insilico_analyses SET status = 'awaiting_validation', finished_at = now() WHERE id = $1`, [queued.body.id]);
-    const inchikey = `${suffix.toUpperCase().replace(/[^A-Z]/g, 'Q').padEnd(14, 'Q')}-UHFFFAOYSA-N`;
+    const inchikey = `${inchikeyLetters(suffix)}-UHFFFAOYSA-N`;
     const [{ id: metaboliteId }] = await dataSource.query<Array<{ id: string }>>(`INSERT INTO metabolites (inchikey, preferred_name, molecular_formula, exact_mass, canonical_smiles,
       structure_source, rdkit_version, np_pathway) VALUES ($1, 'Molécule test', 'C15H10O7', 302.042653, 'O=c1c(O)c(-c2ccc(O)c(O)c2)oc2cc(O)cc(O)c12', 'pubchem', '2026.09.2', 'Shikimates and Phenylpropanoids')
       RETURNING id`, [inchikey]);
@@ -1993,7 +1993,7 @@ describe('EthnoVigil API (e2e)', () => {
     const draft = await species('draft', `Testtoxd${suffix}`);
     const empty = await species('validated', `Testtoxe${suffix}`);
     const smiles = 'C1=CC(=C(C=C1C2=C(C(=O)C3=C(C=C(C=C3O2)O)O)O)O)O';
-    const inchikey = `${suffix.toUpperCase().replace(/[^A-Z]/g, 'Q').padEnd(14, 'Q')}-UHFFFAOYSA-N`;
+    const inchikey = `${inchikeyLetters(suffix)}-UHFFFAOYSA-N`;
     const [{ id: metaboliteId }] = await dataSource.query<Array<{ id: string }>>(`INSERT INTO metabolites (inchikey, preferred_name, molecular_formula,
       canonical_smiles, structure_source, rdkit_version) VALUES ($1, 'Molécule test J8', 'C15H10O7', $2, 'pubchem', '2026.09.2') RETURNING id`, [inchikey, smiles]);
     await dataSource.query(`INSERT INTO species_metabolite_evidence (species_id, metabolite_id, evidence_level, source, reference_doi, review_status, created_by)
@@ -2257,4 +2257,153 @@ describe('EthnoVigil API (e2e)', () => {
     expect(written).toBe(0);
     await dataSource.query('DELETE FROM ai_syntheses WHERE id = $1', [queuedSynthesis]);
   }, 30_000);
+
+  /**
+   * J11 (ADR-0035) : l'identification assistée par photo. Ce test parcourt toute l'échelle des refus — fournisseur
+   * absent, rôle, propriétaire, accord du répondant, vue non botanique, transfert inachevé, quota — et **s'arrête
+   * là**. Aucun cas ne mène à une analyse acceptée : une analyse acceptée partirait vers un fournisseur distant, et
+   * une recette ne doit jamais pouvoir dépenser d'argent. Ce que fait le serveur après l'acceptation est vérifié
+   * par `src/ai/ai-photo-write.spec.ts`, contre un fournisseur factice.
+   */
+  it("n'envoie une photographie qu'avec l'accord du répondant, et sous quota (J11, ADR-0035)", async () => {
+    const server = app.getHttpServer();
+    const auth = (value: string) => ({ Authorization: `Bearer ${value}` });
+    const route = '/api/v1/ai/photo-identifications';
+    const photoSurveyId = randomUUID();
+    const consented = randomUUID();
+    const refused = randomUUID();
+    const push = (operations: unknown[]) =>
+      request(server).post('/api/v1/sync/push').set(auth(token)).send({ operations }).expect(201);
+
+    await push([{ operationId: randomUUID(), entityType: 'survey', entityId: photoSurveyId, action: 'upsert', baseRevision: 0,
+      payload: { id: photoSurveyId, code: 'ENQ-2026-J1100001', title: 'Photos J11', investigatorName: 'Collector Test',
+        region: 'Centre', department: 'Mfoundi', subdivision: '', locality: 'Yaoundé', objective: '', generalNotes: '',
+        status: 'draft', revision: 1, createdAt: now, updatedAt: now } }]);
+    const observation = (id: string, consent?: boolean) => ({
+      id, surveyId: photoSurveyId, revision: 1, createdAt: now, updatedAt: now, localName: 'Plante J11',
+      localNameLanguage: '', presumedScientificName: '', botanicalFamily: '', otherLocalNames: [],
+      identificationCertainty: 'unknown', identificationStatus: 'unknown', identificationNotes: '', lifeForm: 'unknown',
+      generalDescription: '', leavesDescription: '', flowersDescription: '', fruitsDescription: '',
+      barkOrStemDescription: '', rootsDescription: '', observedHabitat: '', plantCondition: '', additionalNotes: '',
+      uses: [], sources: [], ...(consent === undefined ? {} : { aiPhotoConsent: consent }),
+    });
+    // L'accord voyage par la synchronisation, comme le reste de la fiche : c'est le client de terrain qui le pose.
+    const pushed = await push([
+      { operationId: randomUUID(), entityType: 'observation', entityId: consented, action: 'upsert', baseRevision: 0,
+        payload: observation(consented, true) },
+      // Celle-ci n'en parle pas du tout : un client qui ignore le champ ne peut pas ouvrir la fonction en silence.
+      { operationId: randomUUID(), entityType: 'observation', entityId: refused, action: 'upsert', baseRevision: 0,
+        payload: observation(refused) },
+    ]);
+    expect(pushed.body.results[0].serverSnapshot.aiPhotoConsent).toBe(true);
+    expect(pushed.body.results[1].serverSnapshot.aiPhotoConsent).toBe(false);
+
+    // Trois photographies, réellement déposées : une feuille sur chaque observation, et une vue « autre ».
+    const content = Buffer.from('EV-J11-PHOTO');
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), content]);
+    const upload = async (observationIdentifier: string, type: string) => {
+      const photoId = randomUUID();
+      const base = `/api/v1/observations/${observationIdentifier}/photos`;
+      await request(server).post(base).set(auth(token)).send({
+        id: photoId, type, mimeType: 'image/jpeg', size: jpeg.length,
+        sha256: createHash('sha256').update(jpeg).digest('hex'), createdAt: now, caption: '',
+      }).expect(201);
+      await request(server).put(`${base}/${photoId}/content`).set(auth(token))
+        .set('Content-Type', 'image/jpeg').send(jpeg).expect(200);
+      return photoId;
+    };
+    const leaf = await upload(consented, 'leaf');
+    const other = await upload(consented, 'other');
+    const leafWithoutConsent = await upload(refused, 'leaf');
+    // Déclarée mais jamais transférée : rien à envoyer, et le serveur doit le dire plutôt que de lire un fichier absent.
+    const pending = randomUUID();
+    await request(server).post(`/api/v1/observations/${consented}/photos`).set(auth(token)).send({
+      id: pending, type: 'leaf', mimeType: 'image/jpeg', size: jpeg.length,
+      sha256: createHash('sha256').update(jpeg).digest('hex'), createdAt: now, caption: '',
+    }).expect(201);
+
+    // Sans clé — l'état permanent de la recette —, la fonction se déclare indisponible avant tout le reste.
+    await request(server).post(route).set(auth(token)).send({ observationId: consented, photoId: leaf }).expect(503);
+    await request(server).get(`${route}/observations/${consented}`).set(auth(token)).expect(200)
+      .expect(({ body }) => {
+        expect(body.available).toBe(false);
+        expect(body.runs).toEqual([]);
+        // L'avertissement du point 9 accompagne la configuration : l'écran ne peut pas l'afficher sans lui.
+        expect(body.warning).toContain('n’est pas entraîné sur la flore camerounaise');
+        expect(body.quota).toMatchObject({ maxActivePerUser: expect.any(Number), active: 0 });
+      });
+
+    // Le réviseur lit, mais ne lance rien : ce n'est pas lui qui a recueilli l'accord du répondant.
+    await request(server).post(route).set(auth(reviewerToken)).send({ observationId: consented, photoId: leaf }).expect(403);
+    // Et sans accord, l'observation n'est même pas lisible par cette route : la fonction n'existe pas.
+    await request(server).get(`${route}/observations/${refused}`).set(auth(token)).expect(403);
+
+    // Une clé fictive est posée le temps de mesurer les refus qui viennent après. Aucun des cas ci-dessous
+    // n'accepte une demande, donc aucun appel distant ne peut partir : `drain()` n'est jamais planifié.
+    process.env['ANTHROPIC_API_KEY'] = 'cle-fictive-de-recette-aucun-appel';
+    try {
+      // Point 14 : l'accord manque, la photographie ne part pas.
+      const withoutConsent = await request(server).post(route).set(auth(token))
+        .send({ observationId: refused, photoId: leafWithoutConsent }).expect(403);
+      expect(withoutConsent.body.message).toContain('accepté');
+      // Point 1 : une vue « autre » peut montrer n'importe quoi, y compris des personnes.
+      await request(server).post(route).set(auth(token)).send({ observationId: consented, photoId: other })
+        .expect(400).expect(({ body }) => expect(body.message).toBe('photo_not_botanical_view'));
+      await request(server).post(route).set(auth(token)).send({ observationId: consented, photoId: pending })
+        .expect(400).expect(({ body }) => expect(body.message).toBe('photo_not_uploaded'));
+      // L'isolement entre collecteurs n'est pas remesuré ici : la route applique la règle déjà vérifiée sur les
+      // photographies elles-mêmes, et le second compte de recette a été désactivé puis réactivé par le test de la
+      // console — son jeton ne vaut plus rien à ce stade de la suite.
+      await request(server).post(route).set(auth(token)).send({ observationId: consented, photoId: randomUUID() }).expect(404);
+      await request(server).post(route).set(auth(token)).send({ observationId: consented }).expect(400);
+
+      // Point 13 : la borne par personne. Une analyse est posée en file à la main, puis la demande est refusée
+      // avant toute écriture — c'est ce que vérifie le compte final.
+      const [{ id: queued }] = await dataSource.query<Array<{ id: string }>>(
+        `INSERT INTO photo_identifications (photo_id, observation_id, provider, model, requested_by)
+         VALUES ($1, $2, 'anthropic', 'claude-opus-5-5', $3) RETURNING id`, [other, consented, userId]);
+      const refusedActive = await request(server).post(route).set(auth(token))
+        .send({ observationId: consented, photoId: leaf }).expect(429);
+      expect(refusedActive.body.message).toBe('Limite de 1 analyse(s) de photo simultanée(s) atteinte.');
+      // La borne se règle dans la console, et nulle part ailleurs.
+      const settings = '/api/v1/tranquil/ai/photo-settings';
+      const documentaryBefore = (await request(server).get('/api/v1/tranquil/ai/settings').set(auth(adminToken))
+        .expect(200)).body;
+      await request(server).get(settings).set(auth(token)).expect(404);
+      for (const invalid of [{ maxActivePerUser: 0, maxDailyPerUser: 10 }, { maxActivePerUser: 11, maxDailyPerUser: 10 },
+        { maxActivePerUser: 1, maxDailyPerUser: 101 }, { maxActivePerUser: 1, maxDailyPerUser: 10, extra: true }])
+        await request(server).patch(settings).set(auth(adminToken)).send(invalid).expect(400);
+      await request(server).patch(settings).set(auth(adminToken)).send({ maxActivePerUser: 4, maxDailyPerUser: 1 })
+        .expect(200).expect(({ body }) => expect(body).toEqual({ maxActivePerUser: 4, maxDailyPerUser: 1 }));
+      const refusedDaily = await request(server).post(route).set(auth(token))
+        .send({ observationId: consented, photoId: leaf }).expect(429);
+      expect(refusedDaily.body.message).toBe('Limite de 1 analyse(s) de photo par 24 heures atteinte.');
+      // Les quotas d'aide documentaire partagent la table, pas les colonnes : ils n'ont pas bougé.
+      await request(server).get('/api/v1/tranquil/ai/settings').set(auth(adminToken)).expect(200)
+        .expect(({ body }) => expect(body).toEqual(documentaryBefore));
+      await dataSource.query('DELETE FROM photo_identifications WHERE id = $1', [queued]);
+    } finally {
+      process.env['ANTHROPIC_API_KEY'] = '';
+    }
+
+    // Aucun refus n'a écrit la moindre analyse, et la recette retrouve son état : aucune clé, fonction absente.
+    const [{ count }] = await dataSource.query<Array<{ count: number }>>(
+      'SELECT count(*)::int AS count FROM photo_identifications WHERE observation_id = $1', [consented]);
+    expect(count).toBe(0);
+    await request(server).get(`${route}/observations/${consented}`).set(auth(token)).expect(200)
+      .expect(({ body }) => expect(body.available).toBe(false));
+  }, 30_000);
 });
+
+/**
+ * Quatorze lettres tirées de l'empreinte d'un suffixe, pour un InChIKey de recette qui n'en heurte aucun autre.
+ *
+ * L'ancienne forme remplaçait chaque chiffre du suffixe par un « Q » : un suffixe entièrement numérique donnait
+ * « QQQQQQQQQQQQQQ », et comme la table `metabolites` n'est pas vidée entre deux passages, deux recettes finissaient
+ * par se heurter sur `metabolites_inchikey_key`. Vu le 13 décembre 2026, après une dizaine de passages.
+ */
+function inchikeyLetters(suffix: string): string {
+  const letters = 'GHIJKLMNOP';
+  return createHash('sha256').update(suffix).digest('hex')
+    .replace(/[0-9]/g, (digit) => letters[Number(digit)]).slice(0, 14).toUpperCase();
+}

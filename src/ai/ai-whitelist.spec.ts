@@ -29,6 +29,12 @@ const synthesisReview = read('ai-synthesis-review.service.ts');
 // Le quota (point 9) lit la table de réglages de J7 et compte les demandes : encore du SQL, donc encore sous
 // surveillance. Un fichier de la couche IA qui contient du SQL et n'est pas relu ici est un trou dans le point 3.
 const quota = read('ai-quota.service.ts');
+// J11 (ADR-0035) : l'identification par photo est le premier chemin par lequel une donnée de terrain sort du
+// serveur. La frontière ne disparaît pas, elle se déplace — « rien du terrain » devient « les pixels d'une photo
+// botanique, nettoyés, sur demande explicite » — et c'est ici qu'elle est tenue.
+const photoService = read('ai-photo.service.ts');
+const photoPrompt = read('ai-photo.prompt.ts');
+const photoImage = read('ai-photo-image.ts');
 
 /** Tables que la couche IA ne doit jamais lire, directement ou par jointure. */
 const FORBIDDEN_TABLES = [
@@ -43,7 +49,31 @@ const ALLOWED_TABLES = [
 ];
 
 /** Les seules tables que le quota a le droit de lire : des réglages et ses propres files. */
-const ALLOWED_QUOTA_TABLES = ['insilico_settings', 'ai_extractions', 'ai_syntheses', 'audit_events'];
+const ALLOWED_QUOTA_TABLES = [
+  'insilico_settings', 'ai_extractions', 'ai_syntheses', 'photo_identifications', 'audit_events',
+];
+
+/**
+ * Les seules tables que l'identification par photo a le droit de lire. Trois sont des tables d'enquête, et c'est
+ * assumé : il faut la clé du fichier, le type de vue, l'accord du répondant (point 14) et le propriétaire de
+ * l'enquête pour savoir si l'envoi est permis. Aucune autre, et aucun champ de celles-ci : voir le test suivant.
+ */
+const ALLOWED_PHOTO_TABLES = [
+  'botanical_photos', 'observations', 'surveys', 'photo_identifications', 'audit_events',
+];
+
+/**
+ * Ce qu'un enquêteur a saisi ou qu'un répondant a dicté. Rien de cela n'a à être lu par la couche qui parle au
+ * fournisseur, pas même pour « aider » le modèle — surtout pas pour l'aider. La légende de la photo en fait partie :
+ * c'est du texte libre, écrit sur le terrain, et personne n'a accepté qu'il parte.
+ */
+const FORBIDDEN_COLUMNS = [
+  'local_name', 'other_local_names', 'presumed_scientific_name', 'botanical_family', 'identification_notes',
+  'general_description', 'leaves_description', 'flowers_description', 'fruits_description',
+  'bark_or_stem_description', 'roots_description', 'observed_habitat', 'plant_condition', 'additional_notes',
+  'harvest_village', 'harvest_places', 'harvest_season', 'form_number', 'respondent_alias', 'caption',
+  'latitude', 'longitude', 'accuracy',
+];
 
 /** Les seules tables que la synthèse a le droit de lire : celles de l'amendement du point 3. */
 const ALLOWED_SYNTHESIS_TABLES = [
@@ -135,6 +165,54 @@ describe('liste blanche de la couche IA documentaire', () => {
     expect(provider).toContain('asProviderError');
     // Le message d'erreur rendu ne doit pas recopier la réponse distante.
     expect(provider).not.toMatch(/new AiProviderError\(\s*String\(/);
+  });
+
+  it('ne nomme, pour une photo, que les cinq tables de l’ADR-0035', () => {
+    for (const match of photoService.matchAll(/(?:FROM|JOIN|INTO|UPDATE)\s+([a-z_]+)/gi)) {
+      expect(ALLOWED_PHOTO_TABLES, `table inattendue dans l’identification par photo : ${match[1]}`)
+        .toContain(match[1]);
+    }
+    // Les tables de terrain non autorisées restent interdites, l'accord du répondant ne les ouvre pas.
+    for (const table of ['uses', 'adverse_events', 'locations', 'users', 'sync_changes', 'normalized_terms']) {
+      expect(photoService, `l’identification par photo ne doit pas interroger ${table}`)
+        .not.toMatch(new RegExp(`(FROM|JOIN|INTO|UPDATE)\\s+${table}\\b`, 'i'));
+    }
+  });
+
+  it('ne lit, des trois tables d’enquête, aucun champ du terrain', () => {
+    for (const column of FORBIDDEN_COLUMNS) {
+      expect(photoService, `l’identification par photo ne doit pas lire ${column}`)
+        .not.toMatch(new RegExp(`\\b${column}\\b`, 'i'));
+    }
+    // `SELECT *` ramènerait tout, y compris ce que la liste ci-dessus interdit nommément.
+    expect(photoService).not.toMatch(/SELECT\s+\*/i);
+  });
+
+  it('n’envoie jamais une image que le nettoyeur n’a pas produite', () => {
+    // Le seul encodage d'image du fichier est celui du résultat de `cleanImageForModel` : il n'existe aucun autre
+    // chemin, dans ce service, par lequel des octets pourraient atteindre le fournisseur.
+    expect(photoService).toContain('cleanImageForModel');
+    expect(photoService).toContain("clean.bytes.toString('base64')");
+    expect(photoService.match(/toString\('base64'\)/g), "un seul chemin d'image doit exister").toHaveLength(1);
+  });
+
+  it('ne construit le texte envoyé avec la photo que dans le fichier prévu pour cela', () => {
+    expect(photoService).toContain('PHOTO_SYSTEM_PROMPT');
+    expect(photoService).toContain('PHOTO_USER_PROMPT');
+    expect(photoService).not.toMatch(/system:\s*`/);
+    expect(photoService).not.toMatch(/user:\s*`/);
+    // Le fichier de consigne ne touche ni la base, ni rien d'interpolable : il n'y a rien à y glisser.
+    expect(photoPrompt).not.toMatch(/SELECT|DataSource|query\(/);
+    expect(photoPrompt).not.toMatch(/\$\{/);
+    // Et le nettoyeur ne parle à personne : il reçoit des octets et en rend.
+    expect(photoImage).not.toMatch(/SELECT|DataSource|query\(|fetch\(|provider/i);
+  });
+
+  it('ne laisse pas l’analyse d’une photo trancher une identification', () => {
+    // Point 2 : le modèle propose, l'humain tranche. Le service qui appelle le fournisseur n'écrit donc jamais une
+    // proposition, et ne touche jamais au statut d'identification d'une observation.
+    expect(photoService).not.toMatch(/identification_proposals|confirmed_species_id|identification_status/i);
+    expect(photoService).not.toMatch(/reviewed_by/i);
   });
 
   // Le 12 décembre 2026, poser une clé dans le `.env` de la machine a suffi à changer le comportement de la recette :
