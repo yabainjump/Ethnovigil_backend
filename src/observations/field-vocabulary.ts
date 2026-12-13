@@ -27,12 +27,20 @@ export const ONSET_CATEGORIES = ['immediate', 'early', 'late', 'unknown'] as con
 export const DOSE_COMPARISONS = ['same', 'higher', 'lower', 'unknown'] as const;
 export const YES_NO_UNKNOWN = ['yes', 'no', 'unknown'] as const;
 
+// Unités de dose du terrain — ADR-0021 amendé. Un villageois dit « deux verres en bambou », jamais « 300 ml » :
+// la liste part donc des contenants usuels, et les unités métriques ne viennent qu'ensuite, pour les rares cas
+// mesurés. `other` et `unknown` gardent leur place : la quantité reste facultative, et la précision en toutes
+// lettres (`administeredQuantity`, `doseAtEvent`) conserve les mots du répondant sans les interpréter.
+export const DOSE_UNITS = ['teaspoon', 'tablespoon', 'glass', 'bamboo-glass', 'cup', 'bowl', 'bottle', 'calabash',
+  'handful', 'pinch', 'drop', 'liter', 'milliliter', 'gram', 'other', 'unknown'] as const;
+
 // Normalisation assistée des termes — J6.1 (ADR-0024).
 export const NORMALIZATION_STATUSES = ['pending', 'accepted', 'modified', 'refused'] as const;
 export const NORMALIZATION_ACTORS = ['none', 'collector', 'reviewer'] as const;
 export const MAX_NORMALIZED_TERM_LENGTH = 160;
 
 export const MAX_FORM_NUMBER_LENGTH = 40;
+export const MAX_DOSE_AMOUNT = 10000;
 export const MAX_INTAKES = 1000;
 export const MAX_TREATMENT_DAYS = 3650;
 export const MAX_ADVERSE_EVENTS = 50;

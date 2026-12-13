@@ -37,6 +37,26 @@ describe('observation aggregate rules', () => {
     expect(useRows([use('u2')], current, 'o1')[0]).toMatchObject({ plantParts: [], doseStatus: 'not-asked', observationId: 'o1' });
   });
 
+  // ADR-0021 amendé : la dose se dit en contenants du village. Un client qui ignore ces champs ne doit effacer
+  // ni la quantité ni l'unité déjà enregistrées, et les deux quantités retirées de l'écran restent intactes.
+  it('keeps the field dose when an older client omits it, and applies an explicit one', () => {
+    const current = [{ id: 'u1', administeredAmount: 2, administeredUnit: 'bamboo-glass', plantQuantity: '3 feuilles',
+      preparedQuantity: '1 litre', administeredQuantity: 'deux verres' } as unknown as UseEntity];
+    expect(useRows([use('u1')], current, 'o1')[0])
+      .toMatchObject({ administeredAmount: 2, administeredUnit: 'bamboo-glass', plantQuantity: '3 feuilles', preparedQuantity: '1 litre' });
+    expect(useRows([use('u1', { administeredAmount: 0.5, administeredUnit: 'tablespoon' })], current, 'o1')[0])
+      .toMatchObject({ administeredAmount: 0.5, administeredUnit: 'tablespoon' });
+    expect(useRows([use('u1', { administeredAmount: null })], current, 'o1')[0]).toMatchObject({ administeredAmount: null });
+    expect(useRows([use('u2')], current, 'o1')[0]).toMatchObject({ administeredAmount: null, administeredUnit: 'unknown' });
+  });
+
+  it('applies the same rule to the dose taken when the effect appeared', () => {
+    const current = [{ id: 'e1', doseAtEventAmount: 1, doseAtEventUnit: 'teaspoon' } as unknown as AdverseEventEntity];
+    expect(adverseEventRows([event()], 'o1', current)[0]).toMatchObject({ doseAtEventAmount: 1, doseAtEventUnit: 'teaspoon' });
+    expect(adverseEventRows([event({ doseAtEventUnit: 'glass' })], 'o1', current)[0]).toMatchObject({ doseAtEventUnit: 'glass' });
+    expect(adverseEventRows([event()], 'o1')[0]).toMatchObject({ doseAtEventAmount: null, doseAtEventUnit: 'unknown' });
+  });
+
   it('keeps the verbatim reported term and the entry order', () => {
     const rows = adverseEventRows([event({ id: 'a', reportedTerm: '« ça gratte »' }), event({ id: 'b' })], 'o1');
     expect(rows.map((row) => [row.id, row.position, row.reportedTerm])).toEqual([['a', 0, '« ça gratte »'], ['b', 1, 'vertiges']]);

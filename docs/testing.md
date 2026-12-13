@@ -741,6 +741,54 @@ ADR-0030. Données de test fictives, construites pour vérifier la forme du rapp
 Non vérifié à ce stade : la production d'un rapport en production, sur une plante validée avec ses métabolites et ses prédictions ; l'enregistrement du PDF sur Android.
 
 
+## Dose au vocabulaire du terrain — 13 décembre 2026
+
+**Frontend, `dose-units.spec.ts` (8 cas)** : l'ordre de la liste (les contenants du village avant le métrique,
+« non précisée » en tête, « autre » en dernier), les libellés français, une fiche antérieure relue **sans**
+quantité chiffrée ni unité devinée à partir du texte libre, la décimale conservée, une quantité hors bornes ou de
+mauvais type écartée plutôt que tronquée, une unité inconnue ramenée à « non précisée » sans refuser la fiche, les
+deux quantités retirées de l'écran toujours lues, et la même règle appliquée à la dose prise au moment de l'effet.
+
+**Backend, `observation-aggregate.spec.ts` (2 cas ajoutés, 10 au total)** : un client qui n'envoie pas les
+nouveaux champs n'efface pas la dose déjà enregistrée ; une valeur explicite l'écrase ; `null` l'efface ; un usage
+inconnu démarre à « non précisée ».
+
+**Recette de bout en bout** : la dose du terrain traverse la synchronisation — `administeredAmount: 1.5` et
+`administeredUnit: 'bamboo-glass'` sont relus dans l'instantané serveur avec la formule « un verre bien rempli ».
+
+Suites exécutées : backend lint, `typecheck`, **225 tests (31 fichiers)**, **30 de bout en bout** contre
+PostgreSQL, build ; frontend lint, les deux `tsc` sans erreur, **188 tests (36 fichiers)**, build de production.
+La migration `DoseUnits1764900000000` est appliquée à la base de travail.
+
+**Non vérifié** : l'écran n'a pas été ouvert sur un téléphone depuis ce changement, et la charge utile de
+synchronisation n'est pas validée champ par champ (`@IsObject()`) — une unité hors liste n'est arrêtée que par la
+contrainte `CHECK` de PostgreSQL, comme les autres listes fermées depuis J5.
+
+## Découpage administratif en cascade — 13 décembre 2026
+
+**Backend, `localities.service.spec.ts` (6 cas)** : l'ordre des niveaux et le parent attendu de chacun ; un lieu
+rattaché au niveau juste au-dessus ; le refus d'un parent du mauvais niveau, d'un parent sur une région et d'un
+parent inconnu ; un lieu **sans** parent accepté, parce qu'une enquête ne doit pas attendre une carte complète ;
+le tri du plus large au plus fin ; un niveau inconnu relu comme localité plutôt que la ligne perdue.
+
+**Frontend, `locality.service.spec.ts` (6 cas ajoutés)** : seuls les enfants du lieu choisi au-dessus sont
+proposés ; la casse et les accents du niveau supérieur sont ignorés ; un niveau supérieur vide ou inconnu propose
+tout plutôt que rien ; les lieux sans parent restent proposés ; le découpage est gardé pour le hors-ligne et seules
+les localités alimentent la liste de noms ; une ligne sans niveau est lue comme une localité.
+
+**Recette de bout en bout** : contre PostgreSQL, la liste commence par les dix régions, le Ndé est rattaché à
+l'Ouest, ses quatre arrondissements sont là, un village se range sous un arrondissement, un arrondissement sous une
+région est refusé (`400`), une région avec parent aussi, et le même nom est accepté à deux niveaux mais refusé deux
+fois au même (`409`).
+
+Suites exécutées : backend lint, `typecheck`, **231 tests (32 fichiers)**, **30 de bout en bout**, build ; frontend
+lint, les deux `tsc` sans erreur, **194 tests (36 fichiers)**, build de production à 1,26 Mo / 248,15 kB. Les
+migrations `DoseUnits1764900000000` et `AdministrativeAreas1765000000000` sont appliquées à la base de travail, et
+le découpage y a été relu en SQL : 10 régions, 1 département, 4 arrondissements, 5 localités sans parent.
+
+**Non vérifié** : aucun des deux écrans n'a été ouvert depuis ce changement, ni dans un navigateur ni sur un
+téléphone — ni la cascade de pastilles de l'écran d'enquête, ni la console des lieux.
+
 ## Sauvegarde de la base et entretien de PostgreSQL — 10 décembre 2026
 
 `deploy/backup-ethnovigil-db.sh` et `deploy/update-ethnovigil-postgres.sh` sont nouveaux. Ils agissent sur la base

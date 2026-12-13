@@ -50,3 +50,61 @@ Implémenté au jalon J5.3, conformément à la décision, avec ces précisions 
 - **Localités** : liste proposée en suggestion dans le formulaire d'enquête, avec saisie libre conservée. Elle est modifiable par l'administrateur (ressource `/api/v1/localities`, ajout, ordre, désactivation, sans suppression) et gardée sur le téléphone pour le hors-ligne. La localité d'une enquête reste un texte, sans clé vers cette liste.
 - **Définitions de la gravité** : non affichées, par décision du 20 novembre 2026. Les trois niveaux restent proposés sans aide contextuelle.
 - **Numéro de fiche** : unicité vérifiée dans le store local, par l'API (`duplicate_form_number`) et par un index partiel PostgreSQL, sans tenir compte de la casse.
+
+## Amendement du 13 décembre 2026 — la dose se dit en contenants, pas en millilitres
+
+Demandé par la responsable du projet après relecture de l'écran de saisie, et tranché par elle le même jour.
+
+**Constat.** L'étape « Quantité et dose » demandait trois quantités en texte libre — quantité de plante utilisée,
+quantité préparée, quantité administrée — alors que la fiche d'enquête papier n'en demande qu'une, avec ses
+propres exemples : « 1 verre, une cuillère, 2 fois par jour », et « 2 verres en bambou, 1 cuillère à soupe » pour
+la dose prise au moment d'un effet indésirable. Personne au village ne pèse la plante préparée ni ne chiffre une
+décoction en litres : les deux premières quantités appelaient une précision que l'enquête ne peut pas obtenir, et
+la troisième, laissée en texte libre, ne se comparait pas d'une fiche à l'autre.
+
+**Décision.**
+
+1. La quantité administrée devient **un nombre facultatif et une unité choisie dans une liste fermée**, suivis
+   d'un champ libre « dans ses mots », qui garde la formule du répondant sans l'interpréter. Même forme pour la
+   dose prise au moment de l'effet indésirable.
+2. La liste part des **contenants du terrain** — cuillère à café, cuillère à soupe, verre, verre en bambou, tasse,
+   bol, bouteille, calebasse, poignée, pincée, goutte — et ne propose les unités métriques qu'ensuite, pour les
+   rares cas mesurés. « Non précisée » est la valeur par défaut, et « autre (à préciser) » ferme la liste.
+3. **Quantité de plante utilisée** et **quantité préparée** quittent la saisie. Elles **ne sont pas supprimées** :
+   colonnes, exports et instantanés les conservent, parce qu'un changement d'écran ne doit pas effacer ce qui a
+   déjà été recueilli. Ce choix, entre l'effacement par migration et le retrait de l'écran, est celui de la
+   responsable du projet.
+
+**Conséquences.** Deux colonnes par table (`administered_amount` et `administered_unit` sur `ethnobotanical_uses`,
+`dose_at_event_amount` et `dose_at_event_unit` sur `adverse_events`), ajoutées par migration additive ; côté
+téléphone, les quatre champs rejoignent la colonne JSON `fiche_details`, donc **sans migration SQLite**. Les CSV
+gagnent quatre colonnes. Une fiche antérieure se relit sans quantité chiffrée et avec l'unité « non précisée » :
+aucune valeur n'est devinée à partir du texte libre. Les répartitions de J6 pourront enfin compter les doses par
+contenant, à condition de rappeler qu'un verre n'est pas une mesure étalonnée.
+
+## Amendement du 13 décembre 2026 — le découpage administratif se choisit en cascade
+
+Demandé par la responsable du projet le même jour, en regardant l'écran de création d'une enquête : la localité
+proposait des pastilles, mais région, département et arrondissement restaient trois champs libres — d'où un
+« ouest » en minuscule, qu'aucune règle n'empêchait.
+
+**Décision.** Les quatre niveaux — région, département, arrondissement, localité — reçoivent des propositions, et
+choisir un niveau ne propose plus que **ses enfants**. La table `localities` porte ce découpage : elle gagne un
+niveau (`kind`) et un parent (`parent_id`), et **garde son nom**, parce que la renommer casserait l'adresse
+`/api/v1/localities` et le cache des téléphones sans rien apporter.
+
+**Ce qui ne change pas.** Une enquête garde quatre champs **texte** ; aucune clé étrangère ne la relie à cette
+table. Un enquêteur peut toujours écrire un lieu absent de la liste : sur le terrain, un découpage incomplet ne
+doit jamais empêcher d'enregistrer une fiche. Les propositions sont une aide, pas une contrainte.
+
+**Règles.** Un lieu se range sous le niveau juste au-dessus — un arrondissement sous un département, jamais sous
+une région — et une région n'a pas de parent ; le service le vérifie et répond `400`, la base le vérifie aussi.
+L'unicité portait sur le nom seul, ce qui interdisait qu'un arrondissement et son chef-lieu s'appellent tous deux
+Bangangté : elle porte désormais sur le **niveau, le parent et le nom**. Un niveau supérieur laissé vide ou absent
+de la liste ne filtre rien, et les lieux sans parent restent proposés : mieux vaut tout proposer que faire
+disparaître les localités saisies avant cet amendement.
+
+**Données posées par la migration.** Les dix régions du Cameroun, le département du **Ndé** sous l'Ouest, et ses
+quatre arrondissements — Bangangté, Bazou, Tonga, Bassamba. Les localités déjà saisies **ne sont pas rattachées** :
+une migration qui devinerait qu'un village dépend de tel arrondissement écrirait une information que personne n'a
+vérifiée. Ce rattachement se fait depuis la console, lieu par lieu.

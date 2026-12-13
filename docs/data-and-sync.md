@@ -209,6 +209,43 @@ rien demandé à personne n'ouvre aucune photographie à l'envoi.
 Les analyses elles-mêmes (`photo_identifications`) restent sur le serveur : rien n'en est synchronisé vers le
 téléphone, et la fonction est absente de l'écran hors ligne.
 
+## Dose au vocabulaire du terrain (ADR-0021 amendé)
+
+Depuis le 13 décembre 2026, la quantité administrée et la dose prise au moment d'un effet indésirable se saisissent
+en **nombre + unité**, l'unité venant d'une liste fermée de contenants (cuillère à café et à soupe, verre, verre en
+bambou, tasse, bol, bouteille, calebasse, poignée, pincée, goutte), les unités métriques ne venant qu'ensuite. Le
+champ libre reste à côté : il garde la formule du répondant, qui n'est jamais convertie en chiffre par le logiciel.
+
+- **Stockage** :
+  - SQLite : `administeredAmount`, `administeredUnit`, `doseAtEventAmount` et `doseAtEventUnit` rejoignent la colonne
+    JSON `fiche_details` (schéma v6 **inchangé**, aucune migration native) ;
+  - IndexedDB : champs des objets usage et manifestation, version inchangée ;
+  - PostgreSQL : migration `DoseUnits1764900000000`, additive — `ethnobotanical_uses.administered_amount` et
+    `administered_unit`, `adverse_events.dose_at_event_amount` et `dose_at_event_unit`, avec `CHECK` sur la liste et
+    sur les bornes 0 à 10 000.
+- **Synchronisation** : les quatre champs sont facultatifs dans la charge utile. Un client qui les ignore ne perd
+  pas la dose déjà enregistrée ; `null` efface explicitement une quantité. L'instantané serveur les contient
+  toujours.
+- **Ce qui n'a pas été supprimé** : `plant_quantity` et `prepared_quantity` quittent l'écran de saisie mais restent
+  en base, dans les exports et dans les instantanés. Retirer un champ d'un formulaire ne doit pas effacer ce que
+  des enquêteurs ont déjà recueilli.
+
+## Découpage administratif des lieux (ADR-0021 amendé)
+
+La table `localities` porte depuis le 13 décembre 2026 un niveau (`kind`) et un parent (`parent_id`) : région,
+département, arrondissement, localité. Migration `AdministrativeAreas1765000000000`, additive, qui pose aussi les
+dix régions du Cameroun, le département du Ndé et ses quatre arrondissements.
+
+- **Ce qui n'est pas stocké dans l'enquête** : rien de tout cela. Les quatre champs de lieu restent des textes
+  libres, sans clé étrangère, et un lieu absent de la liste reste saisissable. Aucune migration n'est donc
+  nécessaire côté SQLite ou IndexedDB, et aucune enquête existante n'est touchée.
+- **Hors ligne** : l'application garde le découpage dans `localStorage` (clé `ethnovigil-areas`, 2 000 lignes au
+  plus), à côté de la liste de noms déjà conservée. Sans aucune réponse du serveur, les localités de la fiche
+  restent proposées.
+- **Unicité** : sur le niveau, le parent et le nom — un arrondissement et son chef-lieu peuvent porter le même nom.
+- **Rattachement** : les localités saisies avant l'amendement restent **sans parent**, et c'est volontaire ; les
+  rattacher demande une décision humaine, pas une migration qui devinerait.
+
 ## Risques restant ouverts
 
 - perte ou réinitialisation du secret local : atténuée par la sauvegarde chiffrée J5.2, qui exclut les photographies et dépend d’une sauvegarde effectivement réalisée par l’utilisateur;

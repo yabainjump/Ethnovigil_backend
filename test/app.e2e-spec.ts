@@ -1516,13 +1516,17 @@ describe('EthnoVigil API (e2e)', () => {
     const structured = {
       ...legacyPayload, plantOrigins: ['purchased'], adverseEvents: [firstEvent, secondEvent],
       uses: [{ ...legacyUse, plantParts: ['leaf'], preparationMethods: ['decoction'], administrationRoutes: ['oral'], plantQuantity: 'une poignée',
-        preparedQuantity: '1 litre', administeredQuantity: '1 verre', useDuration: '5 jours', doseStatus: 'reported' }],
+        preparedQuantity: '1 litre', administeredQuantity: 'un verre bien rempli', administeredAmount: 1.5, administeredUnit: 'bamboo-glass',
+        useDuration: '5 jours', doseStatus: 'reported' }],
     };
     const created = await push([{ operationId: randomUUID(), entityType: 'observation', entityId: observationIdJ5, action: 'upsert', baseRevision: 0, payload: structured }]);
     expect(created.body.results[0]).toMatchObject({ status: 'accepted', serverRevision: 1 });
     const snapshot = created.body.results[0].serverSnapshot;
     expect(snapshot.plantOrigins).toEqual(['purchased']);
     expect(snapshot.uses[0]).toMatchObject({ plantParts: ['leaf'], preparationMethods: ['decoction'], administrationRoutes: ['oral'], doseStatus: 'reported' });
+    // ADR-0021 amendé : la dose du terrain traverse la synchronisation, chiffre et contenant, sans perdre les mots du répondant.
+    expect(snapshot.uses[0]).toMatchObject({ administeredAmount: 1.5, administeredUnit: 'bamboo-glass', administeredQuantity: 'un verre bien rempli' });
+
     expect(snapshot.adverseEvents.map((item: { reportedTerm: string }) => item.reportedTerm)).toEqual(['mal au ventre', 'ça donne des boutons']);
     expect(snapshot.adverseEvents[0].concomitantProducts[0]).toMatchObject({ type: 'medication', name: 'paracétamol' });
 
@@ -1659,7 +1663,17 @@ describe('EthnoVigil API (e2e)', () => {
     // La base E2E est conservée entre deux passages : le nom ajouté doit être unique.
     const added = `Bamena ${randomUUID().slice(0, 8)}`;
     const initial = await request(server).get('/api/v1/localities').set('Authorization', `Bearer ${token}`).expect(200);
-    expect(names(initial.body).slice(0, 4)).toEqual(['Bangangté', 'Bazou', 'Banekane', 'Banngoulap']);
+    // ADR-0021 amendé : la liste porte le découpage entier, rendu du plus large au plus fin.
+    const kinds = (body: Array<{ kind: string }>) => body.map((item) => item.kind);
+    expect(kinds(initial.body).slice(0, 10)).toEqual(Array<string>(10).fill('region'));
+    const localities = (initial.body as Array<{ name: string; kind: string }>).filter((item) => item.kind === 'locality');
+    expect(names(localities).slice(0, 4)).toEqual(['Bangangté', 'Bazou', 'Banekane', 'Banngoulap']);
+    const ouest = (initial.body as Array<{ id: string; name: string; kind: string }>).find((item) => item.kind === 'region' && item.name === 'Ouest');
+    const nde = (initial.body as Array<{ id: string; name: string; kind: string; parentId: string | null }>).find((item) => item.kind === 'department' && item.name === 'Ndé');
+    expect(nde?.parentId).toBe(ouest?.id);
+    expect((initial.body as Array<{ name: string; kind: string; parentId: string | null }>)
+      .filter((item) => item.kind === 'subdivision' && item.parentId === nde?.id).map((item) => item.name))
+      .toEqual(['Bangangté', 'Bazou', 'Tonga', 'Bassamba']);
     await request(server).get('/api/v1/localities').expect(401);
     await request(server).post('/api/v1/localities').set('Authorization', `Bearer ${token}`).send({ name: added }).expect(403);
     await request(server).get('/api/v1/localities/all').set('Authorization', `Bearer ${reviewerToken}`).expect(403);
@@ -1674,6 +1688,20 @@ describe('EthnoVigil API (e2e)', () => {
     expect(all.body.find((item: { name: string }) => item.name === added)).toMatchObject({ active: false });
     const audit = await dataSource.query<Array<{ count: number }>>(`SELECT count(*)::int AS count FROM audit_events WHERE entity_type = 'locality' AND entity_id = $1`, [created.body.id]);
     expect(audit[0].count).toBe(2);
+
+    // Un lieu se range sous le niveau juste au-dessus : un arrondissement sous un département, jamais sous une région.
+    const village = `Bamena ${randomUUID().slice(0, 8)}`;
+    const bangangte = (initial.body as Array<{ id: string; name: string; kind: string }>).find((item) => item.kind === 'subdivision' && item.name === 'Bangangté');
+    const attached = await request(server).post('/api/v1/localities').set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: village, kind: 'locality', parentId: bangangte?.id }).expect(201);
+    expect(attached.body).toMatchObject({ kind: 'locality', parentId: bangangte?.id });
+    await request(server).post('/api/v1/localities').set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: `${village} bis`, kind: 'subdivision', parentId: ouest?.id }).expect(400);
+    await request(server).post('/api/v1/localities').set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: `${village} ter`, kind: 'region', parentId: ouest?.id }).expect(400);
+    // Le même nom existe à deux niveaux — Bangangté est un arrondissement et son chef-lieu — mais pas deux fois au même.
+    await request(server).post('/api/v1/localities').set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: village, kind: 'locality', parentId: bangangte?.id }).expect(409);
   });
 
   it('computes descriptive statistics scoped by role and matching the stored data (J6)', async () => {

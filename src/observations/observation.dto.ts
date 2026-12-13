@@ -7,6 +7,7 @@ import {
   RECHALLENGE_OUTCOMES, SEVERITIES, DOSE_COMPARISONS, HARVEST_PLACES, HARVEST_SEASONS, INFORMANT_PROFILES, KNOWLEDGE_ANSWERS,
   MAX_FORM_NUMBER_LENGTH, MAX_INTAKES, MAX_TREATMENT_DAYS, MIXTURE_FREQUENCIES, MIXTURE_STATUSES, MIXTURE_SUBSTANCES, ONSET_CATEGORIES,
   SEXES, YES_NO_UNKNOWN, MAX_NORMALIZED_TERM_LENGTH, NORMALIZATION_ACTORS, NORMALIZATION_STATUSES,
+  DOSE_UNITS, MAX_DOSE_AMOUNT,
 } from './field-vocabulary.js';
 
 // J5.3 (ADR-0021) : tous les champs de la fiche terrain sont facultatifs. Une clé absente (client J5) conserve la
@@ -29,6 +30,8 @@ export class UseDto {
   @IsOptional() @IsString() @MaxLength(200) plantQuantity?: string;
   @IsOptional() @IsString() @MaxLength(200) preparedQuantity?: string;
   @IsOptional() @IsString() @MaxLength(200) administeredQuantity?: string;
+  @IsOptional() @IsNumber() @Min(0) @Max(MAX_DOSE_AMOUNT) administeredAmount?: number | null;
+  @IsOptional() @IsIn(DOSE_UNITS) administeredUnit?: string;
   @IsOptional() @IsString() @MaxLength(200) useDuration?: string;
   @IsOptional() @IsIn(DOSE_STATUSES) doseStatus?: string;
   @IsOptional() @IsIn(MIXTURE_STATUSES) mixtureStatus?: string;
@@ -66,6 +69,8 @@ export class AdverseEventDto {
   @IsOptional() @IsArray() @ArrayMaxSize(BODY_SYSTEMS.length) @ArrayUnique() @IsIn(BODY_SYSTEMS, { each: true }) bodySystems?: string[];
   @IsOptional() @IsIn(ONSET_CATEGORIES) onsetCategory?: string;
   @IsOptional() @IsString() @MaxLength(200) doseAtEvent?: string;
+  @IsOptional() @IsNumber() @Min(0) @Max(MAX_DOSE_AMOUNT) doseAtEventAmount?: number | null;
+  @IsOptional() @IsIn(DOSE_UNITS) doseAtEventUnit?: string;
   @IsOptional() @IsIn(DOSE_COMPARISONS) doseComparison?: string;
   @IsOptional() @IsInt() @Min(0) @Max(MAX_INTAKES) intakesBeforeEvent?: number | null;
   @IsOptional() @IsInt() @Min(0) @Max(MAX_TREATMENT_DAYS) treatmentDurationDays?: number | null;

@@ -231,6 +231,8 @@ export class AdverseEventEntity {
   @Column('text', { name: 'body_systems', array: true, default: () => "'{}'" }) bodySystems: string[];
   @Column({ name: 'onset_category', length: 16, default: 'unknown' }) onsetCategory: string;
   @Column({ name: 'dose_at_event', length: 200, default: '' }) doseAtEvent: string;
+  @Column('double precision', { name: 'dose_at_event_amount', nullable: true }) doseAtEventAmount: number | null;
+  @Column({ name: 'dose_at_event_unit', length: 24, default: 'unknown' }) doseAtEventUnit: string;
   @Column({ name: 'dose_comparison', length: 16, default: 'unknown' }) doseComparison: string;
   @Column('integer', { name: 'intakes_before_event', nullable: true }) intakesBeforeEvent: number | null;
   @Column('integer', { name: 'treatment_duration_days', nullable: true }) treatmentDurationDays: number | null;
@@ -267,6 +269,10 @@ export class UseEntity {
   @Column({ name: 'plant_quantity', length: 200, default: '' }) plantQuantity: string;
   @Column({ name: 'prepared_quantity', length: 200, default: '' }) preparedQuantity: string;
   @Column({ name: 'administered_quantity', length: 200, default: '' }) administeredQuantity: string;
+  // Dose au vocabulaire du terrain (ADR-0021 amendé) : la quantité reste facultative, l'unité vient d'une liste
+  // fermée, et `administered_quantity` garde la précision en toutes lettres.
+  @Column('double precision', { name: 'administered_amount', nullable: true }) administeredAmount: number | null;
+  @Column({ name: 'administered_unit', length: 24, default: 'unknown' }) administeredUnit: string;
   @Column({ name: 'use_duration', length: 200, default: '' }) useDuration: string;
   @Column({ name: 'dose_status', length: 16, default: 'not-asked' }) doseStatus: string;
   @Column({ name: 'mixture_status', length: 16, default: 'unknown' }) mixtureStatus: string;
@@ -382,6 +388,10 @@ export class LocalityEntity {
   @Column({ length: 160 }) name: string;
   @Column('integer', { default: 0 }) position: number;
   @Column({ default: true }) active: boolean;
+  // Découpage administratif (ADR-0021 amendé) : région > département > arrondissement > localité. Les lignes
+  // créées avant cet amendement restent des localités sans parent, ce qui est exact tant qu'on ne les rattache pas.
+  @Column({ length: 16, default: 'locality' }) kind: string;
+  @Column('uuid', { name: 'parent_id', nullable: true }) parentId: string | null;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt: Date;
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt: Date;
 }
