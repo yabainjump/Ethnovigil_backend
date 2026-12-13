@@ -758,6 +758,21 @@ Avec `KEEP_DAILY=3` et `KEEP_MONTHLY=2`, sur huit passages du 28 décembre 2026 
 Non vérifié : l'exécution réelle sur le serveur, la ligne cron, et `update-ethnovigil-postgres.sh` de bout en bout
 (il demande une vraie mise à jour `micromamba`). Les deux scripts passent `bash -n`.
 
+### Pose dans cron — 13 décembre 2026
+
+`deploy/install-backup-cron.sh` écrit dans la crontab du compte : il a été exercé hors serveur, avec un `HOME`
+factice, un script de sauvegarde factice et un faux `crontab` (`-l` relit un fichier, `-` le réécrit). Quatre cas :
+
+- aucune crontab au départ : elle est créée avec le commentaire et la ligne de sauvegarde ;
+- crontab contenant déjà `@reboot … pm2 resurrect` : la ligne existante est **conservée**, la nouvelle ajoutée à la
+  suite, et l'ancienne crontab recopiée dans `~/crontab-avant-sauvegarde-<date>.txt` ;
+- second passage : la ligne est reconnue, rien n'est ajouté (pas de doublon) ;
+- première sauvegarde en échec : le script s'arrête, affiche la fin du journal et **ne touche pas à la crontab** ;
+- `crontab` introuvable : arrêt sans modification, avec la ligne à poser à la main.
+
+Non vérifié : l'exécution sur le serveur lui-même et le déclenchement réel par cron le lendemain. Le script passe
+`bash -n`.
+
 ## Console d'administration `/tranquil` — 12 décembre 2026
 
 **Tests automatisés ajoutés** (19 tests unitaires en 5 fichiers, et un test de bout en bout) :

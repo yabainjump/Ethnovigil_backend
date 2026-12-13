@@ -11,6 +11,7 @@ boucle locale, et le worker de calcul n'ouvre aucun port.
 | `deploy-ethnovigil-science.sh` | Reconstruit l'environnement Python hors dépôt, vérifie RDKit et la base, (re)démarre le worker |
 | `deploy-ethnovigil-frontend.sh` | Construit l'application web depuis le dépôt frontend et la publie dans le docroot |
 | `backup-ethnovigil-db.sh` | Sauvegarde quotidienne de la base, vérifiée puis tournée (14 quotidiennes, 6 mensuelles) ; prévu pour cron |
+| `install-backup-cron.sh` | Pose la sauvegarde ci-dessus dans cron : copie, première sauvegarde de contrôle, ligne ajoutée à la crontab existante |
 | `update-ethnovigil-postgres.sh` | Mise à jour mensuelle de sécurité de PostgreSQL 18, après sauvegarde, avec contrôle de la base et de l'API |
 | `apache/api.htaccess` | Proxy à déposer dans le docroot du sous-domaine API |
 

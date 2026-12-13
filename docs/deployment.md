@@ -305,11 +305,24 @@ plus). Rien n'est supprimé tant qu'une sauvegarde n'a pas réussi, ni si la pla
 sauvegardes prises avant les migrations par `deploy-ethnovigil-backend.sh` restent à la racine de
 `~/backups/ethnovigil/` et ne sont jamais touchées par la rotation.
 
-Pour la lancer chaque nuit, ajoute une ligne à la crontab du compte (`crontab -e`) :
+Pour la lancer chaque nuit, un seul script pose tout :
+
+```bash
+cp ~/apps/ethnovigil_backend/deploy/install-backup-cron.sh ~/ && cd ~ && bash ./install-backup-cron.sh
+```
+
+Il copie `backup-ethnovigil-db.sh` dans `~`, crée `~/apps/ethnovigil-data/logs/`, lance une première sauvegarde
+et **n'ajoute la ligne à la crontab que si celle-ci a réussi**. Les lignes déjà présentes — le `@reboot … pm2
+resurrect` notamment — sont conservées : la crontab est relue, complétée, puis réécrite, après une copie de
+l'ancienne dans `~/crontab-avant-sauvegarde-<date>.txt`. Relancé, il constate que la ligne existe et s'arrête.
+Si `crontab` est indisponible sur l'hébergement, il s'arrête sans rien changer et affiche la ligne à poser à la
+main avec `crontab -e` :
 
 ```cron
 17 3 * * * /bin/bash $HOME/backup-ethnovigil-db.sh >> $HOME/apps/ethnovigil-data/logs/backup.log 2>&1
 ```
+
+L'heure se règle par `CRON_HOUR` et `CRON_MINUTE`, à une heure creuse et jamais pendant un déploiement.
 
 Vérifie le lendemain : `tail -n 20 ~/apps/ethnovigil-data/logs/backup.log` et `ls -lh ~/backups/ethnovigil/daily/`.
 
