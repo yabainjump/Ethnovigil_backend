@@ -910,6 +910,29 @@ instruit au banc, sur la base de démonstration, profil navigateur neuf et sessi
 - **Non vérifié** : l'écran n'a pas été rouvert sur un téléphone ni sur Android depuis la correction, et la lenteur de
   9,4 s côté navigateur, qui est la cause première, n'est pas traitée.
 
+**Session enregistrée illisible — l'application ne démarrait plus du tout (13 décembre 2026).** Défaut trouvé en
+instrumentant le précédent, et sans rapport avec lui.
+
+- `restoreSession` lisait `stored.user.id` sans vérifier que `user` existe. Or c'est un initialiseur d'application
+  (`provideAppInitializer` dans `main.ts`) : l'exception faisait échouer l'amorçage, donc **écran entièrement blanc
+  sur tous les écrans**, pas seulement la fiche. Rien ne s'affichait, aucun message, aucune route.
+- **Le défaut se reproduisait à chaque ouverture**, la session fautive étant relue : sur un navigateur il fallait vider
+  `sessionStorage` à la main ; sur Android, où la session persiste dans le stockage sécurisé, l'application serait
+  restée inutilisable jusqu'à réinstallation.
+- **Mesuré au banc avant correction** : session sans `user`, profil navigateur neuf, ouverture d'une fiche →
+  `TypeError: Cannot read properties of undefined (reading 'id')` à 0,8 s, puis **écran vide encore à 18 s**, aucune
+  requête, aucun repli.
+- **Correction** : la forme de la session est validée avant usage (`validStoredSession`, exactement ce qu'écrit
+  `persistSession`), et plus aucune exception ne sort de `restoreSession` — une session illisible est traitée comme une
+  session absente, donc fermée. Un stockage local en panne ne bloque plus le démarrage non plus.
+- **Vérifié au même banc après correction**, trois sessions fautives — sans identité ni profil, tronquée à mi-écriture,
+  illisible : l'application démarre dans les trois cas, atterrit sur `/auth/login` et **ne lève aucune erreur**.
+- **Tests ajoutés** : `auth-session.service.spec.ts` (6 cas, formes acceptées et refusées, réouverture d'une session
+  complète, fermeture d'une session incomplète, stockage en panne).
+- **Suites** : lint « All files pass linting », les deux `tsc` à zéro erreur, **210 tests (39 fichiers)**, build de
+  production à 1,26 Mo / 248,20 kB.
+- **Non vérifié** : le cas n'a pas été rejoué sur Android, où le stockage sécurisé remplace `sessionStorage`.
+
 **Suites après la correction du titre** (frontend seul, le backend n'a reçu aucune modification) : lint « All files
 pass linting », les deux `tsc` à zéro erreur, **194 tests (36 fichiers)**, build de production à 1,26 Mo / 248,18 kB.
 
