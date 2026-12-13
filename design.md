@@ -417,6 +417,52 @@ dit pourquoi elle l'est.
   son résumé. Il montre, pour chaque section de la synthèse acceptée, son titre en gras et son texte. Les passages
   cités n'y figurent pas : la vérification a eu lieu, et le pli ne sert plus qu'à relire ce qu'un rapport reprendra.
 
+## Identification assistée par photo — J11 (ADR-0035)
+
+Cette fonction vit dans l'application de terrain, à l'étape « Photographies » du formulaire d'observation, et nulle
+part ailleurs : c'est là qu'est l'enquêteur, devant sa plante. Elle n'ouvre aucun écran et n'ajoute aucune étape.
+
+- **Case d'accord**, sous la grille des photographies, dans un `ion-item` : « Le répondant accepte qu'une photographie
+  de cette plante soit envoyée à un service d'identification ». Elle n'est ni cochée par défaut, ni rappelée ailleurs,
+  ni déduite d'autre chose. Sous elle, une phrase en texte secondaire dit ce qui part et ce qui n'en revient pas :
+  seuls les pixels, sans position, sans date, sans appareil, sans rien de l'enquête ; et la réponse n'est jamais une
+  identification. C'est la seule case de l'application qui autorise une sortie de donnée de terrain, et elle se lit
+  avant d'être cochée.
+- **Sans cette case, le panneau d'analyse n'existe pas.** Pas de bouton grisé, pas d'explication, rien : un bouton
+  grisé serait une invitation à aller chercher l'accord après coup (ADR-0035, point 14). Décocher la case le fait
+  disparaître aussitôt.
+- **Panneau « Identification assistée »**, carte blanche à liseré, sous la case :
+  - **l'avertissement du point 9 en premier**, en ambre, avant tout bouton et avant toute réponse : le modèle n'est
+    pas entraîné sur la flore camerounaise, il n'a pas été mesuré sur elle, et sa proposition ne remplace ni une clé
+    botanique, ni un herbier, ni l'avis d'un botaniste. Il vient du serveur, il ne se referme pas, il ne se désactive
+    pas, et il est là même quand aucune analyse n'a été demandée ;
+  - **le choix de la photographie**, en pastilles de 44 px nommées par leur vue — plante entière, feuille, fleur,
+    fruit, écorce, racine —, et seulement quand il y en a plus d'une à choisir ;
+  - **ce qui reste du quota**, en texte secondaire : « 7 analyse(s) restante(s) sur 10 par 24 heures », qui passe en
+    ambre une fois l'enveloppe épuisée. Aucun montant, jamais, comme pour l'aide documentaire ;
+  - **la case du point 6**, de 44 px : « Je confirme qu'aucune personne n'apparaît sur la ou les photographies que
+    j'envoie. » Elle est demandée une fois par visite de l'écran, pas à chaque photo — répétée, elle serait cochée
+    sans être lue. C'est une responsabilité, pas une garantie, et elle est portée par celui qui envoie ;
+  - **lancement ou empêchement, jamais les deux**, et ni l'un ni l'autre tant que l'état du serveur n'est pas connu.
+    Le bouton « Demander une analyse » ou, à sa place, la raison en une phrase : observation à enregistrer d'abord,
+    fonction inexistante hors ligne, vue non botanique, transfert inachevé, confirmation manquante, quota atteint.
+- **Réponse**, sous le panneau, une entrée par analyse, la plus récente d'abord :
+  - **le niveau en mots**, en ambre et jamais en chiffres : « Hypothèse à vérifier », « Plusieurs genres possibles »,
+    « Photo insuffisante ». Aucun pourcentage n'apparaît nulle part, et « photo insuffisante » n'est pas un échec ;
+  - **au plus cinq pistes**, en liste numérotée. Chacune porte son nom en gras, puis « Ce que montre la photo : » et,
+    s'il y a lieu, « Ce qui manque ou contredit : ». Aucune n'est mise en avant, aucune n'est présentée comme la
+    bonne, et le nom n'est jamais recopié dans « nom présumé » : le collecteur l'y porte lui-même s'il le juge bon ;
+  - **une phrase qui dit quoi en faire** : aucune de ces pistes n'est une identification ; pour en retenir une, on
+    crée une proposition d'identification, qu'un réviseur tranche, et une espèce absente du catalogue devra d'abord
+    y être inscrite ;
+  - **ce que le serveur a écarté**, en texte secondaire, quand il y en a : « 2 proposition(s) écartée(s) par le
+    serveur : chiffre de confiance, doublon ou nom sans appui. » Le dire vaut mieux que de faire disparaître ;
+  - **ce qui est parti**, en texte secondaire : le modèle, sa version, la taille envoyée et les métadonnées retirées
+    par leur nom. C'est la trace du point 10, lisible par celui-là même qui a demandé l'envoi ;
+  - **un échec** s'affiche en rouge avec le message court du serveur, sans aucun détail technique — et la cause la
+    plus importante s'y lit en clair : « Des métadonnées subsistaient après nettoyage : la photographie n'a pas été
+    envoyée. »
+
 ## Toxicologie — J8
 
 - **Rubrique « Toxicologie prédictive »** (fiche plante, tous les rôles, en ligne) : carte placée après la phytochimie, icône flacon. La note en Fond Ambre Léger rappelle qu'une prédiction vient d'un modèle appliqué à la seule structure, ne mesure rien et n'exclut rien.

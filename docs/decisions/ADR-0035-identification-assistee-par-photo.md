@@ -71,7 +71,7 @@ Trois risques, qu'aucune précaution n'annule complètement :
    image et une consigne, rien d'autre — pas même le pays.
 
 6. **Seules les vues botaniques sont envoyées.** Une photo ne peut partir que si son type de vue est botanique
-   (plante entière, feuille, fleur, fruit, écorce). Avant le premier envoi d'une session, le collecteur confirme que
+   (plante entière, feuille, fleur, fruit, écorce, racine — la racine ajoutée le 13 décembre 2026, voir l'amendement). Avant le premier envoi d'une session, le collecteur confirme que
    la photo ne montre aucune personne. Ce n'est pas une garantie — c'est une responsabilité, et elle est tracée.
 
 7. **Jamais automatique.** Aucune analyse ne part à la prise de vue ni au transfert. Le collecteur la demande
@@ -138,10 +138,11 @@ serait pas.
 Ce que cet amendement ne change pas : aucune image non nettoyée ne peut partir, et une image dont le nettoyage
 laisse un résidu n'est pas envoyée du tout.
 
-Le point 6 énumère les vues botaniques « plante entière, feuille, fleur, fruit, écorce ». La colonne
-`botanical_photos.type` connaît aussi `root`. Le code s'en tient à la lettre de l'ADR et refuse `root`, bien qu'une
-racine photographiée soit aussi botanique qu'une écorce. **Question posée à l'utilisatrice**, et une ligne du code
-suffira à la trancher.
+**La racine est ajoutée aux vues envoyables**, par décision de l'utilisatrice le 13 décembre 2026 : le point 6
+énumérait « plante entière, feuille, fleur, fruit, écorce », et la colonne `botanical_photos.type` connaissait aussi
+`root` sans que l'ADR le nomme. Une racine photographiée est aussi botanique qu'une écorce, elle porte souvent ce
+qui permet de trancher, et elle n'ajoute aucun risque que l'écorce ne porte déjà. Le point 6 se lit donc avec six
+vues. `other` reste exclu : une photo « autre » peut montrer n'importe quoi, y compris des personnes.
 
 La confirmation du point 6 — « aucune personne n'apparaît sur cette photographie » — est demandée une fois par
 session d'écran, et non à chaque envoi : répétée à chaque photo, elle serait cochée sans être lue. Ce qui est tracé

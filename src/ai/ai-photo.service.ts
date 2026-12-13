@@ -31,14 +31,13 @@ import {
  */
 
 /**
- * Les vues botaniques que l'ADR énumère au point 1 : « plante entière, feuille, fleur, fruit, écorce ». La colonne
- * `botanical_photos.type` connaît aussi `root` et `other` ; aucun des deux n'est ici. `other` est exclu sans
- * hésiter — une photo « autre » peut montrer n'importe quoi, y compris des personnes, ce que cet ADR cherche
- * précisément à éviter. `root` est exclu parce que l'ADR ne le nomme pas, et qu'ajouter une vue à une décision
- * approuvée n'est pas à la main de ce fichier : la question est posée, et cette ligne changera si la réponse est
- * oui. Une racine photographiée est pourtant aussi botanique qu'une écorce.
+ * Les vues envoyables. L'ADR-0035 en énumérait cinq au point 6 ; la racine a été ajoutée le 13 décembre 2026, parce
+ * qu'une racine photographiée est aussi botanique qu'une écorce et qu'elle porte souvent ce qui permet de trancher.
+ *
+ * `other` reste exclu, et sans hésiter : une photo « autre » peut montrer n'importe quoi, y compris des personnes,
+ * ce que cet ADR cherche précisément à éviter.
  */
-export const BOTANICAL_VIEWS = ['whole-plant', 'leaf', 'flower', 'fruit', 'bark'] as const;
+export const BOTANICAL_VIEWS = ['whole-plant', 'leaf', 'flower', 'fruit', 'bark', 'root'] as const;
 
 /** Un fichier déposé peut peser jusqu'à 12 Mio (table `botanical_photos`) ; au-delà, on ne le lit même pas. */
 const MAX_SOURCE_BYTES = 12 * 1024 * 1024;
