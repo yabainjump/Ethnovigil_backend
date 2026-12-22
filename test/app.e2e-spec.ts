@@ -1662,6 +1662,11 @@ describe('EthnoVigil API (e2e)', () => {
     const names = (body: Array<{ name: string }>) => body.map((item) => item.name);
     // La base E2E est conservée entre deux passages : le nom ajouté doit être unique.
     const added = `Bamena ${randomUUID().slice(0, 8)}`;
+    // ...et il doit aussi être EFFACÉ. Ce test lit l'état de la liste au début, donc ce qu'il laisse derrière lui ne
+    // le gêne qu'au passage suivant : un lieu actif oublié le 13 décembre 2026 a fait échouer ce test le 22, en
+    // s'intercalant devant « Bangangté ». Le ménage se fait ici plutôt qu'à la fin, pour rattraper aussi les
+    // reliquats des passages d'avant. Le « Bamena » du découpage livré n'a pas de suffixe : il n'est pas touché.
+    await dataSource.query(`DELETE FROM localities WHERE name ~ '^Bamena [0-9a-f]{8}'`);
     const initial = await request(server).get('/api/v1/localities').set('Authorization', `Bearer ${token}`).expect(200);
     // ADR-0021 amendé : la liste porte le découpage entier, rendu du plus large au plus fin.
     const kinds = (body: Array<{ kind: string }>) => body.map((item) => item.kind);

@@ -20,7 +20,16 @@ function repositoryWith(rows: Array<Partial<LocalityEntity>>): { repository: Loc
       if (!found) throw new NotFoundException('Locality not found');
       return found as LocalityEntity;
     },
-    save: async (entity: LocalityEntity) => { saved.push(entity); return { id: 'new-1', active: true, position: 0, parentId: null, kind: 'locality', ...entity }; },
+    // Comme TypeORM : l'entité enregistrée est rendue, complétée de ce que la base aurait posé elle-même. Les
+    // valeurs par défaut ne comblent que ce qui manque ; les écrire avant `...entity` les rendait inopérantes.
+    save: async (entity: LocalityEntity) => {
+      saved.push(entity);
+      return {
+        ...entity,
+        id: entity.id ?? 'new-1', active: entity.active ?? true, position: entity.position ?? 0,
+        parentId: entity.parentId ?? null, kind: entity.kind ?? 'locality',
+      };
+    },
   } as unknown as LocalitiesRepository;
   return { repository, saved };
 }

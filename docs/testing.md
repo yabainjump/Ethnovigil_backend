@@ -967,6 +967,32 @@ de données : voir l'amendement de l'ADR-0027.
 - **Deux défauts préexistants rencontrés en vérifiant**, sans rapport avec ce travail, **corrigés ensuite à la
   demande** (voir la section suivante).
 
+**Deux défauts préexistants de l'outillage de test — 22 décembre 2026.** Trouvés en vérifiant J8, sans rapport avec
+lui, corrigés sur demande.
+
+- **`npm run typecheck` du backend sortait 5 erreurs TS2783** dans `src/localities/localities.service.spec.ts`. Le
+  faux dépôt y rendait `{ id: 'new-1', active: true, position: 0, parentId: null, kind: 'locality', ...entity }` :
+  comme `entity` est typé `LocalityEntity`, les cinq valeurs par défaut étaient **systématiquement écrasées**, donc
+  mortes. L'intention — compléter ce que la base aurait posé elle-même — est rétablie en ne comblant que ce qui
+  manque (`entity.id ?? 'new-1'`, etc.). Aucun test n'inspectait la valeur rendue, seulement l'entité transmise :
+  le comportement observé ne change pas. `typecheck` est désormais à **zéro erreur**.
+- **Un test de bout en bout des localités échouait** (`1 failed | 29 passed`), et le mécanisme mérite d'être noté
+  parce qu'il est piégeux. Le test lit l'état de la liste **au début**, puis crée deux lieux : le premier, qu'il
+  désactive, et — depuis le découpage en cascade du 13 décembre — un **village qui reste actif**. Ce village n'était
+  jamais supprimé. Une fuite pareille ne gêne donc **jamais le passage qui la produit**, seulement le suivant : d'où
+  un test vert le 13 décembre et rouge le 22, le village oublié s'intercalant devant « Bangangté » dans les quatre
+  premiers lieux. Relevé en base : **57 localités « Bamena <hex> »**, du 20 novembre au 13 décembre — 56 inactives,
+  **1 active**, et c'est cette seule-là qui cassait l'assertion.
+  - **Correction** : le test efface les reliquats `^Bamena [0-9a-f]{8}` **à son début**, plutôt qu'à sa fin — ainsi
+    il rattrape aussi ceux des passages d'avant et redevient indépendant de l'historique. Le « Bamena » du
+    découpage livré n'a pas de suffixe et n'est pas touché ; vérifié avant la correction qu'aucune autre table ne
+    référence `localities`, seule sa propre colonne `parent_id` le fait.
+  - **Vérifié** : premier passage **30 tests au vert**, les localités passant de 77 à 22 lignes (57 effacées, 2
+    recréées par le passage lui-même), le « Bamena » livré intact ; **second passage consécutif également au vert**,
+    ce qui est la preuve que la fuite ne mord plus — c'est exactement ce qui échouait avant.
+- **Suites après ces deux corrections** : backend lint propre, `typecheck` **sans erreur**, **234 tests
+  (32 fichiers)**, **30 de bout en bout** contre PostgreSQL, build.
+
 **Décision de revue sans motif — le clic paraissait sans effet (22 décembre 2026).** Troisième des quatre constats du
 tournage, instruit dans le code avant toute modification.
 
