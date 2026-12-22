@@ -2057,6 +2057,32 @@ describe('EthnoVigil API (e2e)', () => {
     expect(stored.kind).toBe('toxicity_import');
     expect(stored.parameters).toMatchObject({ submissionId: submission.body.id, fileName: 'protox.csv' });
 
+    // Dépôt PAR MOLÉCULE (amendement de l'ADR-0027 du 22 décembre 2026). L'export de l'interface web de ProTox ne
+    // nomme pas sa molécule : elle est désignée dans l'adresse, et le fichier n'a donc pas de colonne `input`.
+    const webExport = '"Classification","Target","Shorthand","Prediction","Probability"\r\n"Organ toxicity","Hepatotoxicity","dili","Active","0.69"\r\n';
+    const webSha = createHash('sha256').update(Buffer.from(webExport)).digest('hex');
+    const uploadForMolecule = (value: string, moleculeId: string) => request(server)
+      .put(`/api/v1/insilico/toxicity/submissions/${submission.body.id}/molecules/${moleculeId}/results?fileName=protox-web.csv&sha256=${webSha}`)
+      .set(auth(value)).set('Content-Type', 'text/csv').send(webExport);
+    await uploadForMolecule(reviewerToken, metaboliteId).expect(403);
+    // Une molécule qui n'est pas dans ce lot n'accepte aucun fichier : le rattachement ne se devine pas.
+    await uploadForMolecule(token, '00000000-0000-4000-8000-000000000000').expect(404);
+    const perMolecule = await uploadForMolecule(token, metaboliteId).expect(200);
+    expect(perMolecule.body).toMatchObject({ status: 'importing', metaboliteId, sha256: webSha });
+    const [moleculeJob] = await dataSource.query<Array<{ parameters: Record<string, unknown> }>>(
+      'SELECT parameters FROM insilico_analyses WHERE id = $1', [perMolecule.body.analysisId]);
+    expect(moleculeJob.parameters).toMatchObject({ submissionId: submission.body.id, metaboliteId, fileName: 'protox-web.csv' });
+    // Le fichier est rangé sous sa molécule, et la ligne du lot porte désormais son empreinte et sa date de dépôt.
+    const [moleculeRow] = await dataSource.query<Array<{ source_sha256: string; object_key: string; deposited_at: string | null }>>(
+      'SELECT source_sha256, object_key, deposited_at FROM toxicity_submission_molecules WHERE submission_id = $1 AND metabolite_id = $2',
+      [submission.body.id, metaboliteId]);
+    expect(moleculeRow.source_sha256).toBe(webSha);
+    expect(moleculeRow.object_key).toContain(`${submission.body.id}/${metaboliteId}/`);
+    expect(moleculeRow.deposited_at).not.toBeNull();
+    const files = await request(server).get(`/api/v1/insilico/toxicity/submissions/${submission.body.id}/molecule-files`).set(auth(token)).expect(200);
+    expect(files.body.molecules).toHaveLength(1);
+    expect(files.body.molecules[0]).toMatchObject({ id: metaboliteId, sourceFileName: 'protox-web.csv', importedAt: null });
+
     // Résultat tel que l'écrit le serveur de calcul : une valeur mesurable et un point sans confiance.
     await dataSource.query(`UPDATE toxicity_submissions SET status = 'awaiting_validation', imported_at = now() WHERE id = $1`, [submission.body.id]);
     const predictions = await dataSource.query<Array<{ id: string }>>(`INSERT INTO toxicity_predictions (submission_id, metabolite_id, category,

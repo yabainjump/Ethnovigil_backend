@@ -111,3 +111,81 @@ def test_out_of_range_probability_is_dropped(molecules, profile):
     content = b'input,type,Target,Prediction,Probability\n' + QUERCETIN.encode() + b',toxicity model,Mutagenicity,1,7.5\n'
     report = parse_results(content, molecules, profile, 'ProTox 3.0')
     assert report.predictions[0].probability is None
+
+
+# --- Fichier réel de l'interface web de ProTox 3.0 (22 décembre 2026, amendement de l'ADR-0027) ------------------
+#
+# L'export du formulaire web ne porte AUCUNE colonne nommant la molécule, parce que ce formulaire n'en accepte
+# qu'une à la fois. Le fichier est donc rattaché à une molécule au moment du dépôt. Ces tests lisent le vrai
+# fichier, pas une imitation : voir `fixtures/README.md` pour sa provenance et ce que ses valeurs valent.
+
+TAMOXIFEN = 'CCC(=C(C1=CC=CC=C1)C2=CC=C(C=C2)OCCN(C)C)C3=CC=CC=C3'
+
+
+@pytest.fixture
+def web_file(fixtures_dir):
+    return (fixtures_dir / 'protox3_web_tamoxifen.csv').read_bytes()
+
+
+@pytest.fixture
+def tamoxifen():
+    return [{'id': 'm-tamoxifen', 'name': 'Tamoxifen', 'submitted_smiles': TAMOXIFEN}]
+
+
+def test_real_web_export_is_refused_when_no_molecule_is_designated(web_file, tamoxifen, profile):
+    """Sans rattachement, le fichier reste illisible : rien ne dit de quelle molécule il parle."""
+    with pytest.raises(UnreadableResults) as error:
+        parse_results(web_file, tamoxifen, profile, 'ProTox 3.0')
+    assert error.value.code == 'missing_columns:input'
+
+
+def test_real_web_export_is_read_whole_when_bound_to_a_molecule(web_file, tamoxifen, profile):
+    report = parse_results(web_file, tamoxifen, profile, 'ProTox 3.0', bound_metabolite_id='m-tamoxifen')
+    assert (report.rows, len(report.predictions)) == (45, 45)
+    assert (report.skipped_rows, report.duplicate_rows, report.mismatched_rows) == (0, 0, 0)
+    assert report.matched_molecules == {'m-tamoxifen'}
+
+    # Les cinq familles du fichier, lues depuis la colonne « Classification » et non devinées.
+    families = {}
+    for prediction in report.predictions:
+        families[prediction.category] = families.get(prediction.category, 0) + 1
+    assert families == {'organ': 5, 'endpoint': 8, 'pathway': 12, 'mie': 14, 'metabolism': 6}
+
+    by_key = {prediction.endpoint_key: prediction for prediction in report.predictions}
+    assert (by_key['hepatotoxicity'].outcome, by_key['hepatotoxicity'].probability) == ('active', pytest.approx(0.69))
+    assert by_key['nephrotoxicity'].outcome == 'inactive'
+    assert by_key['cytochrome cyp3a4'].category == 'metabolism'
+    assert by_key['aromatase'].category == 'pathway'
+    assert by_key['transtyretrin (ttr)'].category == 'mie'
+    # La colonne « Shorthand », que le profil ne lit pas, reste conservée dans la ligne d'origine.
+    assert by_key['hepatotoxicity'].raw_row['Shorthand'] == 'dili'
+
+    # Ce fichier ne contient NI toxicité aiguë NI cibles : rien n'est inventé pour combler ce manque.
+    assert not [p for p in report.predictions if p.category in ('acute', 'target')]
+
+
+def test_a_file_naming_another_molecule_is_refused_not_attributed(tamoxifen, profile):
+    """Garde-fou du rattachement : déposer le fichier de la quercétine sur le tamoxifène n'attribue rien."""
+    molecules = tamoxifen + [{'id': 'm-quercetin', 'inchikey': QUERCETIN_KEY, 'submitted_smiles': QUERCETIN}]
+    content = ('input,Classification,Target,Prediction,Probability\n'
+               f'{QUERCETIN},Organ toxicity,Hepatotoxicity,Active,0.9\n'
+               f'{TAMOXIFEN},Organ toxicity,Neurotoxicity,Active,0.8\n').encode('utf-8')
+    report = parse_results(content, molecules, profile, 'ProTox 3.0', bound_metabolite_id='m-tamoxifen')
+    assert report.mismatched_rows == 1
+    assert [p.endpoint_key for p in report.predictions] == ['neurotoxicity']
+    assert report.matched_molecules == {'m-tamoxifen'}
+
+
+def test_a_bound_file_naming_an_unknown_structure_is_refused_too(tamoxifen, profile):
+    """Un nom qu'on ne reconnaît pas vaut un nom qui désigne une autre molécule : ce fichier n'est pas le bon."""
+    content = ('input,Classification,Target,Prediction,Probability\n'
+               'CCO,Organ toxicity,Hepatotoxicity,Active,0.9\n').encode('utf-8')
+    report = parse_results(content, tamoxifen, profile, 'ProTox 3.0', bound_metabolite_id='m-tamoxifen')
+    assert (report.mismatched_rows, len(report.predictions)) == (1, 0)
+
+
+def test_a_bound_file_still_needs_a_target_and_a_prediction(tamoxifen, profile):
+    with pytest.raises(UnreadableResults) as error:
+        parse_results(b'Classification,Shorthand\nOrgan toxicity,dili\n', tamoxifen, profile,
+                      'ProTox 3.0', bound_metabolite_id='m-tamoxifen')
+    assert error.value.code == 'missing_columns:target,prediction'

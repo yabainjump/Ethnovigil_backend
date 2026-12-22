@@ -933,6 +933,40 @@ instrumentant le précédent, et sans rapport avec lui.
   production à 1,26 Mo / 248,20 kB.
 - **Non vérifié** : le cas n'a pas été rejoué sur Android, où le stockage sécurisé remplace `sessionStorage`.
 
+**J8 — le premier fichier réel de ProTox a démenti le format attendu (22 décembre 2026).** Le profil de lecture
+attendait depuis le 25 novembre d'être confronté à un vrai fichier. C'est fait, et il a fallu plus qu'une correction
+de données : voir l'amendement de l'ADR-0027.
+
+- **Ce que le fichier réel porte** : `Classification`, `Target`, `Shorthand`, `Prediction`, `Probability`. Le format
+  à cinq colonnes de la FAQ, avec sa colonne `input`, est celui du **script d'API**. Ce script n'existe plus :
+  `comptox.charite.de/protox3/protox3_api.py` **redirige en 301** vers `tox.charite.de`, qui répond **404**. Vérifié
+  par deux requêtes le 22 décembre 2026.
+- **Le formulaire web n'accepte qu'une molécule** : `Tamoxifen,Aspirin is not a valid Pubchem-Name`. Son export ne
+  nomme donc jamais sa molécule — il n'a pas à le faire.
+- **Refus mesuré avant toute modification** : passé dans le vrai parseur, le fichier est refusé par les deux profils
+  avec le code `missing_columns:input`.
+- **Ce qu'une simple correction de profil a suffi à régler** : en ajoutant `classification` aux en-têtes reconnus et
+  ses six valeurs, **45 lignes sur 45 sont lues, 0 écartée, 0 inclassée**, et les familles tombent juste — organe 5,
+  points d'étude 8, voies 12, événements initiateurs 14, métabolisme 6. L'ancien format reste accepté.
+- **Ce qu'elle ne pouvait pas régler** : la colonne `input` est exigée par le code. D'où le dépôt par molécule.
+- **Garde-fou, et un trou que les tests ont trouvé.** Première écriture : une ligne nommant une **autre** molécule du
+  lot était écartée, mais une ligne nommant une structure **inconnue** était quand même attribuée à la molécule du
+  dépôt. Le test sur base l'a montré (`DID NOT RAISE`). Règle resserrée : dès qu'une ligne nomme une entrée, elle
+  doit nommer **celle-là**, sinon elle est écartée et comptée (`mismatchedRows`).
+- **Deux familles absentes de l'export** : ni toxicité aiguë (DL50, classe), ni les 16 cibles — le bouton n'exporte
+  que le tableau des modèles additionnels. Rien ne les remplace, et un test le garde.
+- **Jeu de test réel** : `fixtures/protox3_web_tamoxifen.csv`, 45 prédictions, avec sa provenance et une mise en
+  garde sur ce que valent ses valeurs. Le fichier fictif d'origine reste, pour l'ancien format.
+- **Suites** : moteur de calcul **46 tests** (39 avant) ; backend lint propre, **234 tests (32 fichiers)**,
+  **30 de bout en bout** contre PostgreSQL, build ; frontend lint propre, les deux `tsc` à zéro erreur,
+  **219 tests (40 fichiers)**, build de production à 1,26 Mo / 248,17 kB.
+- **Non vérifié, et c'est l'essentiel** : **aucun dépôt réel n'a été fait depuis l'écran**. La chaîne complète —
+  créer un lot sur une sélection, copier une structure, déposer le fichier de sa molécule, voir les prédictions
+  arriver en revue — n'a été exercée que par les tests, jamais dans un navigateur ni sur un téléphone. La migration
+  n'est appliquée qu'au schéma de recette.
+- **Deux défauts préexistants rencontrés en vérifiant**, sans rapport avec ce travail, **corrigés ensuite à la
+  demande** (voir la section suivante).
+
 **Décision de revue sans motif — le clic paraissait sans effet (22 décembre 2026).** Troisième des quatre constats du
 tournage, instruit dans le code avant toute modification.
 

@@ -24,6 +24,21 @@ export function requestFingerprint(molecules: SubmissionMolecule[]): string {
   return createHash('sha256').update(molecules.map((item) => item.inchikey).sort().join('\n')).digest('hex');
 }
 
+/**
+ * Molécules retenues pour un lot (amendement de l'ADR-0027). Sans sélection, toutes les molécules acceptées, comme
+ * avant. Avec une sélection, seulement celles-là — et un identifiant qui n'est pas une molécule acceptée de l'espèce
+ * est refusé plutôt qu'ignoré : un lot doit dire exactement ce qui sera soumis.
+ */
+export function selectMolecules(accepted: SubmissionMolecule[], chosen: string[] | undefined): SubmissionMolecule[] {
+  if (!chosen?.length) return accepted;
+  const wanted = new Set(chosen);
+  const molecules = accepted.filter((molecule) => wanted.has(molecule.id));
+  if (molecules.length !== wanted.size) {
+    throw new BadRequestException('Every selected molecule must be an accepted molecule of this species');
+  }
+  return molecules;
+}
+
 @Injectable()
 export class ToxicityService {
   constructor(private readonly repository: ToxicityRepository, private readonly insilico: InsilicoRepository,
@@ -52,8 +67,9 @@ export class ToxicityService {
     const species = await this.insilico.species(input.speciesId);
     if (!species) throw new NotFoundException();
     if (species.validationStatus !== 'validated') throw new BadRequestException('Species must be validated in the catalogue');
-    const molecules = await this.repository.acceptedMolecules(input.speciesId);
-    if (!molecules.length) throw new BadRequestException('No accepted molecule to submit: validate the phytochemistry first');
+    const accepted = await this.repository.acceptedMolecules(input.speciesId);
+    if (!accepted.length) throw new BadRequestException('No accepted molecule to submit: validate the phytochemistry first');
+    const molecules = selectMolecules(accepted, input.metaboliteIds);
     try {
       return await this.repository.transaction(async (manager) => {
         const id = await this.repository.createSubmission(manager, {
@@ -75,16 +91,47 @@ export class ToxicityService {
     return { fileName: `ethnovigil-molecules-${submission.id.slice(0, 8)}.csv`, content: moleculesCsv(molecules) };
   }
 
-  async uploadResults(id: string, fileName: string, declaredSha256: string | undefined, content: Buffer, user: AuthenticatedUser) {
+  /** État du lot molécule par molécule : laquelle attend encore son fichier, laquelle est lue (ADR-0027 amendé). */
+  async moleculeFiles(id: string, user: AuthenticatedUser) {
+    const submission = await this.visible(id, user);
+    return { submissionId: submission.id, tool: submission.tool, molecules: await this.repository.moleculeFiles(submission.id) };
+  }
+
+  /**
+   * Dépôt du fichier d'UNE molécule du lot. L'interface web de ProTox n'accepte qu'une molécule à la fois et son
+   * export ne la nomme pas : c'est donc ici, et non dans le fichier, que la molécule est désignée.
+   */
+  async uploadMoleculeResults(id: string, metaboliteId: string, fileName: string, declaredSha256: string | undefined,
+    content: Buffer, user: AuthenticatedUser) {
     const submission = await this.visible(id, user);
     if (submission.requestedBy !== user.id && user.role !== 'admin') throw new ForbiddenException('Only the requester or an administrator can upload results');
-    if (!['awaiting_results', 'importing', 'failed'].includes(submission.status)) throw new ConflictException('This submission no longer accepts a results file');
+    if (!['awaiting_results', 'importing', 'awaiting_validation', 'failed'].includes(submission.status)) {
+      throw new ConflictException('This submission no longer accepts a results file');
+    }
+    const molecule = await this.repository.submissionMolecule(submission.id, metaboliteId);
+    if (!molecule) throw new NotFoundException();
+    const { sha256, objectKey } = await this.storeResults(content, declaredSha256, `${submission.id}/${metaboliteId}`);
+    const analysisId = await this.repository.attachMoleculeResults(submission.id, metaboliteId,
+      { name: fileName, sha256, bytes: content.length, objectKey }, submission.speciesId, user.id);
+    return { id: submission.id, metaboliteId, analysisId, status: 'importing' as const, sha256, bytes: content.length };
+  }
+
+  /** Contrôles communs aux deux dépôts, puis écriture dans le stockage privé. */
+  private async storeResults(content: Buffer, declaredSha256: string | undefined, folder: string) {
     if (!content?.length) throw new BadRequestException('Empty results file');
     if (content.length > MAX_RESULTS_BYTES) throw new PayloadTooLargeException('Results file too large');
     const sha256 = createHash('sha256').update(content).digest('hex');
     if (declaredSha256 && declaredSha256.toLowerCase() !== sha256) throw new BadRequestException('The uploaded file does not match its declared checksum');
-    const objectKey = `insilico/toxicity/${submission.id}/${sha256.slice(0, 16)}.csv`;
+    const objectKey = `insilico/toxicity/${folder}/${sha256.slice(0, 16)}.csv`;
     await this.storage.store(objectKey, content, sha256);
+    return { sha256, objectKey };
+  }
+
+  async uploadResults(id: string, fileName: string, declaredSha256: string | undefined, content: Buffer, user: AuthenticatedUser) {
+    const submission = await this.visible(id, user);
+    if (submission.requestedBy !== user.id && user.role !== 'admin') throw new ForbiddenException('Only the requester or an administrator can upload results');
+    if (!['awaiting_results', 'importing', 'failed'].includes(submission.status)) throw new ConflictException('This submission no longer accepts a results file');
+    const { sha256, objectKey } = await this.storeResults(content, declaredSha256, submission.id);
     const analysisId = await this.repository.attachResults(submission.id, { name: fileName, sha256, bytes: content.length, objectKey },
       submission.speciesId, user.id);
     return { id: submission.id, analysisId, status: 'importing' as const, sha256, bytes: content.length };

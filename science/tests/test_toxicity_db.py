@@ -124,3 +124,57 @@ def test_refuses_an_unvalidated_species(conn, storage, fixtures_dir):
     with pytest.raises(AnalysisError) as error:
         run_toxicity_import(conn, analysis, None, no_cancel)
     assert error.value.code == 'species_not_validated'
+
+
+# --- Fichier rattaché à une molécule (amendement de l'ADR-0027 du 22 décembre 2026) ------------------------------
+
+
+def bind_to_molecule(conn, analysis, content: bytes, storage):
+    """Déplace le fichier du lot vers SA molécule : c'est ce que fait le dépôt par molécule."""
+    sha256 = hashlib.sha256(content).hexdigest()
+    object_key = f'insilico/toxicity/{analysis["submission"]}/{analysis["metabolite"]}/{sha256[:16]}.csv'
+    path = storage / object_key
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(content)
+    # Le lot n'a plus de fichier à lui : seule la molécule en porte un, et le job pointe sur elle.
+    conn.execute("""UPDATE toxicity_submissions SET source_sha256 = NULL, source_bytes = NULL, object_key = NULL,
+                    analysis_id = NULL WHERE id = %s""", (analysis['submission'],))
+    conn.execute("""UPDATE toxicity_submission_molecules SET source_file_name = 'protox-web.csv', source_sha256 = %s,
+                    source_bytes = %s, object_key = %s, analysis_id = %s, deposited_at = now()
+                    WHERE submission_id = %s AND metabolite_id = %s""",
+                 (sha256, len(content), object_key, analysis['id'], analysis['submission'], analysis['metabolite']))
+
+
+def test_imports_the_real_web_export_bound_to_its_molecule(conn, storage, fixtures_dir):
+    """Le vrai fichier de l'interface web de ProTox : aucune colonne ne nomme sa molécule, le dépôt la désigne."""
+    content = (fixtures_dir / 'protox3_web_tamoxifen.csv').read_bytes()
+    analysis = seed(conn, storage, content, store=False)
+    bind_to_molecule(conn, analysis, content, storage)
+
+    outcome = run_toxicity_import(conn, analysis, None, no_cancel)
+    assert outcome.status == 'awaiting_validation'
+    assert outcome.summary['predictions'] == 45 and outcome.summary['molecules'] == 1
+    assert outcome.summary['skippedRows'] == 0 and outcome.summary['mismatchedRows'] == 0
+    assert outcome.summary['boundMolecule'] == analysis['metabolite']
+
+    categories = dict(conn.execute("""SELECT category, count(*)::int FROM toxicity_predictions
+                                      WHERE submission_id = %s GROUP BY 1""", (analysis['submission'],)).fetchall())
+    assert categories == {'organ': 5, 'endpoint': 8, 'pathway': 12, 'mie': 14, 'metabolism': 6}
+    # Ni toxicité aiguë ni cibles dans cet export : rien n'est inventé pour combler ce manque.
+    assert 'acute' not in categories and 'target' not in categories
+    imported = conn.execute("""SELECT imported_at FROM toxicity_submission_molecules
+                               WHERE submission_id = %s AND metabolite_id = %s""",
+                            (analysis['submission'], analysis['metabolite'])).fetchone()[0]
+    assert imported is not None
+
+
+def test_a_bound_file_naming_another_molecule_attributes_nothing(conn, storage):
+    """Garde-fou : un fichier déposé sur la mauvaise molécule compte ses lignes refusées, il n'en attribue aucune."""
+    content = b'input,Classification,Target,Prediction,Probability\nCCO,Organ toxicity,Hepatotoxicity,Active,0.9\n'
+    analysis = seed(conn, storage, content, store=False)
+    bind_to_molecule(conn, analysis, content, storage)
+    with pytest.raises(AnalysisError) as error:
+        run_toxicity_import(conn, analysis, None, no_cancel)
+    assert error.value.code == 'no_prediction_matched'
+    assert conn.execute('SELECT count(*) FROM toxicity_predictions WHERE submission_id = %s',
+                        (analysis['submission'],)).fetchone()[0] == 0

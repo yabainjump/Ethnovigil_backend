@@ -1,9 +1,12 @@
 {
   "_comment": [
     "Lecture des fichiers de résultats des outils de prédiction toxicologique (J8, ADR-0027).",
-    "Le format de ProTox 3.0 est décrit d'après sa FAQ publique (tox.charite.de/protox3, consultée le 25 novembre 2026) :",
-    "colonnes input, type, Target, Prediction, Probability. La FAQ ne précise ni le séparateur ni la casse exacte des",
-    "en-têtes ; le parseur les détecte. Si un fichier réel diffère, corriger ce profil plutôt que le code.",
+    "CORRIGÉ LE 22 DÉCEMBRE 2026 D'APRÈS UN FICHIER RÉEL, téléchargé depuis l'interface web de ProTox 3.0.",
+    "Le format de la FAQ (input, type, Target, Prediction, Probability) est celui du script d'API, qui n'existe plus :",
+    "son adresse redirige vers une page 404. L'export de l'interface web, lui, donne cinq colonnes différentes :",
+    "Classification, Target, Shorthand, Prediction, Probability — et AUCUNE colonne ne nomme la molécule, parce que",
+    "le formulaire n'accepte qu'une molécule à la fois. D'où le dépôt par molécule (amendement de l'ADR-0027).",
+    "Les deux jeux d'en-têtes sont acceptés, l'ancien restant valable le jour où le script d'API reviendrait.",
     "Aucune valeur n'est déduite : une colonne absente ou vide reste nulle."
   ],
   "profiles": {
@@ -14,7 +17,7 @@
       "usage": "Service gratuit réservé aux usages académiques et non commerciaux, 250 requêtes par jour et par adresse IP.",
       "columns": {
         "input": ["input", "compound", "molecule", "query"],
-        "kind": ["type", "model type", "category"],
+        "kind": ["classification", "type", "model type", "category"],
         "target": ["target", "endpoint", "model"],
         "prediction": ["prediction", "value", "result"],
         "probability": ["probability", "confidence", "score"]
@@ -25,7 +28,13 @@
         "toxicity model": "endpoint",
         "toxicity_model": "endpoint",
         "toxicity target": "target",
-        "toxicity_target": "target"
+        "toxicity_target": "target",
+        "organ toxicity": "organ",
+        "toxicity end points": "endpoint",
+        "tox21-nuclear receptor signalling pathways": "pathway",
+        "tox21-stress response pathways": "pathway",
+        "molecular initiating events": "mie",
+        "metabolism": "metabolism"
       },
       "categories": {
         "hepatotoxicity": "organ",

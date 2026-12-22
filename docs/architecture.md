@@ -162,9 +162,16 @@ La marche à suivre est dans `docs/deployment.md`.
 
 L’ADR-0027 met en œuvre le module 2 de l’ADR-0022, par **import contrôlé** : aucun outil de prédiction n’offre aujourd’hui un accès automatisé couvrant les points demandés, et la plateforme n’exécute aucun modèle de toxicité.
 
-- **Serveur** : module `insilico` étendu (`toxicity.controller`, `toxicity.service`, `toxicity.repository`). Il fige la liste des molécules acceptées d’un lot, reçoit le fichier de résultats en `text/csv`, l’enregistre dans le stockage privé réutilisé des photographies (`PrivateFileStorageService`) et crée un job `toxicity_import`.
-- **Serveur de calcul** : `ethnovigil_science.toxicity` relit le fichier, vérifie son empreinte, rapproche chaque ligne d’une molécule soumise par InChIKey recalculé avec RDKit, puis écrit les prédictions en attente de validation. Le format de chaque outil est décrit dans `science/toxicity-profiles.json`, pas dans le code.
-- **Frontend** : `app-toxicity-panel` sur la fiche plante — trois étapes guidées, tableaux par famille de points, revue groupée. En ligne uniquement.
+- **Serveur** : module `insilico` étendu (`toxicity.controller`, `toxicity.service`, `toxicity.repository`). Il fige la liste des molécules d’un lot, reçoit le fichier de résultats en `text/csv`, l’enregistre dans le stockage privé réutilisé des photographies (`PrivateFileStorageService`) et crée un job `toxicity_import`.
+- **Serveur de calcul** : `ethnovigil_science.toxicity` relit le fichier, vérifie son empreinte, rattache chaque ligne à sa molécule, puis écrit les prédictions en attente de validation. Le format de chaque outil est décrit dans `science/toxicity-profiles.json`, pas dans le code.
+- **Frontend** : `app-toxicity-panel` sur la fiche plante — étapes guidées, liste des molécules du lot avec leur dépôt, tableaux par famille de points, revue groupée. En ligne uniquement.
+
+**Un fichier par molécule (amendement de l’ADR-0027, 22 décembre 2026).** Le premier fichier réel de ProTox 3.0 a montré que son interface web n’accepte **qu’une molécule à la fois** et que son export **ne la nomme pas** ; le script d’API, qui produisait la colonne `input`, répond 404. La molécule est donc désignée **au dépôt** — `PUT /v1/insilico/toxicity/submissions/:id/molecules/:metaboliteId/results` —, et non lue dans le fichier. Conséquences sur la chaîne :
+
+- `toxicity_submission_molecules` porte désormais son propre fichier (empreinte, clé d’objet, taille, job, dates), par une migration **additive** ; les colonnes de fichier du lot restent et servent aux fichiers qui couvrent plusieurs molécules.
+- Un lot est créé sur une **sélection** de molécules acceptées (`metaboliteIds`), et reçoit un fichier après l’autre ; il devient « à valider » dès le premier fichier lu, sans cesser d’en accepter.
+- `parse_results` accepte un `bound_metabolite_id` : la colonne `input` n’est alors plus exigée. **Garde-fou** : dès qu’une ligne nomme une entrée, elle doit nommer celle-là — une autre molécule comme une structure inconnue font écarter la ligne, qui est comptée (`mismatchedRows`). C’est ce qui empêche un fichier déposé au mauvais endroit d’attribuer silencieusement une toxicité à la mauvaise molécule.
+- L’ancien format à colonne `input` reste lu : si le script d’API revient, rien ne change.
 
 Les éléments communs aux moteurs (erreurs, résultat, versions, lecture de l’espèce) vivent dans `ethnovigil_science.analysis`, et la table des moteurs dans `ethnovigil_science.engines`.
 

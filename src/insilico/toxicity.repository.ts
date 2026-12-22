@@ -4,6 +4,12 @@ import type { SubmissionStatus, ToxicityTool } from './toxicity.dto.js';
 import { returnedRow, returnedRows } from '../database/returning.js';
 
 export interface SubmissionMolecule { id: string; inchikey: string; name: string; smiles: string }
+/** Molécule d'un lot et l'état de SON fichier (amendement de l'ADR-0027 : un fichier par molécule). */
+export interface SubmissionMoleculeFile extends SubmissionMolecule {
+  sourceFileName: string; sourceSha256: string | null; sourceBytes: number | null;
+  depositedAt: string | null; importedAt: string | null; analysisStatus: string | null; analysisError: string | null;
+  predictionCount: number;
+}
 export interface SubmissionRow {
   id: string; speciesId: string; tool: ToxicityTool; toolVersion: string; predictedOn: string | null; status: SubmissionStatus;
   moleculeCount: number; sourceFileName: string; sourceSha256: string | null; sourceBytes: number | null; resultSummary: Record<string, unknown>;
@@ -60,6 +66,50 @@ export class ToxicityRepository {
         t.submitted_smiles AS smiles
       FROM toxicity_submission_molecules t JOIN metabolites m ON m.id = t.metabolite_id
       WHERE t.submission_id = $1 ORDER BY name`, [submissionId]);
+  }
+
+  /** Molécules du lot avec l'état de leur propre fichier : c'est ce que l'écran liste, une ligne par molécule. */
+  moleculeFiles(submissionId: string): Promise<SubmissionMoleculeFile[]> {
+    return this.db.query(`SELECT m.id, m.inchikey, coalesce(nullif(m.preferred_name, ''), m.iupac_name, m.inchikey) AS name,
+        t.submitted_smiles AS smiles, t.source_file_name AS "sourceFileName", t.source_sha256 AS "sourceSha256",
+        t.source_bytes AS "sourceBytes", t.deposited_at AS "depositedAt", t.imported_at AS "importedAt",
+        a.status AS "analysisStatus", a.safe_message AS "analysisError",
+        (SELECT count(*)::int FROM toxicity_predictions p WHERE p.submission_id = t.submission_id AND p.metabolite_id = t.metabolite_id) AS "predictionCount"
+      FROM toxicity_submission_molecules t JOIN metabolites m ON m.id = t.metabolite_id
+      LEFT JOIN insilico_analyses a ON a.id = t.analysis_id
+      WHERE t.submission_id = $1 ORDER BY name`, [submissionId]);
+  }
+
+  /**
+   * Enregistre le fichier d'UNE molécule du lot et crée son job d'import. Les prédictions effacées sont celles de
+   * cette seule molécule : déposer de nouveau pour l'une n'efface pas le travail fait sur les autres.
+   */
+  attachMoleculeResults(submissionId: string, metaboliteId: string, file: { name: string; sha256: string; bytes: number; objectKey: string },
+    speciesId: string, userId: string): Promise<string> {
+    return this.db.transaction(async (manager) => {
+      const rows = await manager.query(`INSERT INTO insilico_analyses (kind, species_id, requested_by, parameters, progress)
+        VALUES ('toxicity_import', $1, $2, $3::jsonb, '{"step":"queued"}'::jsonb) RETURNING id`,
+        [speciesId, userId, JSON.stringify({ submissionId, metaboliteId, fileName: file.name })]) as Array<{ id: string }>;
+      await manager.query(`UPDATE toxicity_submission_molecules SET source_file_name = $3, source_sha256 = $4, source_bytes = $5,
+        object_key = $6, analysis_id = $7, deposited_at = now(), imported_at = NULL
+        WHERE submission_id = $1 AND metabolite_id = $2`,
+        [submissionId, metaboliteId, file.name, file.sha256, file.bytes, file.objectKey, rows[0].id]);
+      await manager.query('DELETE FROM toxicity_predictions WHERE submission_id = $1 AND metabolite_id = $2', [submissionId, metaboliteId]);
+      // Le lot repasse « en import » : il redeviendra « à valider » quand le serveur de calcul aura lu ce fichier.
+      await manager.query(`UPDATE toxicity_submissions SET status = 'importing' WHERE id = $1
+        AND status IN ('awaiting_results', 'awaiting_validation', 'failed', 'importing')`, [submissionId]);
+      await this.audit(manager, userId, 'toxicity_submission', submissionId, 'molecule_results_uploaded');
+      return rows[0].id;
+    });
+  }
+
+  /** La molécule appartient-elle au lot ? Le dépôt par molécule n'accepte rien d'autre. */
+  async submissionMolecule(submissionId: string, metaboliteId: string): Promise<SubmissionMolecule | null> {
+    const rows = await this.db.query(`SELECT m.id, m.inchikey, coalesce(nullif(m.preferred_name, ''), m.iupac_name, m.inchikey) AS name,
+        t.submitted_smiles AS smiles
+      FROM toxicity_submission_molecules t JOIN metabolites m ON m.id = t.metabolite_id
+      WHERE t.submission_id = $1 AND t.metabolite_id = $2`, [submissionId, metaboliteId]) as SubmissionMolecule[];
+    return rows[0] ?? null;
   }
 
   /** Enregistre le fichier déposé et crée le job d'import. Les deux dans la même transaction. */

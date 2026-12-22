@@ -62,6 +62,8 @@ class ParseReport:
     unmatched_inputs: list[str] = field(default_factory=list)
     skipped_rows: int = 0
     duplicate_rows: int = 0
+    #: Lignes d'un fichier rattaché à une molécule, mais qui en nomment une autre : fichier déposé au mauvais endroit.
+    mismatched_rows: int = 0
 
 
 def load_profiles(path: Path = PROFILES_PATH) -> dict[str, Any]:
@@ -100,8 +102,10 @@ def _reader(text: str) -> csv.DictReader:
     return csv.DictReader(io.StringIO(text), dialect=dialect)
 
 
-def _resolve_columns(fieldnames: list[str] | None, profile: dict[str, Any]) -> dict[str, str]:
-    """Associe les rôles du profil aux en-têtes réels. `input`, `target` et `prediction` sont obligatoires."""
+def _resolve_columns(fieldnames: list[str] | None, profile: dict[str, Any], require_input: bool = True) -> dict[str, str]:
+    """Associe les rôles du profil aux en-têtes réels. `target` et `prediction` sont toujours obligatoires ; `input`
+    ne l'est que pour un fichier couvrant plusieurs molécules. Un fichier rattaché à une molécule n'a pas à la nommer :
+    l'interface web de ProTox n'accepte qu'une molécule à la fois et son export ne porte aucun identifiant."""
     if not fieldnames:
         raise UnreadableResults('no_header')
     available = {fold(name): name for name in fieldnames if name}
@@ -111,7 +115,8 @@ def _resolve_columns(fieldnames: list[str] | None, profile: dict[str, Any]) -> d
             if fold(candidate) in available:
                 resolved[role] = available[fold(candidate)]
                 break
-    missing = [role for role in ('input', 'target', 'prediction') if role not in resolved]
+    required = ('input', 'target', 'prediction') if require_input else ('target', 'prediction')
+    missing = [role for role in required if role not in resolved]
     if missing:
         raise UnreadableResults('missing_columns:' + ','.join(missing))
     return resolved
@@ -206,9 +211,18 @@ def match_input(value: str, index: dict[str, str]) -> str | None:
         return None
 
 
-def parse_results(content: bytes, molecules: list[dict[str, str]], profile: dict[str, Any], model_name: str) -> ParseReport:
+def parse_results(content: bytes, molecules: list[dict[str, str]], profile: dict[str, Any], model_name: str,
+                  bound_metabolite_id: str | None = None) -> ParseReport:
+    """Lit un fichier de résultats.
+
+    `bound_metabolite_id` désigne la molécule à laquelle le fichier a été rattaché au dépôt. Dans ce cas, le fichier
+    n'a pas à nommer sa molécule — l'export de ProTox ne le fait pas. Mais s'il nomme une entrée qui n'est pas
+    exactement celle-là — une autre molécule du lot, ou une structure inconnue —, ses lignes sont **écartées et
+    comptées**, jamais attribuées : un fichier déposé sur la mauvaise molécule est l'erreur que ce rattachement doit
+    rendre visible, pas silencieuse.
+    """
     reader = _reader(_decode(content))
-    columns = _resolve_columns(reader.fieldnames, profile)
+    columns = _resolve_columns(reader.fieldnames, profile, require_input=bound_metabolite_id is None)
     index = build_index(molecules)
     report = ParseReport()
     seen: set[tuple[str, str]] = set()
@@ -219,7 +233,17 @@ def parse_results(content: bytes, molecules: list[dict[str, str]], profile: dict
             raise UnreadableResults('too_many_rows')
         cell = lambda role: (row.get(columns[role]) or '')[:MAX_CELL] if role in columns else ''  # noqa: E731
         target = cell('target').strip()
-        metabolite_id = match_input(cell('input'), index)
+        named = match_input(cell('input'), index) if cell('input').strip() else None
+        if bound_metabolite_id is not None:
+            # Une ligne qui nomme une entrée doit nommer CELLE-CI. Un nom que l'on ne reconnaît pas compte autant
+            # qu'un nom qui désigne une autre molécule : dans les deux cas, ce fichier n'est pas celui qu'on croit.
+            if cell('input').strip() and named != bound_metabolite_id:
+                report.mismatched_rows += 1
+                report.skipped_rows += 1
+                continue
+            metabolite_id = bound_metabolite_id
+        else:
+            metabolite_id = named
         if metabolite_id is None or not target:
             report.skipped_rows += 1
             if metabolite_id is None and cell('input').strip() and len(unmatched) < 20:
@@ -244,6 +268,26 @@ def parse_results(content: bytes, molecules: list[dict[str, str]], profile: dict
         raise UnreadableResults('empty_file')
     report.unmatched_inputs = sorted(unmatched)
     return report
+
+
+def _bound_molecule(conn, analysis_id: str) -> dict[str, Any] | None:
+    """Le fichier de ce job est-il rattaché à une molécule ? (amendement de l'ADR-0027 du 22 décembre 2026)
+
+    L'export de l'interface web de ProTox ne nomme pas sa molécule — le formulaire n'en accepte qu'une à la fois —,
+    alors la molécule est désignée au dépôt. Un job d'import porte donc soit un fichier de lot, soit un fichier de
+    molécule, jamais les deux.
+    """
+    row = conn.execute(
+        """SELECT t.submission_id, t.metabolite_id, t.source_sha256, t.object_key, t.source_file_name,
+                  s.species_id, s.tool, s.tool_version
+           FROM toxicity_submission_molecules t JOIN toxicity_submissions s ON s.id = t.submission_id
+           WHERE t.analysis_id = %s FOR UPDATE OF t""", (analysis_id,)).fetchone()
+    if not row:
+        return None
+    if not row[2] or not row[3]:
+        raise AnalysisError('no_results_file', "Aucun fichier de résultats n'a été déposé pour cette molécule.")
+    return {'id': str(row[0]), 'metabolite_id': str(row[1]), 'sha256': row[2], 'object_key': row[3],
+            'file_name': row[4], 'species_id': str(row[5]), 'tool': row[6], 'tool_version': row[7]}
 
 
 def _submission(conn, analysis_id: str) -> dict[str, Any]:
@@ -275,7 +319,8 @@ def _read_file(object_key: str, expected_sha256: str) -> bytes:
 def run_toxicity_import(conn, analysis: dict[str, Any], http, check_cancel) -> Outcome:
     """Importe un fichier de résultats déposé par un chercheur. Aucun appel réseau : tout vient du fichier."""
     species = load_species(conn, analysis['species_id'])
-    submission = _submission(conn, analysis['id'])
+    bound = _bound_molecule(conn, analysis['id'])
+    submission = bound or _submission(conn, analysis['id'])
     profiles = load_profiles()
     profile = profiles.get(submission['tool']) or profiles['generic']
     content = _read_file(submission['object_key'], submission['sha256'])
@@ -286,12 +331,15 @@ def run_toxicity_import(conn, analysis: dict[str, Any], http, check_cancel) -> O
         raise AnalysisError('no_molecules', 'Ce lot ne contient aucune molécule.')
     check_cancel(0)
     model_name = profile.get('label', submission['tool'])
+    bound_id = bound['metabolite_id'] if bound else None
     try:
-        report = parse_results(content, molecules, profile, model_name)
+        report = parse_results(content, molecules, profile, model_name, bound_metabolite_id=bound_id)
     except UnreadableResults as error:
         raise AnalysisError('unreadable_results', f'Fichier de résultats illisible ({error.code}).') from None
     if not report.predictions:
         raise AnalysisError('no_prediction_matched',
+                            "Aucune ligne de ce fichier n'a pu être lue pour cette molécule. Vérifiez que le fichier est bien celui-ci."
+                            if bound else
                             'Aucune ligne du fichier ne correspond aux molécules soumises. Vérifiez que le fichier vient bien de ce lot.')
     check_cancel(len(report.predictions))
     for index, prediction in enumerate(report.predictions):
@@ -307,9 +355,16 @@ def run_toxicity_import(conn, analysis: dict[str, Any], http, check_cancel) -> O
              json.dumps(prediction.raw_row, ensure_ascii=False), prediction.model_name, submission['tool_version']))
     summary = {'rows': report.rows, 'predictions': len(report.predictions), 'molecules': len(report.matched_molecules),
                'submittedMolecules': len(molecules), 'skippedRows': report.skipped_rows, 'duplicateRows': report.duplicate_rows,
+               'mismatchedRows': report.mismatched_rows,
                'unmatchedInputs': report.unmatched_inputs, 'tool': submission['tool'], 'toolVersion': submission['tool_version'],
                'model': model_name, 'fileName': submission['file_name'],
+               'boundMolecule': bound_id,
                'categories': sorted({prediction.category for prediction in report.predictions})}
+    if bound:
+        conn.execute('UPDATE toxicity_submission_molecules SET imported_at = now() WHERE submission_id = %s AND metabolite_id = %s',
+                     (submission['id'], bound_id))
+    # Le lot devient « à valider » dès qu'un fichier est lu : le réviseur n'attend pas que toutes les molécules
+    # soient soumises. Il continue d'accepter les fichiers des molécules restantes.
     conn.execute("""UPDATE toxicity_submissions SET status = 'awaiting_validation', imported_at = now(), molecule_count = %s,
                     result_summary = %s::jsonb WHERE id = %s""",
                  (len(molecules), json.dumps(summary, ensure_ascii=False), submission['id']))

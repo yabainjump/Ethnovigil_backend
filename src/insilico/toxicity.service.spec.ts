@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PredictionRow } from './toxicity.repository.js';
-import { groupByMolecule, moleculesCsv, requestFingerprint, TOXICITY_NOTICE } from './toxicity.service.js';
+import { groupByMolecule, moleculesCsv, requestFingerprint, selectMolecules, TOXICITY_NOTICE } from './toxicity.service.js';
 
 const molecule = (id: string, name: string, smiles: string, inchikey: string) => ({ id, name, smiles, inchikey });
 const prediction = (overrides: Partial<PredictionRow>): PredictionRow => ({
@@ -52,5 +52,28 @@ describe('avertissement', () => {
     expect(TOXICITY_NOTICE).toContain('ne mesurent rien');
     expect(TOXICITY_NOTICE).toContain('n’exclut pas');
     expect(TOXICITY_NOTICE).not.toMatch(/toxique pour l|dangereux pour l/i);
+  });
+});
+
+/**
+ * Molécules d'un lot (amendement de l'ADR-0027 du 22 décembre 2026). Une soumission à ProTox demande environ sept
+ * minutes de navigateur par molécule : un lot se crée donc sur une sélection, sans quoi il serait incomplet par
+ * construction. Sans sélection, le comportement d'origine est conservé.
+ */
+describe('choix des molecules d un lot', () => {
+  const accepted = [molecule('m1', 'Quercetin', 'O=c1c(O)c', 'AAA-UHFFFAOYSA-N'),
+    molecule('m2', 'Luteolin', 'CCO', 'BBB-UHFFFAOYSA-N'), molecule('m3', 'Apigenin', 'CCC', 'CCC-UHFFFAOYSA-N')];
+
+  it('reprend toutes les molecules acceptees quand aucune selection n est donnee', () => {
+    expect(selectMolecules(accepted, undefined)).toEqual(accepted);
+    expect(selectMolecules(accepted, [])).toEqual(accepted);
+  });
+
+  it('ne garde que les molecules choisies, dans l ordre du catalogue', () => {
+    expect(selectMolecules(accepted, ['m3', 'm1']).map((item) => item.id)).toEqual(['m1', 'm3']);
+  });
+
+  it('refuse une molecule qui n est pas acceptee pour cette espece, au lieu de l ignorer', () => {
+    expect(() => selectMolecules(accepted, ['m1', 'inconnue'])).toThrow(/accepted molecule/i);
   });
 });

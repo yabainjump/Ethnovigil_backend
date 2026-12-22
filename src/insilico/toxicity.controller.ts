@@ -40,6 +40,21 @@ export class ToxicityController {
     return this.service.uploadResults(id, query.fileName, query.sha256, content, user);
   }
 
+  /** État du lot molécule par molécule : laquelle attend son fichier, laquelle est lue (ADR-0027 amendé). */
+  @Get('submissions/:id/molecule-files') moleculeFiles(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.service.moleculeFiles(id, user);
+  }
+
+  /**
+   * Dépôt du fichier d'une molécule du lot. L'interface web de ProTox n'accepte qu'une molécule à la fois et son
+   * export ne la nomme pas : la molécule est donc désignée ici, dans l'adresse, et non lue dans le fichier.
+   */
+  @Put('submissions/:id/molecules/:metaboliteId/results') uploadForMolecule(@Param('id', ParseUUIDPipe) id: string,
+    @Param('metaboliteId', ParseUUIDPipe) metaboliteId: string, @Query() query: UploadResultsQueryDto,
+    @Headers('content-length') _length: string | undefined, @Body() content: Buffer, @CurrentUser() user: AuthenticatedUser) {
+    return this.service.uploadMoleculeResults(id, metaboliteId, query.fileName, query.sha256, content, user);
+  }
+
   @Patch('submissions/:id/cancel') cancel(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.service.cancel(id, user);
   }

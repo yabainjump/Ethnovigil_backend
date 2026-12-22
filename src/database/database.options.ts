@@ -24,11 +24,12 @@ import { AiQuota1764700000000 } from './migrations/1764700000000-ai-quota.js';
 import { PhotoIdentification1764800000000 } from './migrations/1764800000000-photo-identification.js';
 import { DoseUnits1764900000000 } from './migrations/1764900000000-dose-units.js';
 import { AdministrativeAreas1765000000000 } from './migrations/1765000000000-administrative-areas.js';
+import { ToxicityFilePerMolecule1765100000000 } from './migrations/1765100000000-toxicity-file-per-molecule.js';
 
 export function databaseOptions(url: string, ssl: boolean): DataSourceOptions {
   return {
     type: 'postgres', url, ssl: ssl ? { rejectUnauthorized: true } : false,
-    entities: DATABASE_ENTITIES, migrations: [InitialSchema1761540000000, OfflineSync1761543600000, IdentityProfiles1761811200000, Jalon4Science1761814800000, Jalon4SpeciesConstraints1761818400000, ScientificCatalog1761825600000, ExtensibleScientificCatalog1761832800000, ScientificEnrichment1762100000000, AdverseManifestations1763400000000, FieldSheet1763600000000, Localities1763700000000, TermNormalization1763800000000, LiteratureTerms1763900000000, Phytochemistry1764000000000, Toxicity1764100000000, SpeciesValidation1764200000000, SpeciesReports1764300000000, ReferenceCheck1764400000000, AiDocumentary1764500000000, AiSynthesis1764600000000, AiQuota1764700000000, PhotoIdentification1764800000000, DoseUnits1764900000000, AdministrativeAreas1765000000000],
+    entities: DATABASE_ENTITIES, migrations: [InitialSchema1761540000000, OfflineSync1761543600000, IdentityProfiles1761811200000, Jalon4Science1761814800000, Jalon4SpeciesConstraints1761818400000, ScientificCatalog1761825600000, ExtensibleScientificCatalog1761832800000, ScientificEnrichment1762100000000, AdverseManifestations1763400000000, FieldSheet1763600000000, Localities1763700000000, TermNormalization1763800000000, LiteratureTerms1763900000000, Phytochemistry1764000000000, Toxicity1764100000000, SpeciesValidation1764200000000, SpeciesReports1764300000000, ReferenceCheck1764400000000, AiDocumentary1764500000000, AiSynthesis1764600000000, AiQuota1764700000000, PhotoIdentification1764800000000, DoseUnits1764900000000, AdministrativeAreas1765000000000, ToxicityFilePerMolecule1765100000000],
     synchronize: false, migrationsRun: false, logging: false,
   };
 }
