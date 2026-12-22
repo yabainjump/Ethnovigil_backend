@@ -247,12 +247,20 @@ Le formulaire garde ses 7 étapes. Les champs de la fiche papier s’insèrent d
 ## Littérature — J6.2
 
 - **Base bibliographique** (fiche plante, réviseurs et administrateur) : carte placée après « Usages rapportés & références ». Elle contient, dans l’ordre :
-  - un champ « Motif de décision » ;
+  - un champ « Motif de décision (obligatoire pour accepter ou rejeter) » ;
   - les références à examiner, avec titre en lien, revue et année en texte secondaire, et boutons de 44 px « Accepter » (plein) et « Rejeter » (contour) ;
   - le formulaire d’affirmation (catégorie, nature de la preuve, terme du dictionnaire pour un effet indésirable ou une toxicité, texte, population, références acceptées en cases à cocher de 44 px, page, passage) ;
   - les affirmations à valider.
 
-  Les résultats sont annoncés en texte Vert Émeraude ou rouge.
+  Les résultats sont annoncés en texte Vert Émeraude ou rouge, en pied de carte.
+- **Le motif manquant se dit sous le champ, jamais en pied de carte.** Le champ est en tête, les boutons de décision
+  sont répartis sur toute la hauteur de la carte : un message placé en bas serait, pour un réviseur qui décide au
+  milieu de la file, hors de l'écran, et son clic paraîtrait sans effet. Une décision sans motif n'est donc pas
+  envoyée, et la carte fait trois choses à la fois : elle écrit le refus **immédiatement sous le champ**, en rouge et
+  en `role="alert"`, elle y **ramène** le réviseur (défilement, puis focus dans le champ), et elle **efface** le
+  message de l'action précédente — un « Affirmation validée. » resté affiché ne doit jamais passer pour la réponse au
+  clic en cours. Le refus se lève dès que le motif atteint sa longueur, pas à la première frappe. Autorisation du
+  22 décembre 2026.
 - **Terrain et littérature** (`/literature`, depuis Analyse) : la note en Fond Ambre Léger rappelle qu’un rapprochement ne démontre ni causalité ni toxicité. Viennent ensuite :
   - les **pistes à investiguer**, en cartes à liseré ambre ; un cas sévère porte un liseré gauche rouge, et une étiquette en petites capitales indique le type de piste ;
   - les **espèces comparables**, en boutons pleine largeur avec effectifs en texte secondaire ;
@@ -414,7 +422,8 @@ dit pourquoi elle l'est.
 - **Décision**, en bas de la carte : deux boutons de 44 px, « Accepter la synthèse » (plein) et « Rejeter » (contour),
   désactivés pendant une action en cours. Ils n'apparaissent que si au moins une section a été retenue : il n'y a rien
   à accepter d'une synthèse vide. Comme les autres décisions de revue, ils exigent un motif de 3 caractères au
-  minimum, saisi dans le champ « Motif de décision » déjà en tête de carte.
+  minimum, saisi dans le champ « Motif de décision » déjà en tête de carte — ces boutons étant les plus bas de toute
+  la carte, c'est pour eux que le refus écrit sous le champ, et le retour au champ, comptent le plus (§ Littérature).
 - **Pli « Synthèse en vigueur, que le prochain rapport figera »**, avec le nombre de sections entre parenthèses dans
   son résumé. Il montre, pour chaque section de la synthèse acceptée, son titre en gras et son texte. Les passages
   cités n'y figurent pas : la vérification a eu lieu, et le pli ne sert plus qu'à relire ce qu'un rapport reprendra.

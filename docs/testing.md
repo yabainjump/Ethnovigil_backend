@@ -933,6 +933,48 @@ instrumentant le précédent, et sans rapport avec lui.
   production à 1,26 Mo / 248,20 kB.
 - **Non vérifié** : le cas n'a pas été rejoué sur Android, où le stockage sécurisé remplace `sessionStorage`.
 
+**Décision de revue sans motif — le clic paraissait sans effet (22 décembre 2026).** Troisième des quatre constats du
+tournage, instruit dans le code avant toute modification.
+
+- **Le refus n'était pas silencieux, il était hors de l'écran.** La carte « Base bibliographique » porte son champ
+  « Motif de décision » **en tête**, et ses boutons de décision bien plus bas — après les références à examiner, le
+  formulaire d'affirmation, l'aide documentaire, la file d'affirmations et la synthèse. Le message, lui, s'écrivait
+  **en pied de carte** (`@if (error())`), à un endroit qu'aucun des deux ne touche. Un réviseur qui clique « Valider »
+  au milieu d'une file voyait donc : rien. Le serveur, lui, n'était jamais appelé — ce que le relevé réseau du
+  tournage montrait, et qui était correct.
+- **Mécanisme** : `note()` levait `new Error('note')` depuis l'intérieur de `run()`, dont le `catch` passait l'erreur à
+  `assistanceErrorMessage`, qui la traduisait en message d'écran. Le texte existait donc bien ; sa place était fausse.
+  C'est un cas où une erreur attrapée et traduite est **pire qu'une exception** : elle fait croire au code que
+  l'utilisateur a été prévenu.
+- **Correction** : la vérification quitte le gestionnaire d'erreur et passe **avant l'appel** (`requireNote()`), le
+  refus s'écrit **sous le champ** qu'il concerne (`role="alert"`), et le réviseur y est **ramené** — défilement puis
+  `setFocus()` sur l'`ion-input`. Un succès resté affiché est effacé d'abord, pour qu'un « Affirmation validée. » de
+  l'action précédente ne passe pas pour celui de ce clic-ci. Le refus se lève dès que le motif suffit, pas à la
+  première frappe. Le libellé du champ dit désormais « obligatoire » ; la borne reste celle du serveur, trois
+  caractères espaces retirés (`ReviewCatalogItemDto`).
+- **Portée** : les trois décisions de cette carte — référence, affirmation, synthèse par plante. La synthèse y gagne
+  une garantie qu'elle n'avait pas : son DTO (`ReviewSynthesisDto`) rend le motif **facultatif** côté serveur, alors
+  que l'écran l'exige. L'écart est conservé tel quel, l'écran étant le plus strict des deux.
+- **Régression prouvée avant d'être corrigée** : avec le seul affichage remis à son état d'origine — message en pied de
+  carte, sans retour au champ — **3 des 5 cas de `literature-editor.component.spec.ts` échouent**
+  (`expected '' to contain '3 caractères'`, l'alerte sous le champ étant absente). Les cinq passent après.
+- **Tests ajoutés** : `literature-editor.component.spec.ts` (5 cas : rien n'est envoyé, l'alerte est bien le frère
+  suivant du champ, défilement et focus appelés, espaces et deux lettres refusés pour les trois décisions, succès
+  précédent effacé, levée du refus au bon seuil, envoi du motif nettoyé) et deux cas dans
+  `ai-assistance-labels.spec.ts` pour `decisionNote`.
+- **Suites** : lint « All files pass linting », les deux `tsc` à zéro erreur, **216 tests (40 fichiers)**, build de
+  production à 1,26 Mo / 248,16 kB, sans dépassement de budget.
+- **Non vérifié** : l'écran n'a pas été rouvert dans un navigateur ni sur un téléphone depuis la correction. Le retour
+  au champ repose sur `setFocus()` de l'`ion-input`, que jsdom ne peut pas exercer : les tests vérifient qu'il est
+  appelé, pas que le clavier s'ouvre sur Android.
+- **Même motif ailleurs, non traité faute de demande** : `catalog-admin.page.ts` et
+  `scientific-enrichment-admin.component.ts` exigent eux aussi un motif de trois caractères et écrivent leur refus
+  dans un `message()` unique, loin de la ligne concernée. Ces deux écrans n'ont pas été filmés et aucun défaut n'y a
+  été constaté ; ils restent à regarder.
+- **`design.md` est à jour** (§ Littérature — J6.2, et renvoi dans § Aide documentaire) : il décrit le libellé du
+  champ, l'emplacement du refus sous ce champ, le retour au champ et l'effacement du message précédent, avec la raison
+  — les boutons de décision sont répartis sur toute la hauteur de la carte. Autorisation reçue le 22 décembre 2026.
+
 **Suites après la correction du titre** (frontend seul, le backend n'a reçu aucune modification) : lint « All files
 pass linting », les deux `tsc` à zéro erreur, **194 tests (36 fichiers)**, build de production à 1,26 Mo / 248,18 kB.
 
