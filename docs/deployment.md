@@ -182,6 +182,22 @@ curl -i https://api.ethnovigil.yaba-in.com/api/health
 
 Attendu : `200` et `{"status":"ok","service":"ethnovigil-api",…}`.
 
+**Prérequis root depuis le 22 décembre 2026.** Une mise à jour d'EasyApache (correctif cPanel `EA4-418`) interdit par
+défaut le drapeau `[P]` dans un `.htaccess`. Le `curl` ci-dessus répond alors `403` avec une page HTML d'Apache, et
+`/etc/apache2/logs/error_log` dit `proxy [P] flag is not permitted in per-directory context`. L'autorisation se donne
+dans la configuration de ce seul sous-domaine, depuis le terminal WHM, et non pour tout le serveur : celui-ci héberge
+d'autres comptes, qui pourraient sinon faire passer des requêtes vers les services internes de la machine.
+
+```bash
+for t in std ssl; do
+  mkdir -p /etc/apache2/conf.d/userdata/$t/2_4/yabain/api.ethnovigil.yaba-in.com
+  echo "RewriteOptions AllowPerDirProxy" > /etc/apache2/conf.d/userdata/$t/2_4/yabain/api.ethnovigil.yaba-in.com/allow-perdir-proxy.conf
+done
+/scripts/rebuildhttpdconf && httpd -t && /scripts/restartsrv_httpd
+```
+
+`httpd -t` vérifie la configuration avant le redémarrage : s'il signale une erreur, Apache n'est pas redémarré.
+
 ### 7. Calcul
 
 Lance la commande « Calcul ». La première fois, l'installation de RDKit prend quelques minutes. Attendu :
@@ -366,7 +382,8 @@ On reste sur la version 18 : une version majeure demande une migration des donn�
 | `pg_dump: error: aborting because of server version mismatch` | Le script a pris le `pg_dump` 10 du système : vérifier que `~/apps/ethnovigil-postgres/bin/pg_dump` existe |
 | « MEDIA_STORAGE_PATH doit être absolu » | `/home/yabain/apps/ethnovigil-data/media` |
 | `api…/api/health` en 503 ou 500 | API arrêtée (`pm2 status`), ou port du `.htaccess` différent de `PORT` |
-| « blocked by CORS policy » dans le navigateur | Ajouter l'origine à `CORS_ORIGINS`, puis relancer le script backend |
+| `api…/api/health` en 403, page HTML d'Apache | Proxy `[P]` refusé par Apache depuis le correctif `EA4-418` : prérequis root de l'étape 6. Le journal `/etc/apache2/logs/error_log` le confirme |
+| « blocked by CORS policy » dans le navigateur | D'abord `curl -i https://api…/api/health` : une page d'erreur d'Apache (403, 503) ne porte aucun en-tête CORS, et le navigateur l'annonce comme un refus CORS. Seulement si l'API répond `200` : ajouter l'origine à `CORS_ORIGINS`, puis relancer le script backend |
 | Structures chimiques non dessinées | Relancer le script front : son `.htaccess` déclare le type `.wasm` |
 | Deux en-têtes `Cache-Control` sur le site ou l'API | Le `.htaccess` du site principal de `public_html` s'applique aux sous-dossiers. Relancer le script front, et recopier `api.htaccess` (étape 6) : tous deux annulent cet héritage |
 | Analyses bloquées « en attente » | `pm2 logs ethnovigil-science --lines 50 --nostream` |
